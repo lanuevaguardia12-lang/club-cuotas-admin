@@ -1,0 +1,140 @@
+import { ArrowDownLeft, ArrowUpRight, Wallet } from "lucide-react";
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatPaymentAmount, paymentPeriodLabel } from "@/lib/player-payment";
+import type { PaymentReceiptRecord, PlayerAccountStatement } from "@/types/player-payment";
+
+export function PlayerFeeAccount({
+  statement,
+  receipts,
+}: {
+  statement: PlayerAccountStatement | null;
+  receipts: PaymentReceiptRecord[];
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Wallet className="text-primary size-5" />
+          Cuenta corriente de cuotas
+        </CardTitle>
+        <p className="text-muted-foreground text-sm">
+          Total de cuotas generadas menos los pagos registrados, desde el primer mes
+          hasta hoy.
+        </p>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        {statement ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <AccountMetric
+                label="Cuotas acumuladas"
+                amount={statement.totalChargedCents}
+              />
+              <AccountMetric label="Total pagado" amount={statement.totalPaidCents} />
+              <AccountMetric
+                label="Saldo pendiente"
+                amount={statement.balanceCents}
+                highlighted
+              />
+            </div>
+            {statement.periods.length ? (
+              <details className="border-border rounded-md border p-3">
+                <summary className="cursor-pointer text-sm font-medium">
+                  Ver movimientos de cuotas ({statement.periods.length})
+                </summary>
+                <ol className="mt-3 grid gap-2">
+                  {statement.periods.map((period) => (
+                    <li
+                      key={period.period}
+                      className="border-border flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"
+                    >
+                      <span className="capitalize">{paymentPeriodLabel(period.period)}</span>
+                      <span className="flex items-center gap-3">
+                        <span className="text-muted-foreground">
+                          {period.paid ? "Pagado" : "Pendiente"}
+                        </span>
+                        <strong className="inline-flex items-center gap-1 tabular-nums">
+                          {period.paid ? (
+                            <ArrowDownLeft className="size-4 text-emerald-600" />
+                          ) : (
+                            <ArrowUpRight className="size-4 text-amber-600" />
+                          )}
+                          {formatPaymentAmount(period.amountCents)}
+                        </strong>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                Todavía no hay cuotas generadas para este jugador.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            No pudimos calcular la cuenta corriente en este momento.
+          </p>
+        )}
+
+        {receipts.length ? (
+          <details className="border-border rounded-md border p-3">
+            <summary className="cursor-pointer text-sm font-medium">
+              Comprobantes cargados ({receipts.length})
+            </summary>
+            <ul className="mt-3 grid gap-2">
+              {receipts.map((receipt) => (
+                <li
+                  key={receipt.id}
+                  className="border-border flex flex-wrap items-center justify-between gap-3 border-t pt-2 text-sm"
+                >
+                  <div>
+                    <p className="font-medium tabular-nums">
+                      {formatPaymentAmount(receipt.totalCents)}
+                    </p>
+                    <p className="text-muted-foreground mt-1 text-xs capitalize">
+                      {receipt.quotas.map((quota) => paymentPeriodLabel(quota.period)).join(" · ")}
+                    </p>
+                  </div>
+                  <a
+                    href={`/api/payment-receipts/${receipt.id}`}
+                    className="text-primary inline-flex min-h-11 items-center font-medium"
+                  >
+                    Ver comprobante
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function AccountMetric({
+  label,
+  amount,
+  highlighted = false,
+}: {
+  label: string;
+  amount: number;
+  highlighted?: boolean;
+}) {
+  return (
+    <div
+      className={
+        highlighted
+          ? "border-primary/20 bg-primary/5 rounded-md border p-3"
+          : "border-border rounded-md border p-3"
+      }
+    >
+      <p className="text-muted-foreground text-xs">{label}</p>
+      <p className="mt-1 text-xl font-semibold tabular-nums">
+        {formatPaymentAmount(amount)}
+      </p>
+    </div>
+  );
+}

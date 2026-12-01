@@ -20,6 +20,12 @@ export class PaymentReceiptsStore {
       await sql`select data from club_finance.payment_receipts where player_id=${playerId} order by created_at desc limit 20`
     ).map((r) => r.data);
   }
+  async allForPlayer(playerId: string): Promise<PaymentReceiptRecord[]> {
+    const sql = this.sql();
+    return (
+      await sql`select data from club_finance.payment_receipts where player_id=${playerId} order by created_at desc`
+    ).map((r) => r.data);
+  }
   async recent(): Promise<PaymentReceiptRecord[]> {
     const sql = this.sql();
     return (

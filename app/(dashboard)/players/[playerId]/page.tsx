@@ -1,4 +1,4 @@
-import { assertPermission } from "@/lib/auth/roles";
+import { assertPermission, hasPermission } from "@/lib/auth/roles";
 import { getCurrentUser } from "@/lib/auth/session";
 import { notFound } from "next/navigation";
 import {
@@ -13,12 +13,14 @@ import {
 import { updatePlayerMonthStatus } from "@/app/(dashboard)/players/[playerId]/actions";
 import { MonthStatusSubmitButton } from "@/components/players/month-status-submit-button";
 import { PlayerFundraisingAccount } from "@/components/players/player-fundraising-account";
+import { PlayerFeeAccount } from "@/components/players/player-fee-account";
 import { ReminderButton } from "@/components/reminders/reminder-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NavigationLink } from "@/components/ui/navigation-link";
 import { getDataService } from "@/services/data-service";
+import { PaymentReceiptsStore } from "@/services/database/payment-receipts-store";
 import type {
   PlayerFeeHistoryItem,
   PlayerMonthPaymentStatus,
@@ -62,12 +64,14 @@ const historyStatusVariants: Record<
 };
 
 export default async function PlayerPage({ params, searchParams }: PlayerPageProps) {
-  assertPermission(await getCurrentUser(), "players:read");
+  const user = await getCurrentUser();
+  assertPermission(user, "players:read");
   const { playerId } = await params;
   const { year } = await searchParams;
   const selectedYear = parseYear(year);
   const decodedPlayerId = safeDecodeURIComponent(playerId);
-  const profile = await getDataService().getPlayerProfile(decodedPlayerId, selectedYear);
+  const service = getDataService();
+  const profile = await service.getPlayerProfile(decodedPlayerId, selectedYear);
 
   if (!profile) {
     notFound();
@@ -76,6 +80,12 @@ export default async function PlayerPage({ params, searchParams }: PlayerPagePro
   const encodedPlayerId = encodeURIComponent(profile.id);
   const currentPeriod = getCurrentPeriod();
   const currentMonth = profile.months.find((month) => month.period === currentPeriod);
+  const [accountStatement, paymentReceipts] = await Promise.all([
+    service.getPlayerAccountStatement(profile.id).catch(() => null),
+    hasPermission(user, "payments:manage")
+      ? new PaymentReceiptsStore().allForPlayer(profile.id).catch(() => [])
+      : Promise.resolve([]),
+  ]);
 
   return (
     <main className="grid gap-6">
@@ -155,6 +165,7 @@ export default async function PlayerPage({ params, searchParams }: PlayerPagePro
       </section>
 
       <PlayerFundraisingAccount account={profile.fundraisingAccount} />
+      <PlayerFeeAccount statement={accountStatement} receipts={paymentReceipts} />
 
       <section className="grid gap-4">
         <div>

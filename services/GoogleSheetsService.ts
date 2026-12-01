@@ -13,6 +13,7 @@ import {
 } from "@/lib/player-payment";
 import type {
   PlayerPaymentData,
+  PlayerAccountStatement,
   PaymentReceiptRecord,
   RegisterPlayerPaymentInput,
 } from "@/types/player-payment";
@@ -2432,6 +2433,74 @@ export class GoogleSheetsService implements IDataService {
       quotas,
       totalDebtCents: quotas.reduce((sum, q) => sum + q.amountCents, 0),
       undefinedPeriods,
+    };
+  }
+
+  async getPlayerAccountStatement(playerId: string): Promise<PlayerAccountStatement> {
+    const { playersRows, fees, financialRows, ledger } =
+      await this.readFinanceCalculationInputs();
+    const lookupKeys = buildPlayerLookupKeys(playerId);
+    const directoryPlayer = mapRowsToPlayerDirectoryItems(playersRows).find((player) =>
+      lookupSetsIntersect(buildPlayerLookupKeys(player.id, player.name), lookupKeys),
+    );
+    if (!directoryPlayer) throw new Error("No se encontró el jugador.");
+
+    const costs = mapRowsToFeeCalculatorCostRecords(financialRows.costsRows);
+    const current = currentPaymentDate().slice(0, 7);
+    const playerFees = new Map<string, FeeRecord>();
+    for (const fee of fees) {
+      if (fee.playerId === directoryPlayer.id && !playerFees.has(fee.period))
+        playerFees.set(fee.period, fee);
+    }
+    const starts = [
+      ...costs.map((cost) => cost.startPeriod),
+      ...playerFees.keys(),
+    ].filter((period) => /^\d{4}-\d{2}$/.test(period) && period <= current).sort();
+    const periods: string[] = [];
+    if (starts[0]) {
+      let period = starts[0];
+      while (period <= current) {
+        periods.push(period);
+        period = addMonthsToPeriod(period, 1);
+      }
+    }
+    const calculations = await this.buildFeeCalculatorDataForPeriods(
+      periods,
+      undefined,
+      ledger,
+      { playersRows, financialRows },
+    );
+    const statementPeriods: PlayerAccountStatement["periods"] = [];
+    for (const calculationData of calculations) {
+      if (calculationData.source.status === "error")
+        throw new Error("No se pudo calcular la cuenta corriente.");
+      const fee = playerFees.get(calculationData.period);
+      const playerCalculation = calculationData.playerCalculations.find(
+        (candidate) => candidate.playerId === directoryPlayer.id,
+      );
+      const amount =
+        fee?.amount || playerCalculation?.finalQuota || 0;
+      if (amount <= 0) continue;
+      statementPeriods.push({
+        period: calculationData.period,
+        amountCents: moneyCents(amount),
+        paid: fee?.status === "paid",
+        paidAt: fee?.paidAt ?? "",
+      });
+    }
+    const totalChargedCents = statementPeriods.reduce(
+      (sum, period) => sum + period.amountCents,
+      0,
+    );
+    const totalPaidCents = statementPeriods.reduce(
+      (sum, period) => sum + (period.paid ? period.amountCents : 0),
+      0,
+    );
+    return {
+      totalChargedCents,
+      totalPaidCents,
+      balanceCents: totalChargedCents - totalPaidCents,
+      periods: statementPeriods.sort((a, b) => b.period.localeCompare(a.period)),
     };
   }
 

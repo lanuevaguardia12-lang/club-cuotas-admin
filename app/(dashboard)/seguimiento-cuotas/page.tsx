@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, Clock3, Send, UsersRound } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DashboardPeriodSelector } from "@/components/dashboard/dashboard-period-selector";
@@ -40,9 +41,22 @@ export default async function FeeTrackingPage({ searchParams }: FeeTrackingPageP
 
   const params = await searchParams;
   const period = /^\d{4}-\d{2}$/.test(params.period ?? "") ? params.period : undefined;
-  const dashboard = await getDataService().getDashboardData(period);
+  const dataService = getDataService();
+  const dashboard = await dataService.getDashboardData(period);
   const counts = countPlayersByPaymentStatus(dashboard.players);
   const periodLabel = formatPeriod(dashboard.period);
+  const previousPeriods = getPreviousPeriods(dashboard.period);
+  const previousDashboards = await Promise.all(
+    previousPeriods.map((previousPeriod) => dataService.getDashboardData(previousPeriod)),
+  );
+  const unpaidMonths = previousDashboards
+    .map((previousDashboard) => ({
+      period: previousDashboard.period,
+      players: previousDashboard.players.filter(
+        (player) => hasDefinedFee(player) && player.status !== "paid",
+      ),
+    }))
+    .filter((month) => month.players.length > 0);
 
   return (
     <main className="grid gap-6">
@@ -59,6 +73,39 @@ export default async function FeeTrackingPage({ searchParams }: FeeTrackingPageP
         </div>
         <DashboardPeriodSelector period={dashboard.period} />
       </header>
+
+      {unpaidMonths.length ? (
+        <section
+          aria-labelledby="unpaid-months-title"
+          className="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100 grid gap-3 rounded-lg border p-4"
+        >
+          <div>
+            <h2 id="unpaid-months-title" className="font-semibold">
+              Tenés jugadores que no pagaron la cuota en estos meses
+            </h2>
+            <p className="mt-1 text-sm opacity-80">
+              Seleccioná un mes para abrir su seguimiento y revisar quiénes siguen
+              pendientes.
+            </p>
+          </div>
+          <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {unpaidMonths.map((month) => (
+              <li key={month.period} className="rounded-md border border-current/15 p-3">
+                <Link
+                  href={`/seguimiento-cuotas?period=${month.period}`}
+                  className="font-semibold underline underline-offset-4"
+                >
+                  {formatPeriod(month.period)} · {month.players.length} jugador{month.players.length === 1 ? "" : "es"}
+                </Link>
+                <p className="mt-1 text-sm opacity-85">
+                  {month.players.slice(0, 5).map((player) => player.name).join(", ")}
+                  {month.players.length > 5 ? ` y ${month.players.length - 5} más` : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <MetricCard
@@ -163,6 +210,13 @@ function MetricCard({
         <p className="text-muted-foreground mt-1 text-sm">{detail}</p>
       </CardContent>
     </Card>
+  );
+}
+
+function getPreviousPeriods(period: string) {
+  const [year, selectedMonth] = period.split("-").map(Number);
+  return Array.from({ length: selectedMonth - 1 }, (_, index) =>
+    `${year}-${String(index + 1).padStart(2, "0")}`,
   );
 }
 

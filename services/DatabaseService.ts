@@ -281,6 +281,11 @@ export class DatabaseService implements IDataService {
   > {
     throw new Error("DatabaseService todavía no está implementado.");
   }
+  async getPlayerAccountStatement(): Promise<
+    import("@/types/player-payment").PlayerAccountStatement
+  > {
+    throw new Error("DatabaseService todavía no está implementado.");
+  }
   async registerPlayerPayment(): Promise<
     import("@/types/player-payment").PaymentReceiptRecord
   > {

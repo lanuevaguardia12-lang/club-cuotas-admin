@@ -1,5 +1,6 @@
 import type {
   PlayerPaymentData,
+  PlayerAccountStatement,
   PaymentReceiptRecord,
   RegisterPlayerPaymentInput,
 } from "@/types/player-payment";
@@ -108,6 +109,7 @@ export interface IDataService {
   updateFeeRefundPolicy(input: UpdateFeeRefundPolicyInput): Promise<void>;
   getExportData(dataset: ExportDataset): Promise<ExportData>;
   getPlayerProfile(playerId: string, year?: number): Promise<PlayerProfile | null>;
+  getPlayerAccountStatement(playerId: string): Promise<PlayerAccountStatement>;
   updatePlayerFeeStatus(input: UpdatePlayerFeeStatusInput): Promise<void>;
   getFixtureMatchScheduleOverrides(): Promise<FixtureMatchScheduleOverride[]>;
   updateFixtureMatchSchedule(input: UpdateFixtureMatchScheduleInput): Promise<void>;

@@ -9,6 +9,17 @@ export interface PlayerPaymentData {
   totalDebtCents: number;
   undefinedPeriods: string[];
 }
+export interface PlayerAccountStatement {
+  totalChargedCents: number;
+  totalPaidCents: number;
+  balanceCents: number;
+  periods: Array<{
+    period: string;
+    amountCents: number;
+    paid: boolean;
+    paidAt: string;
+  }>;
+}
 export interface PaymentReceiptRecord {
   id: string;
   userId: string;
