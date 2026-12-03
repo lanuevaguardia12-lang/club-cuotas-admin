@@ -1,95 +1,133 @@
-import Image from "next/image";
 import type { CSSProperties } from "react";
 
-const confetti = [
-  { x: -35, y: -42, color: "#f4ce0f", delay: "0ms" },
-  { x: -17, y: -58, color: "#0094dc", delay: "25ms" },
-  { x: 0, y: -48, color: "#c10202", delay: "50ms" },
-  { x: 18, y: -60, color: "#55a630", delay: "10ms" },
-  { x: 36, y: -41, color: "#f4ce0f", delay: "40ms" },
-  { x: -43, y: -15, color: "#c10202", delay: "35ms" },
-  { x: 43, y: -19, color: "#0094dc", delay: "15ms" },
-  { x: -25, y: 7, color: "#55a630", delay: "45ms" },
-  { x: 27, y: 4, color: "#c10202", delay: "30ms" },
+import styles from "./goal-loading-animation.module.css";
+
+const confettiItems = [
+  { id: 1, x: "-14px", y: "-18px", rot: "28deg", color: "#1d4ed8", delay: "0ms" },
+  { id: 2, x: "-6px", y: "-24px", rot: "-35deg", color: "#0284c7", delay: "20ms" },
+  { id: 3, x: "4px", y: "-26px", rot: "42deg", color: "#f59e0b", delay: "10ms" },
+  { id: 4, x: "14px", y: "-20px", rot: "-24deg", color: "#10b981", delay: "30ms" },
+  { id: 5, x: "20px", y: "-14px", rot: "55deg", color: "#ef4444", delay: "15ms" },
+  { id: 6, x: "-18px", y: "-10px", rot: "-50deg", color: "#38bdf8", delay: "40ms" },
+  { id: 7, x: "0px", y: "-16px", rot: "18deg", color: "#1d4ed8", delay: "25ms" },
+  { id: 8, x: "10px", y: "-12px", rot: "-40deg", color: "#f59e0b", delay: "35ms" },
 ];
 
 export function GoalLoadingAnimation() {
   return (
-    <div className="club-goal-loading" aria-hidden="true">
-      <div className="club-goal-loading__goal">
-        <span className="club-goal-loading__net" />
-      </div>
+    <div className={styles.loaderWrapper} aria-hidden="true">
+      <div className={styles.animStage}>
+        <svg
+          className={styles.goalLayer}
+          width="68"
+          height="58"
+          viewBox="0 0 68 58"
+          aria-hidden="true"
+        >
+          <g stroke="rgba(29, 78, 216, 0.32)" strokeWidth="1.2">
+            <line x1="15" y1="2" x2="15" y2="56" />
+            <line x1="28" y1="2" x2="28" y2="56" />
+            <line x1="41" y1="2" x2="41" y2="56" />
+            <line x1="54" y1="2" x2="54" y2="56" />
+            <line x1="2" y1="14" x2="66" y2="14" />
+            <line x1="2" y1="28" x2="66" y2="28" />
+            <line x1="2" y1="42" x2="66" y2="42" />
+          </g>
+          <rect
+            x="2"
+            y="2"
+            width="64"
+            height="54"
+            fill="none"
+            stroke="#1d4ed8"
+            strokeWidth="4"
+            strokeLinejoin="round"
+          />
+        </svg>
 
-      <div className="club-goal-loading__rig">
-        <div className="club-goal-loading__body">
-          <Image
-            className="club-goal-loading__part club-goal-loading__leg-left"
-            src="/mascot/goal-leg-left.png"
-            width={594}
-            height={561}
-            alt=""
-            priority
+        <div className={styles.characterRig}>
+          <div className={styles.armLeft}>
+            <span className={styles.hand} />
+          </div>
+          <div className={styles.armRight}>
+            <span className={styles.hand} />
+          </div>
+
+          <div className={styles.legBack}>
+            <span className={styles.kneeJoint} />
+            <span className={styles.boot} />
+          </div>
+          <div className={styles.legFront}>
+            <span className={styles.kneeJoint} />
+            <span className={styles.boot} />
+          </div>
+
+          <div className={styles.bodyShield}>
+            <span className={styles.shieldTopText}>LA NUEVA</span>
+            <div className={styles.faceBox}>
+              <div className={styles.eyesRow}>
+                <span className={styles.eye}>
+                  <span className={styles.eyebrow} />
+                  <span className={styles.pupil} />
+                </span>
+                <span className={styles.eye}>
+                  <span className={styles.eyebrow} />
+                  <span className={styles.pupil} />
+                </span>
+              </div>
+              <div className={styles.mouth} />
+            </div>
+            <span className={styles.shieldBottomText}>GUARDIA</span>
+          </div>
+        </div>
+
+        <svg
+          className={styles.ballLayer}
+          width="42"
+          height="38"
+          viewBox="0 0 42 38"
+          aria-hidden="true"
+        >
+          <ellipse
+            cx="21"
+            cy="19"
+            rx="19.5"
+            ry="17.5"
+            fill="#ffffff"
+            stroke="#0f172a"
+            strokeWidth="2"
           />
-          <Image
-            className="club-goal-loading__part club-goal-loading__leg-right"
-            src="/mascot/goal-leg-right.png"
-            width={594}
-            height={561}
-            alt=""
-            priority
+          <polygon
+            points="21,11.5 28.2,16.7 25.5,25.1 16.5,25.1 13.8,16.7"
+            fill="#0f172a"
           />
-          <Image
-            className="club-goal-loading__part club-goal-loading__arm-left"
-            src="/mascot/goal-arm-left.png"
-            width={594}
-            height={561}
-            alt=""
-            priority
-          />
-          <Image
-            className="club-goal-loading__part club-goal-loading__arm-right"
-            src="/mascot/goal-arm-right.png"
-            width={594}
-            height={561}
-            alt=""
-            priority
-          />
-          <Image
-            className="club-goal-loading__part club-goal-loading__torso"
-            src="/mascot/goal-torso.png"
-            width={594}
-            height={561}
-            alt=""
-            priority
-          />
+        </svg>
+
+        <span className={styles.impactFlash} aria-hidden="true">
+          ✦
+        </span>
+
+        <div className={styles.goalCelebration}>
+          <span className={styles.gooolText}>GOOOL</span>
+          <div className={styles.confettiContainer}>
+            {confettiItems.map((item) => (
+              <span
+                key={item.id}
+                className={styles.confettiPiece}
+                style={
+                  {
+                    backgroundColor: item.color,
+                    animationDelay: item.delay,
+                    "--tx": item.x,
+                    "--ty": item.y,
+                    "--rot": item.rot,
+                  } as CSSProperties
+                }
+              />
+            ))}
+          </div>
         </div>
       </div>
-
-      <Image
-        className="club-goal-loading__ball"
-        src="/mascot/soccer-ball.png"
-        width={96}
-        height={84}
-        alt=""
-        priority
-      />
-
-      <span className="club-goal-loading__word">GOOOL</span>
-
-      {confetti.map((piece, index) => (
-        <span
-          key={index}
-          className="club-goal-loading__confetti"
-          style={
-            {
-              "--club-confetti-x": `${piece.x}px`,
-              "--club-confetti-y": `${piece.y}px`,
-              "--club-confetti-color": piece.color,
-              animationDelay: piece.delay,
-            } as CSSProperties
-          }
-        />
-      ))}
     </div>
   );
 }
