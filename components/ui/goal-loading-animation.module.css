@@ -23,8 +23,7 @@
 }
 
 .characterRig {
-  animation: characterRunAndKick 1.4s linear infinite;
-  animation-fill-mode: both;
+  animation: charTwoStepsAndKick 1.4s ease-in-out infinite;
   bottom: 16px;
   height: 166px;
   left: 6px;
@@ -33,167 +32,36 @@
   z-index: 3;
 }
 
-.bodyShield {
-  align-items: center;
-  background: radial-gradient(
-    circle at 50% 50%,
-    #1e3a8a 0 18px,
-    #fff 18px 24.5px,
-    #1d4ed8 24.5px 100%
-  );
-  border: 2.5px solid #0f172a;
-  border-radius: 50%;
-  display: flex;
-  flex-direction: column;
-  height: 62px;
-  justify-content: space-between;
-  left: 57px;
-  padding: 2px 0;
-  position: absolute;
-  top: 6px;
-  width: 62px;
-  z-index: 4;
+.characterImg {
+  display: block;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  width: 100%;
 }
 
-.shieldTopText,
-.shieldBottomText {
-  color: #fff;
-  font-size: 5.5px;
-  font-weight: 800;
-  letter-spacing: 0.2px;
-  line-height: 1;
-}
-
-.faceBox {
-  align-items: center;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.eyesRow {
-  display: flex;
-  gap: 3px;
-}
-
-.eye {
-  background: #fff;
-  border: 1px solid #0f172a;
-  border-radius: 50%;
-  height: 8px;
-  position: relative;
-  width: 8px;
-}
-
-.eyebrow {
-  animation: browGesture 1.4s ease-in-out infinite;
-  background: #0f172a;
-  border-radius: 2px;
-  height: 2px;
-  left: 0;
-  position: absolute;
-  top: -3px;
-  width: 8px;
-}
-
-.pupil {
-  background: #0284c7;
-  border-radius: 50%;
-  height: 3.5px;
-  position: absolute;
-  right: 1px;
-  top: 2px;
-  width: 3.5px;
-}
-
-.mouth {
-  animation: mouthGesture 1.4s ease-in-out infinite;
-  background: #ef4444;
-  border: 1.5px solid #fff;
-  border-radius: 0 0 8px 8px;
-  border-top: 0;
-  height: 6px;
-  transform-origin: top center;
-  width: 11px;
-}
-
-.armLeft,
-.armRight {
-  background: #0f172a;
+.kickingLeg {
+  animation: kickLegSwing 1.4s ease-in-out infinite;
+  background: #f8fafc;
+  border: 2px solid #0f172a;
   border-radius: 4px;
-  height: 34px;
+  bottom: 24px;
+  height: 28px;
+  left: 63px;
+  opacity: 0;
   position: absolute;
-  top: 1px;
-  transform-origin: bottom center;
-  width: 5px;
+  transform-origin: top center;
+  width: 7px;
   z-index: 2;
 }
 
-.armLeft {
-  animation: armLeftSwing 1.4s ease-in-out infinite;
-  left: 52px;
-}
-
-.armRight {
-  animation: armRightSwing 1.4s ease-in-out infinite;
-  right: 52px;
-}
-
-.hand {
-  background: #fff;
-  border: 1.5px solid #0f172a;
-  border-radius: 50%;
-  height: 8px;
-  left: 50%;
-  position: absolute;
-  top: -4px;
-  transform: translateX(-50%);
-  width: 8px;
-}
-
-.legBack,
-.legFront {
-  border-radius: 4px;
-  height: 76px;
-  position: absolute;
-  top: 64px;
-  transform-origin: top center;
-  width: 6px;
-}
-
-.legBack {
-  animation: legBackStep 1.4s ease-in-out infinite;
-  background: #1e3a8a;
-  left: 77px;
-  z-index: 2;
-}
-
-.legFront {
-  animation: legFrontKick 1.4s ease-in-out infinite;
-  background: #1d4ed8;
-  left: 93px;
-  z-index: 3;
-}
-
-.kneeJoint {
-  background: #93c5fd;
-  border: 1.5px solid #0f172a;
-  border-radius: 50%;
-  height: 8px;
-  left: 50%;
-  position: absolute;
-  top: 36px;
-  transform: translateX(-50%);
-  width: 8px;
-}
-
-.boot {
+.kickingBoot {
   background: #0284c7;
   border: 1.5px solid #0f172a;
   border-radius: 3px 6px 4px 3px;
-  bottom: -4px;
+  bottom: -3px;
   height: 8px;
-  left: -2px;
+  left: -6px;
   position: absolute;
   width: 15px;
 }
@@ -202,7 +70,7 @@
   animation: ballShot 1.4s cubic-bezier(0.22, 0.8, 0.36, 1) infinite;
   bottom: 16px;
   height: 38px;
-  left: 106px;
+  left: 70px;
   position: absolute;
   width: 42px;
   z-index: 4;
@@ -213,7 +81,7 @@
   bottom: 22px;
   color: #f59e0b;
   font-size: 22px;
-  left: 113px;
+  left: 82px;
   line-height: 1;
   opacity: 0;
   position: absolute;
@@ -260,169 +128,62 @@
   width: 5px;
 }
 
-@keyframes characterRunAndKick {
-  0%,
-  5% {
-    transform: translateX(0);
-  }
-  10% {
-    transform: translateX(5px);
-  }
-  17% {
-    transform: translateX(5px);
-  }
-  23% {
-    transform: translateX(11px);
-  }
-  29% {
-    transform: translateX(11px);
-  }
-  35% {
-    transform: translateX(17px);
-  }
-  41% {
-    transform: translateX(17px);
-  }
-  47%,
-  88% {
-    transform: translateX(22px);
-  }
-  100% {
-    transform: translateX(0);
-  }
-}
-
-@keyframes armLeftSwing {
-  0%,
-  35% {
-    transform: rotate(18deg);
-  }
-  16% {
-    transform: rotate(-22deg);
-  }
-  32% {
-    transform: rotate(20deg);
-  }
-  46% {
-    transform: rotate(-8deg);
-  }
-  58% {
-    transform: rotate(-16deg);
-  }
-  70% {
-    transform: rotate(8deg);
-  }
-  82%,
-  94% {
-    transform: rotate(-8deg);
-  }
-  100% {
-    transform: rotate(18deg);
-  }
-}
-
-@keyframes armRightSwing {
-  0%,
-  35% {
-    transform: rotate(-18deg);
-  }
-  16% {
-    transform: rotate(22deg);
-  }
-  32% {
-    transform: rotate(-20deg);
-  }
-  46% {
-    transform: rotate(8deg);
-  }
-  58% {
-    transform: rotate(16deg);
-  }
-  70% {
-    transform: rotate(-8deg);
-  }
-  82%,
-  94% {
-    transform: rotate(8deg);
-  }
-  100% {
-    transform: rotate(-18deg);
-  }
-}
-
-@keyframes legBackStep {
-  0%,
-  35% {
-    transform: rotate(-20deg);
-  }
-  16% {
-    transform: rotate(24deg);
-  }
-  32% {
-    transform: rotate(-8deg);
-  }
-  46% {
-    transform: rotate(-18deg);
-  }
-  55%,
-  94% {
-    transform: rotate(-8deg);
-  }
-  100% {
-    transform: rotate(-20deg);
-  }
-}
-
-@keyframes legFrontKick {
+@keyframes charTwoStepsAndKick {
   0% {
-    transform: rotate(18deg);
+    transform: translateX(0) rotate(0);
   }
+
+  8% {
+    transform: translateX(5px) rotate(-1deg);
+  }
+
   16% {
-    transform: rotate(-18deg);
+    transform: translateX(11px) rotate(1deg);
   }
+
+  24% {
+    transform: translateX(17px) rotate(-1deg);
+  }
+
   32% {
-    transform: rotate(-36deg);
+    transform: translateX(22px) rotate(-2.5deg);
   }
+
   43% {
-    transform: rotate(42deg);
+    transform: translateX(22px) rotate(3deg);
   }
+
   55%,
-  94% {
-    transform: rotate(6deg);
+  88% {
+    transform: translateX(22px) rotate(0);
   }
+
   100% {
-    transform: rotate(18deg);
+    transform: translateX(0) rotate(0);
   }
 }
 
-@keyframes browGesture {
+@keyframes kickLegSwing {
   0%,
   31%,
-  80%,
   100% {
-    transform: translateY(0) rotate(0);
+    opacity: 0;
+    transform: rotate(-28deg);
   }
-  36%,
-  48% {
-    transform: translateY(-1px) rotate(-8deg);
-  }
-}
 
-@keyframes mouthGesture {
-  0%,
-  32% {
-    transform: scaleY(0.85);
+  33% {
+    opacity: 1;
+    transform: rotate(-35deg);
   }
-  38%,
-  48% {
-    transform: scaleY(1.45);
+
+  43% {
+    opacity: 1;
+    transform: rotate(38deg);
   }
-  80%,
-  95% {
-    transform: scaleY(1.25);
-  }
-  100% {
-    transform: scaleY(0.85);
+
+  52% {
+    opacity: 0;
+    transform: rotate(12deg);
   }
 }
 
@@ -432,20 +193,21 @@
     opacity: 1;
     transform: translate(0) rotate(0);
   }
+
   43% {
+    opacity: 1;
     transform: translate(3px, -2px) rotate(45deg) scale(1.12, 0.82);
   }
+
   60% {
     opacity: 1;
-    transform: translate(42px, -22px) rotate(220deg);
+    transform: translate(62px, -22px) rotate(220deg);
   }
-  78% {
-    opacity: 0;
-    transform: translate(84px, -6px) rotate(480deg);
-  }
+
+  78%,
   100% {
     opacity: 0;
-    transform: translate(0) rotate(0);
+    transform: translate(122px, -6px) rotate(480deg);
   }
 }
 
@@ -457,6 +219,7 @@
     opacity: 0;
     transform: scale(0.35) rotate(-20deg);
   }
+
   43%,
   46% {
     opacity: 1;
@@ -471,10 +234,12 @@
     opacity: 0;
     transform: scale(0.6);
   }
+
   84% {
     opacity: 1;
     transform: scale(1.12);
   }
+
   92%,
   98% {
     opacity: 1;
@@ -489,9 +254,11 @@
     opacity: 0;
     transform: translate(0) rotate(0);
   }
+
   83% {
     opacity: 1;
   }
+
   98% {
     opacity: 0;
     transform: translate(var(--tx), var(--ty)) rotate(var(--rot));
@@ -500,12 +267,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .characterRig,
-  .armLeft,
-  .armRight,
-  .legBack,
-  .legFront,
-  .eyebrow,
-  .mouth,
+  .kickingLeg,
   .ballLayer,
   .impactFlash,
   .gooolText,
@@ -517,6 +279,8 @@
     opacity: 1;
     transform: none;
   }
+
+  .kickingLeg,
   .impactFlash,
   .confettiPiece {
     display: none;

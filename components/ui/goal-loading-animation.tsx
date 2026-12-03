@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import Image from "next/image";
 
 import styles from "./goal-loading-animation.module.css";
 
@@ -46,38 +47,16 @@ export function GoalLoadingAnimation() {
         </svg>
 
         <div className={styles.characterRig}>
-          <div className={styles.armLeft}>
-            <span className={styles.hand} />
-          </div>
-          <div className={styles.armRight}>
-            <span className={styles.hand} />
-          </div>
-
-          <div className={styles.legBack}>
-            <span className={styles.kneeJoint} />
-            <span className={styles.boot} />
-          </div>
-          <div className={styles.legFront}>
-            <span className={styles.kneeJoint} />
-            <span className={styles.boot} />
-          </div>
-
-          <div className={styles.bodyShield}>
-            <span className={styles.shieldTopText}>LA NUEVA</span>
-            <div className={styles.faceBox}>
-              <div className={styles.eyesRow}>
-                <span className={styles.eye}>
-                  <span className={styles.eyebrow} />
-                  <span className={styles.pupil} />
-                </span>
-                <span className={styles.eye}>
-                  <span className={styles.eyebrow} />
-                  <span className={styles.pupil} />
-                </span>
-              </div>
-              <div className={styles.mouth} />
-            </div>
-            <span className={styles.shieldBottomText}>GUARDIA</span>
+          <Image
+            src="/assets/personaje-sin-borde.png"
+            alt=""
+            width={289}
+            height={389}
+            className={styles.characterImg}
+            priority
+          />
+          <div className={styles.kickingLeg} aria-hidden="true">
+            <span className={styles.kickingBoot} />
           </div>
         </div>
 
