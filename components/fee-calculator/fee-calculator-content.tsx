@@ -1031,7 +1031,7 @@ function FeeCalculatorNotice({
           <p className="text-destructive/90 mt-2 text-sm">
             {hasPlayers
               ? `Hay ${data.players.length} jugadores cargados, pero ninguno está activo para ${formatPeriod(data.period)}. Activá al menos uno desde el panel de jugadores del calculador.`
-              : "El calculador usa la base cargada en la sección Jugadores. Cargá jugadores desde ese ABM y verificá que GOOGLE_SHEETS_SPREADSHEET_ID apunte al Sheet donde vive la hoja Jugadores."}
+              : "El calculador usa los jugadores guardados en la aplicación. Cargá o revisá el padrón desde la sección Jugadores."}
           </p>
         </CardContent>
       </Card>

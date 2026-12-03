@@ -1,4 +1,5 @@
 import "server-only";
+import type { sheets_v4 } from "googleapis/build/src/apis/sheets/index.js";
 import { PaymentReceiptsStore } from "@/services/database/payment-receipts-store";
 import { PaymentQuoteStore } from "@/services/database/payment-quote-store";
 import { CashFlowInputError } from "@/lib/cash-flow-errors";
@@ -18,6 +19,7 @@ import type {
   RegisterPlayerPaymentInput,
 } from "@/types/player-payment";
 import { MatchesStore, matchesDatabaseEnabled } from "@/services/database/matches-store";
+import { PlayerExpenseStore } from "@/services/database/player-expense-store";
 import { matchAttendanceSchema } from "@/lib/match-attendance";
 import type {
   MatchAttendanceData,
@@ -51,7 +53,6 @@ import type {
 } from "@/types/fundraising";
 
 import { unstable_cache, unstable_expireTag } from "next/cache";
-import type { sheets_v4 } from "googleapis/build/src/apis/sheets/index.js";
 
 import {
   APP_SETTINGS_ROWS,
@@ -77,6 +78,7 @@ import {
 } from "@/lib/team-profiles";
 import { isWhatsAppBotNotification } from "@/lib/whatsapp-bot";
 import { DataServiceError } from "@/services/data-service-error";
+import { AppRecordStore } from "@/services/database/app-record-store";
 import type { IDataService } from "@/services/IDataService";
 import type {
   AccountAuthOverride,
@@ -191,6 +193,10 @@ import type {
   UpsertPlayerInput,
 } from "@/types/players";
 import type { TeamProfile, TeamsData, UpsertTeamProfileInput } from "@/types/teams";
+import type {
+  CreatePlayerQuotaExpenseInput,
+  PlayerQuotaExpense,
+} from "@/types/player-expenses";
 
 function revalidateGoogleSheetsTag(tag: string) {
   if (inFinanceTransaction()) return;
@@ -678,123 +684,127 @@ function parseCommaSeparatedValues(value: string | undefined) {
 
 export class GoogleSheetsService implements IDataService {
   private readonly config: GoogleSheetsConfig;
-  private sheetsClient?: Promise<sheets_v4.Sheets>;
 
   constructor(config: Partial<GoogleSheetsConfig> = {}) {
+    const databaseOnly =
+      directoryDatabaseEnabled() && financeDatabaseEnabled() && matchesDatabaseEnabled();
+    const environment = databaseOnly
+      ? ({} as NodeJS.ProcessEnv)
+      : process.env;
     const spreadsheetId =
-      config.spreadsheetId ?? process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
+      config.spreadsheetId ?? environment.GOOGLE_SHEETS_SPREADSHEET_ID;
     const matchesSpreadsheetId =
       config.matchesSpreadsheetId ??
-      process.env.GOOGLE_SHEETS_MATCHES_SPREADSHEET_ID ??
+      environment.GOOGLE_SHEETS_MATCHES_SPREADSHEET_ID ??
       spreadsheetId;
     const clubSpreadsheetId =
       config.clubSpreadsheetId ??
-      process.env.GOOGLE_SHEETS_CLUB_SPREADSHEET_ID ??
-      process.env.GOOGLE_SHEETS_PAYMENTS_SPREADSHEET_ID ??
+      environment.GOOGLE_SHEETS_CLUB_SPREADSHEET_ID ??
+      environment.GOOGLE_SHEETS_PAYMENTS_SPREADSHEET_ID ??
       spreadsheetId;
 
     this.config = {
       spreadsheetId,
       clubSpreadsheetId,
-      clientEmail: config.clientEmail ?? process.env.GOOGLE_SHEETS_CLIENT_EMAIL,
-      privateKey: config.privateKey ?? process.env.GOOGLE_SHEETS_PRIVATE_KEY,
+      clientEmail: config.clientEmail ?? environment.GOOGLE_SHEETS_CLIENT_EMAIL,
+      privateKey: config.privateKey ?? environment.GOOGLE_SHEETS_PRIVATE_KEY,
       accountProfilesRange:
         config.accountProfilesRange ??
-        process.env.GOOGLE_SHEETS_ACCOUNT_PROFILES_RANGE ??
+        environment.GOOGLE_SHEETS_ACCOUNT_PROFILES_RANGE ??
         DEFAULT_ACCOUNT_PROFILES_RANGE,
       playerAttendanceSnapshotsRange:
         config.playerAttendanceSnapshotsRange ??
-        process.env.GOOGLE_SHEETS_PLAYER_ATTENDANCE_SNAPSHOTS_RANGE ??
+        environment.GOOGLE_SHEETS_PLAYER_ATTENDANCE_SNAPSHOTS_RANGE ??
         DEFAULT_PLAYER_ATTENDANCE_SNAPSHOTS_RANGE,
       playersRange:
         config.playersRange ??
-        process.env.GOOGLE_SHEETS_PLAYERS_RANGE ??
+        environment.GOOGLE_SHEETS_PLAYERS_RANGE ??
         DEFAULT_PLAYERS_RANGE,
       feesRange:
-        config.feesRange ?? process.env.GOOGLE_SHEETS_FEES_RANGE ?? DEFAULT_FEES_RANGE,
+        config.feesRange ?? environment.GOOGLE_SHEETS_FEES_RANGE ?? DEFAULT_FEES_RANGE,
       cashFlowRange:
         config.cashFlowRange ??
-        process.env.GOOGLE_SHEETS_CASH_FLOW_RANGE ??
+        environment.GOOGLE_SHEETS_CASH_FLOW_RANGE ??
         DEFAULT_CASH_FLOW_RANGE,
       settingsRange:
         config.settingsRange ??
-        process.env.GOOGLE_SHEETS_SETTINGS_RANGE ??
+        environment.GOOGLE_SHEETS_SETTINGS_RANGE ??
         DEFAULT_SETTINGS_RANGE,
       auditRange:
-        config.auditRange ?? process.env.GOOGLE_SHEETS_AUDIT_RANGE ?? DEFAULT_AUDIT_RANGE,
+        config.auditRange ?? environment.GOOGLE_SHEETS_AUDIT_RANGE ?? DEFAULT_AUDIT_RANGE,
       logsRange:
-        config.logsRange ?? process.env.GOOGLE_SHEETS_LOGS_RANGE ?? DEFAULT_LOGS_RANGE,
+        config.logsRange ?? environment.GOOGLE_SHEETS_LOGS_RANGE ?? DEFAULT_LOGS_RANGE,
       notificationsRange:
         config.notificationsRange ??
-        process.env.GOOGLE_SHEETS_NOTIFICATIONS_RANGE ??
+        environment.GOOGLE_SHEETS_NOTIFICATIONS_RANGE ??
         DEFAULT_NOTIFICATIONS_RANGE,
       remindersRange:
         config.remindersRange ??
-        process.env.GOOGLE_SHEETS_REMINDERS_RANGE ??
+        environment.GOOGLE_SHEETS_REMINDERS_RANGE ??
         DEFAULT_REMINDERS_RANGE,
       paymentsRange:
         config.paymentsRange ??
-        process.env.GOOGLE_SHEETS_PAYMENTS_RANGE ??
+        environment.GOOGLE_SHEETS_PAYMENTS_RANGE ??
         DEFAULT_PAYMENTS_RANGE,
       pushSubscriptionsRange:
         config.pushSubscriptionsRange ??
-        process.env.GOOGLE_SHEETS_PUSH_SUBSCRIPTIONS_RANGE ??
+        environment.GOOGLE_SHEETS_PUSH_SUBSCRIPTIONS_RANGE ??
         DEFAULT_PUSH_SUBSCRIPTIONS_RANGE,
       teamsRange:
-        config.teamsRange ?? process.env.GOOGLE_SHEETS_TEAMS_RANGE ?? DEFAULT_TEAMS_RANGE,
+        config.teamsRange ?? environment.GOOGLE_SHEETS_TEAMS_RANGE ?? DEFAULT_TEAMS_RANGE,
       playerOfMatchVotesRange:
         config.playerOfMatchVotesRange ??
-        process.env.GOOGLE_SHEETS_PLAYER_OF_MATCH_VOTES_RANGE ??
+        environment.GOOGLE_SHEETS_PLAYER_OF_MATCH_VOTES_RANGE ??
         DEFAULT_PLAYER_OF_MATCH_VOTES_RANGE,
       playerOfMatchOverridesRange:
         config.playerOfMatchOverridesRange ??
-        process.env.GOOGLE_SHEETS_PLAYER_OF_MATCH_OVERRIDES_RANGE ??
+        environment.GOOGLE_SHEETS_PLAYER_OF_MATCH_OVERRIDES_RANGE ??
         DEFAULT_PLAYER_OF_MATCH_OVERRIDES_RANGE,
       fixtureOverridesRange:
         config.fixtureOverridesRange ??
-        process.env.GOOGLE_SHEETS_FIXTURE_OVERRIDES_RANGE ??
+        environment.GOOGLE_SHEETS_FIXTURE_OVERRIDES_RANGE ??
         DEFAULT_FIXTURE_OVERRIDES_RANGE,
       equipmentTrackingRange:
         config.equipmentTrackingRange ??
-        process.env.GOOGLE_SHEETS_EQUIPMENT_TRACKING_RANGE ??
+        environment.GOOGLE_SHEETS_EQUIPMENT_TRACKING_RANGE ??
         DEFAULT_EQUIPMENT_TRACKING_RANGE,
       feeCalculatorCostsRange:
         config.feeCalculatorCostsRange ??
-        process.env.GOOGLE_SHEETS_FEE_CALCULATOR_COSTS_RANGE ??
+        environment.GOOGLE_SHEETS_FEE_CALCULATOR_COSTS_RANGE ??
         DEFAULT_FEE_CALCULATOR_COSTS_RANGE,
       feeCalculatorActualsRange:
         config.feeCalculatorActualsRange ??
-        process.env.GOOGLE_SHEETS_FEE_CALCULATOR_ACTUALS_RANGE ??
+        environment.GOOGLE_SHEETS_FEE_CALCULATOR_ACTUALS_RANGE ??
         DEFAULT_FEE_CALCULATOR_ACTUALS_RANGE,
       feeCalculatorPlayerStatusesRange:
         config.feeCalculatorPlayerStatusesRange ??
-        process.env.GOOGLE_SHEETS_FEE_CALCULATOR_PLAYER_STATUSES_RANGE ??
+        environment.GOOGLE_SHEETS_FEE_CALCULATOR_PLAYER_STATUSES_RANGE ??
         DEFAULT_FEE_CALCULATOR_PLAYER_STATUSES_RANGE,
       matchesSpreadsheetId,
       matchesRange:
         config.matchesRange ??
-        process.env.GOOGLE_SHEETS_MATCHES_RANGE ??
+        environment.GOOGLE_SHEETS_MATCHES_RANGE ??
         DEFAULT_MATCHES_RANGE,
       formResponsesRange:
         config.formResponsesRange ??
-        process.env.GOOGLE_SHEETS_FORM_RESPONSES_RANGE ??
+        environment.GOOGLE_SHEETS_FORM_RESPONSES_RANGE ??
         DEFAULT_FORM_RESPONSES_RANGE,
       expensesRange:
         config.expensesRange ??
-        process.env.GOOGLE_SHEETS_EXPENSES_RANGE ??
-        process.env.GOOGLE_SHEETS_CLUB_EXPENSES_RANGE ??
+        environment.GOOGLE_SHEETS_EXPENSES_RANGE ??
+        environment.GOOGLE_SHEETS_CLUB_EXPENSES_RANGE ??
         DEFAULT_EXPENSES_RANGE,
       refundPolicyRange:
         config.refundPolicyRange ??
-        process.env.GOOGLE_SHEETS_REFUND_POLICY_RANGE ??
+        environment.GOOGLE_SHEETS_REFUND_POLICY_RANGE ??
         DEFAULT_REFUND_POLICY_RANGE,
       cacheTtlSeconds:
         config.cacheTtlSeconds ??
-        parseCacheTtl(process.env.GOOGLE_SHEETS_CACHE_TTL_SECONDS),
+        parseCacheTtl(environment.GOOGLE_SHEETS_CACHE_TTL_SECONDS),
       formResponsesCacheTtlSeconds:
         config.formResponsesCacheTtlSeconds ??
         parseCacheTtl(
-          process.env.GOOGLE_SHEETS_FORM_RESPONSES_CACHE_TTL_SECONDS,
+          environment.GOOGLE_SHEETS_FORM_RESPONSES_CACHE_TTL_SECONDS,
           DEFAULT_FORM_RESPONSES_CACHE_TTL_SECONDS,
         ),
     };
@@ -884,7 +894,12 @@ export class GoogleSheetsService implements IDataService {
 
   async getAccountProfile(user: AuthUser) {
     try {
-      this.assertConfigured();
+      if (
+        !directoryDatabaseEnabled() ||
+        !financeDatabaseEnabled() ||
+        !matchesDatabaseEnabled()
+      )
+        this.assertConfigured();
       const loadProfile = (leagueRevision = "") =>
         unstable_cache(
           async (accountUser: AuthUser) => this.buildCachedAccountProfile(accountUser),
@@ -972,33 +987,42 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private getProfileCacheIdentity() {
+    const fullyMigratedProfileData =
+      directoryDatabaseEnabled() && financeDatabaseEnabled() && matchesDatabaseEnabled();
     return [
       directoryDatabaseEnabled() ? "directory-postgresql-v1" : "directory-sheets",
       financeDatabaseEnabled() ? "finance-postgresql-v1" : "finance-sheets",
       matchesDatabaseEnabled() ? "matches-postgresql-v1" : "matches-sheets",
-      this.getAppSpreadsheetId(),
-      this.getClubSpreadsheetId(),
-      this.config.clientEmail ?? "",
-      this.config.matchesSpreadsheetId ?? "",
-      this.config.accountProfilesRange,
-      this.config.playersRange,
-      this.config.feesRange,
-      this.config.formResponsesRange,
-      this.config.feeCalculatorCostsRange,
-      this.config.feeCalculatorActualsRange,
-      this.config.feeCalculatorPlayerStatusesRange,
-      this.config.matchesRange,
-      this.config.expensesRange,
-      this.config.refundPolicyRange,
-      this.config.cashFlowRange,
-      this.config.playerOfMatchVotesRange,
-      this.config.playerOfMatchOverridesRange,
-      this.config.fixtureOverridesRange,
+      ...(fullyMigratedProfileData
+        ? [process.env.SUPABASE_URL ?? "postgresql-database"]
+        : []),
+      ...(fullyMigratedProfileData
+        ? []
+        : [
+            this.getAppSpreadsheetId(),
+            this.getClubSpreadsheetId(),
+            this.config.clientEmail ?? "",
+            this.config.matchesSpreadsheetId ?? "",
+            this.config.accountProfilesRange,
+            this.config.playersRange,
+            this.config.feesRange,
+            this.config.formResponsesRange,
+            this.config.feeCalculatorCostsRange,
+            this.config.feeCalculatorActualsRange,
+            this.config.feeCalculatorPlayerStatusesRange,
+            this.config.matchesRange,
+            this.config.expensesRange,
+            this.config.refundPolicyRange,
+            this.config.cashFlowRange,
+            this.config.playerOfMatchVotesRange,
+            this.config.playerOfMatchOverridesRange,
+            this.config.fixtureOverridesRange,
+          ]),
     ];
   }
 
   async updateAccountProfile(input: UpdateAccountProfileInput): Promise<void> {
-    this.assertConfigured();
+    if (!directoryDatabaseEnabled()) this.assertConfigured();
 
     const existing = await this.findAccountProfile(input.userId, input.username);
 
@@ -1039,7 +1063,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async updateAccountPassword(input: UpdateAccountPasswordInput): Promise<void> {
-    this.assertConfigured();
+    if (!directoryDatabaseEnabled()) this.assertConfigured();
 
     const existing = await this.findAccountProfile(input.userId, input.username);
     const now = new Date().toISOString();
@@ -1062,7 +1086,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async createAccountUser(input: CreateAccountUserInput): Promise<void> {
-    this.assertConfigured();
+    if (!directoryDatabaseEnabled()) this.assertConfigured();
 
     const existing = await this.findAccountProfile(input.userId, input.username).catch(
       () => null,
@@ -1098,7 +1122,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async createFanAccount(input: CreateFanAccountInput): Promise<void> {
-    this.assertConfigured();
+    if (!directoryDatabaseEnabled()) this.assertConfigured();
 
     const existing = await this.findAccountProfile(input.userId, input.username).catch(
       () => null,
@@ -1133,7 +1157,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async getAccountUsers(): Promise<AccountUser[]> {
-    this.assertConfigured();
+    if (!directoryDatabaseEnabled()) this.assertConfigured();
 
     const profiles = await this.readAccountProfiles();
 
@@ -1158,7 +1182,7 @@ export class GoogleSheetsService implements IDataService {
     userId: string,
     username: string,
   ): Promise<AccountAuthOverride | null> {
-    this.assertConfigured();
+    if (!directoryDatabaseEnabled()) this.assertConfigured();
 
     const account = await this.findAccountProfile(userId, username);
 
@@ -1177,7 +1201,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async getAccountAuthByUsername(username: string): Promise<AccountAuthOverride | null> {
-    this.assertConfigured();
+    if (!directoryDatabaseEnabled()) this.assertConfigured();
 
     const normalizedUsername = username.trim().toLowerCase();
     const profiles = await this.readAccountProfiles();
@@ -1200,40 +1224,59 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async getDashboardData(period = getCurrentPeriod()): Promise<DashboardData> {
+    return (await this.getDashboardDataForPeriods([period]))[0];
+  }
+
+  async getDashboardDataForPeriods(periods: string[]): Promise<DashboardData[]> {
     const cachedAt = new Date().toISOString();
+    const uniquePeriods = Array.from(new Set(periods));
+    if (!uniquePeriods.length) return [];
 
     try {
-      this.assertConfigured();
-      assertValidPeriod(period);
-      const { players, fees, message } = await this.readDashboardRecords();
-      const feeCalculatorData = await this.getFeeCalculatorData(period);
-
-      return buildDashboardData({
-        period,
-        players,
-        fees,
-        feeCalculations:
-          feeCalculatorData.source.status === "error"
-            ? []
-            : feeCalculatorData.playerCalculations,
-        status: players.length === 0 && fees.length === 0 ? "empty" : "ready",
-        message:
-          players.length === 0 && fees.length === 0
-            ? "Google Sheets conectado, sin jugadores ni cuotas cargadas."
-            : message,
-        cachedAt,
-        revalidateSeconds: this.getPaymentAwareCacheTtlSeconds(),
-      });
+      if (
+        !financeDatabaseEnabled() ||
+        !directoryDatabaseEnabled() ||
+        !matchesDatabaseEnabled()
+      ) {
+        this.assertConfigured();
+      }
+      uniquePeriods.forEach(assertValidPeriod);
+      const [{ players, fees, message }, calculatorData] = await Promise.all([
+        this.readDashboardRecords(),
+        this.buildFeeCalculatorDataForPeriods(uniquePeriods, cachedAt),
+      ]);
+      return calculatorData.map((feeCalculatorData) =>
+        buildDashboardData({
+          period: feeCalculatorData.period,
+          players,
+          fees,
+          feeCalculations:
+            feeCalculatorData.source.status === "error"
+              ? []
+              : feeCalculatorData.playerCalculations,
+          status: players.length === 0 && fees.length === 0 ? "empty" : "ready",
+          message:
+            players.length === 0 && fees.length === 0
+              ? financeDatabaseEnabled()
+                ? "PostgreSQL conectado, sin jugadores ni cuotas cargadas."
+                : "Google Sheets conectado, sin jugadores ni cuotas cargadas."
+              : message,
+          cachedAt,
+          revalidateSeconds: this.getPaymentAwareCacheTtlSeconds(),
+        }),
+      );
     } catch (error) {
       const serviceError = normalizeGoogleSheetsError(error);
 
-      return buildFallbackDashboardData({
-        period,
-        status: "error",
-        message: serviceError.message,
-        cachedAt,
-        revalidateSeconds: this.getPaymentAwareCacheTtlSeconds(),
-      });
+      return uniquePeriods.map((period) =>
+        buildFallbackDashboardData({
+          period,
+          status: "error",
+          message: serviceError.message,
+          cachedAt,
+          revalidateSeconds: this.getPaymentAwareCacheTtlSeconds(),
+        }),
+      );
     }
   }
 
@@ -1308,6 +1351,42 @@ export class GoogleSheetsService implements IDataService {
         revalidateSeconds: this.config.cacheTtlSeconds,
       });
     }
+  }
+
+  async createPlayerQuotaExpense(
+    input: CreatePlayerQuotaExpenseInput,
+    actor: { id: string; name: string },
+  ): Promise<PlayerQuotaExpense> {
+    if (!financeDatabaseEnabled() || !directoryDatabaseEnabled()) {
+      throw new DataServiceError(
+        "Los gastos de jugadores requieren finanzas y plantel en PostgreSQL.",
+        "UNSUPPORTED_DATA_SOURCE",
+      );
+    }
+    const [playerRecords, teamRecords] = await Promise.all([
+      new DirectoryStore().list("players"),
+      new DirectoryStore().list("teams"),
+    ]);
+    const player = playerRecords.find((candidate) => candidate.id === input.playerId);
+    if (!player || player.status !== "active") {
+      throw new CashFlowInputError("Elegí un jugador activo del plantel.");
+    }
+    const rival = input.rivalId
+      ? teamRecords.find((candidate) => candidate.id === input.rivalId)
+      : undefined;
+    if (input.rivalId && !rival) {
+      throw new CashFlowInputError("El rival seleccionado ya no está disponible.");
+    }
+    const expense = await new PlayerExpenseStore().create(
+      input,
+      { id: player.id!, name: String(player.name ?? "") },
+      rival ? { id: rival.id!, name: String(rival.name ?? "") } : undefined,
+      actor,
+    );
+    invalidateFeeCalculatorCache();
+    invalidateDashboardCache();
+    invalidateCashFlowCache();
+    return expense;
   }
 
   private async readFundraisingBenefits(
@@ -1630,6 +1709,11 @@ export class GoogleSheetsService implements IDataService {
       ? await new FinanceStore().list<CashFlowTransactionRecord>("cash_flow")
       : mapRowsToCashFlowTransactions(rows);
     const existingTransaction = records.find((item) => item.id === transaction.id);
+    if (existingTransaction?.id.startsWith("player-expense-")) {
+      throw new CashFlowInputError(
+        "Este gasto se administra desde su registro de jugador y no se puede editar aquí.",
+      );
+    }
     if (existingTransaction?.incomeKind === "fundraising") {
       const applications = await this.readFundraisingBenefits(false);
       if (hasActiveFundraisingBenefits(applications, existingTransaction.id)) {
@@ -1825,6 +1909,11 @@ export class GoogleSheetsService implements IDataService {
       ? await new FinanceStore().list<CashFlowTransactionRecord>("cash_flow")
       : mapRowsToCashFlowTransactions(values);
     const source = records.find((item) => item.id === transactionId);
+    if (source?.id.startsWith("player-expense-")) {
+      throw new CashFlowInputError(
+        "Este gasto se administra desde su registro de jugador y no se puede eliminar aquí.",
+      );
+    }
     if (
       source?.incomeKind === "fundraising" &&
       hasActiveFundraisingBenefits(
@@ -1902,7 +1991,7 @@ export class GoogleSheetsService implements IDataService {
     const cachedAt = new Date().toISOString();
 
     try {
-      this.assertConfigured();
+      if (!directoryDatabaseEnabled()) this.assertConfigured();
 
       const rows = await this.readCachedPlayerDirectoryRows();
       const players = mapRowsToPlayerDirectoryItems(rows);
@@ -2184,7 +2273,7 @@ export class GoogleSheetsService implements IDataService {
     const cachedAt = new Date().toISOString();
 
     try {
-      this.assertConfigured();
+      if (!directoryDatabaseEnabled()) this.assertConfigured();
 
       const rows = await this.readCachedTeamProfileRows();
       const teams = mapRowsToTeamProfiles(rows);
@@ -2332,7 +2421,13 @@ export class GoogleSheetsService implements IDataService {
     const cachedAt = new Date().toISOString();
 
     try {
-      this.assertConfigured();
+      if (
+        !financeDatabaseEnabled() ||
+        !directoryDatabaseEnabled() ||
+        !matchesDatabaseEnabled()
+      ) {
+        this.assertConfigured();
+      }
       assertValidPeriod(period);
       const [data] = await this.buildFeeCalculatorDataForPeriods([period], cachedAt);
 
@@ -2452,10 +2547,9 @@ export class GoogleSheetsService implements IDataService {
       if (fee.playerId === directoryPlayer.id && !playerFees.has(fee.period))
         playerFees.set(fee.period, fee);
     }
-    const starts = [
-      ...costs.map((cost) => cost.startPeriod),
-      ...playerFees.keys(),
-    ].filter((period) => /^\d{4}-\d{2}$/.test(period) && period <= current).sort();
+    const starts = [...costs.map((cost) => cost.startPeriod), ...playerFees.keys()]
+      .filter((period) => /^\d{4}-\d{2}$/.test(period) && period <= current)
+      .sort();
     const periods: string[] = [];
     if (starts[0]) {
       let period = starts[0];
@@ -2478,8 +2572,7 @@ export class GoogleSheetsService implements IDataService {
       const playerCalculation = calculationData.playerCalculations.find(
         (candidate) => candidate.playerId === directoryPlayer.id,
       );
-      const amount =
-        fee?.amount || playerCalculation?.finalQuota || 0;
+      const amount = fee?.amount || playerCalculation?.finalQuota || 0;
       if (amount <= 0) continue;
       statementPeriods.push({
         period: calculationData.period,
@@ -2732,7 +2825,12 @@ export class GoogleSheetsService implements IDataService {
     const cachedAt = new Date().toISOString();
 
     try {
-      this.assertConfigured();
+      if (
+        !financeDatabaseEnabled() ||
+        !directoryDatabaseEnabled() ||
+        !matchesDatabaseEnabled()
+      )
+        this.assertConfigured();
       assertValidPeriod(period);
 
       const [{ costsRows, actualsRows, matchRows }, playersRows] = await Promise.all([
@@ -3501,7 +3599,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async getExportData(dataset: ExportDataset): Promise<ExportData> {
-    this.assertConfigured();
+    if (!financeDatabaseEnabled() || !directoryDatabaseEnabled()) this.assertConfigured();
 
     if (dataset === "cash-flow") {
       return buildCashFlowExport(await this.readCashFlowTransactions());
@@ -3522,7 +3620,13 @@ export class GoogleSheetsService implements IDataService {
 
   async getPlayerProfile(playerId: string, year = new Date().getFullYear()) {
     try {
-      this.assertConfigured();
+      if (
+        !financeDatabaseEnabled() ||
+        !directoryDatabaseEnabled() ||
+        !matchesDatabaseEnabled()
+      ) {
+        this.assertConfigured();
+      }
       // Cache the common season data once, rather than recalculating all twelve
       // months for each player. Only the requested profile leaves this service.
       const profiles = await unstable_cache(
@@ -3766,6 +3870,8 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async getFixtureMatchScheduleOverrides(): Promise<FixtureMatchScheduleOverride[]> {
+    if (directoryDatabaseEnabled())
+      return new AppRecordStore().list<FixtureMatchScheduleOverride>("fixture-overrides");
     this.assertConfigured();
 
     const rows = await unstable_cache(
@@ -3786,6 +3892,44 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async updateFixtureMatchSchedule(input: UpdateFixtureMatchScheduleInput) {
+    if (directoryDatabaseEnabled()) {
+      const existing = (await this.getFixtureMatchScheduleOverrides()).find(
+        (item) => item.matchId === input.matchId,
+      );
+      const override: FixtureMatchScheduleOverride = {
+        convokedPlayerNames: getFixtureOverrideArrayInput(
+          input,
+          "convokedPlayerNames",
+          existing?.convokedPlayerNames,
+        ),
+        dateTime: input.dateTime,
+        goalScorers: getFixtureOverrideArrayInput(
+          input,
+          "goalScorers",
+          existing?.goalScorers,
+        ),
+        localScore: getFixtureOverrideScoreInput(input, "localScore", existing),
+        localPenaltyScore: getFixtureOverrideScoreInput(
+          input,
+          "localPenaltyScore",
+          existing,
+        ),
+        matchId: input.matchId,
+        updatedAt: new Date().toISOString(),
+        updatedByName: input.updatedByName,
+        updatedByUserId: input.updatedByUserId,
+        visitorPenaltyScore: getFixtureOverrideScoreInput(
+          input,
+          "visitorPenaltyScore",
+          existing,
+        ),
+        visitorScore: getFixtureOverrideScoreInput(input, "visitorScore", existing),
+      };
+      await new AppRecordStore().save("fixture-overrides", override.matchId, override);
+      invalidateFixtureCache();
+      invalidatePlayerOfMatchCache();
+      return;
+    }
     this.assertConfigured();
 
     const spreadsheetId = this.getAppSpreadsheetId();
@@ -3880,7 +4024,8 @@ export class GoogleSheetsService implements IDataService {
     const cachedAt = new Date().toISOString();
 
     try {
-      this.assertConfigured();
+      if (!directoryDatabaseEnabled() || !matchesDatabaseEnabled())
+        this.assertConfigured();
 
       const [
         sheetMatches,
@@ -3971,7 +4116,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async submitPlayerOfMatchVote(input: SubmitPlayerOfMatchVoteInput): Promise<void> {
-    this.assertConfigured();
+    if (!directoryDatabaseEnabled() || !matchesDatabaseEnabled()) this.assertConfigured();
 
     const [sheetMatches, fixtureMatches, votes, overrides, fixtureOverrides, playerRows] =
       await Promise.all([
@@ -4066,6 +4211,31 @@ export class GoogleSheetsService implements IDataService {
       throw new DataServiceError("No podés votarte a vos mismo.", "CONFIGURATION_ERROR");
     }
 
+    if (directoryDatabaseEnabled()) {
+      const vote: PlayerOfMatchVote = {
+        id: `${match.id}:${input.voterUserId}`,
+        matchId: match.id,
+        matchDate: match.date,
+        rival: match.rival,
+        voterUserId: input.voterUserId,
+        voterPlayerId: input.voterPlayerId,
+        voterRole: input.voterRole,
+        voterName: input.voterName,
+        firstVotePlayerName,
+        secondVotePlayerName,
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        await new AppRecordStore().insert("player-of-match-votes", vote.id, vote);
+      } catch {
+        throw new DataServiceError(
+          "Ya registraste tu voto a este partido.",
+          "CONFIGURATION_ERROR",
+        );
+      }
+      invalidatePlayerOfMatchCache();
+      return;
+    }
     const spreadsheetId = this.getAppSpreadsheetId();
 
     await this.ensureSheetForRange(this.config.playerOfMatchVotesRange, spreadsheetId);
@@ -4091,6 +4261,51 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async updatePlayerOfMatchMatch(input: UpdatePlayerOfMatchMatchInput): Promise<void> {
+    if (directoryDatabaseEnabled() && matchesDatabaseEnabled()) {
+      const [sheetMatches, fixtureMatches, overrides] = await Promise.all([
+        this.readPlayerOfMatchMatches(),
+        getLeagueClubMatchesForYear().catch(() => []),
+        this.readPlayerOfMatchOverrides(),
+      ]);
+      const matches = applyPlayerOfMatchOverrides(
+        mergePlayerOfMatchMatches(sheetMatches, fixtureMatches),
+        overrides,
+      );
+      const match = matches.find((candidate) => candidate.id === input.matchId);
+      if (!match)
+        throw new DataServiceError(
+          "No se encontró el partido para editar.",
+          "CONFIGURATION_ERROR",
+        );
+      if (!isEditablePlayerOfMatchRecord(match) || input.sourceType !== "friendly")
+        throw new DataServiceError(
+          "Solo se pueden editar partidos amistosos cargados desde el formulario.",
+          "CONFIGURATION_ERROR",
+        );
+      const players = uniquePlayerNames(input.players);
+      if (players.length < 2)
+        throw new DataServiceError(
+          "Cargá al menos dos jugadores para habilitar la votación.",
+          "CONFIGURATION_ERROR",
+        );
+      const override: PlayerOfMatchOverrideRecord = {
+        matchId: input.matchId,
+        date: input.date,
+        rival: input.rival.trim(),
+        sourceType: input.sourceType,
+        players,
+        updatedByUserId: input.updatedByUserId,
+        updatedByName: input.updatedByName,
+        updatedAt: new Date().toISOString(),
+      };
+      await new AppRecordStore().save(
+        "player-of-match-overrides",
+        override.matchId,
+        override,
+      );
+      invalidatePlayerOfMatchCache();
+      return;
+    }
     this.assertConfigured();
 
     const spreadsheetId = this.getAppSpreadsheetId();
@@ -4209,6 +4424,8 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async getEquipmentAssignments(): Promise<EquipmentAssignment[]> {
+    if (directoryDatabaseEnabled())
+      return new AppRecordStore().list("equipment-assignments");
     this.assertConfigured();
 
     const rows = await this.readOptionalValuesFromSpreadsheet(
@@ -4220,6 +4437,15 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async createEquipmentAssignment(input: CreateEquipmentAssignmentInput): Promise<void> {
+    if (directoryDatabaseEnabled()) {
+      const assignment: EquipmentAssignment = {
+        ...input,
+        id: createId("equipment"),
+        createdAt: new Date().toISOString(),
+      };
+      await new AppRecordStore().save("equipment-assignments", assignment.id, assignment);
+      return;
+    }
     this.assertConfigured();
 
     const spreadsheetId = this.getAppSpreadsheetId();
@@ -4238,6 +4464,10 @@ export class GoogleSheetsService implements IDataService {
   }
 
   async deleteEquipmentAssignment(assignmentId: string): Promise<void> {
+    if (directoryDatabaseEnabled()) {
+      await new AppRecordStore().remove("equipment-assignments", assignmentId);
+      return;
+    }
     this.assertConfigured();
 
     const spreadsheetId = this.getAppSpreadsheetId();
@@ -5007,11 +5237,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private async readCachedTeamProfileRows() {
-    if (directoryDatabaseEnabled())
-      return this.readOptionalValuesFromSpreadsheet(
-        this.getAppSpreadsheetId(),
-        this.config.teamsRange,
-      );
+    if (directoryDatabaseEnabled()) return this.readValues(this.config.teamsRange);
     const spreadsheetId = this.getAppSpreadsheetId();
 
     return unstable_cache(
@@ -5048,6 +5274,10 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private async readCachedSettingsRows() {
+    if (directoryDatabaseEnabled()) {
+      const settings = await new AppRecordStore().find<AppSettings>("settings", "club");
+      return settings ? buildSettingsRows(settings) : [];
+    }
     const spreadsheetId = this.config.spreadsheetId;
 
     if (!spreadsheetId) {
@@ -5069,10 +5299,7 @@ export class GoogleSheetsService implements IDataService {
 
   private async readCachedAccountProfileRows() {
     if (directoryDatabaseEnabled())
-      return this.readOptionalValuesFromSpreadsheet(
-        this.getAppSpreadsheetId(),
-        this.config.accountProfilesRange,
-      );
+      return this.readValues(this.config.accountProfilesRange);
     const spreadsheetId = this.getAppSpreadsheetId();
 
     return unstable_cache(
@@ -5311,6 +5538,8 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private async readPushSubscriptions(): Promise<PushSubscriptionRecord[]> {
+    if (directoryDatabaseEnabled())
+      return new AppRecordStore().list<PushSubscriptionRecord>("push-subscriptions");
     const spreadsheetId = this.getAppSpreadsheetId();
     const rows = await unstable_cache(
       () =>
@@ -5353,6 +5582,8 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private async readPlayerOfMatchVotes(): Promise<PlayerOfMatchVote[]> {
+    if (directoryDatabaseEnabled())
+      return new AppRecordStore().list<PlayerOfMatchVote>("player-of-match-votes");
     const spreadsheetId = this.getAppSpreadsheetId();
 
     return unstable_cache(
@@ -5376,6 +5607,10 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private async readPlayerOfMatchOverrides(): Promise<PlayerOfMatchOverrideRecord[]> {
+    if (directoryDatabaseEnabled())
+      return new AppRecordStore().list<PlayerOfMatchOverrideRecord>(
+        "player-of-match-overrides",
+      );
     const spreadsheetId = this.getAppSpreadsheetId();
 
     return unstable_cache(
@@ -5425,6 +5660,73 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private async readFeeCalculatorRows(): Promise<FeeCalculatorRows> {
+    if (financeDatabaseEnabled() && matchesDatabaseEnabled()) {
+      const store = new FinanceStore();
+      const [
+        costs,
+        actuals,
+        playerStatuses,
+        refundPolicy,
+        matches,
+        historicExpenseRows,
+        expenses,
+      ] = await Promise.all([
+        store.list<FeeCalculatorCost>("costs"),
+        store.list<FeeCalculatorActual>("actuals"),
+        store.list<FeeCalculatorPlayerStatusRecord>("player_statuses"),
+        store.list<FeeRefundPolicyRule>("refund_policy"),
+        new MatchesStore().list(),
+        store
+          .source(unquoteSheetTitle(getSheetPrefix(this.config.expensesRange)))
+          .catch(() => [] as unknown[][]),
+        new PlayerExpenseStore().list(),
+      ]);
+      const historicCredits = mapClubExpenseRowsToPlayerCredits(historicExpenseRows);
+      const expenseRows: unknown[][] = [
+        ["pagado_por", "monto", "fecha"],
+        ...historicCredits.map((credit) => [
+          credit.playerName,
+          credit.amount,
+          `${credit.period}-01`,
+        ]),
+        ...expenses.map((expense) => [expense.playerName, expense.amount, expense.date]),
+      ];
+
+      return {
+        costsRows: [
+          feeCalculatorCostHeaders,
+          ...costs.map((cost) =>
+            buildFeeCalculatorCostWritableRow(feeCalculatorCostHeaders, cost),
+          ),
+        ],
+        actualsRows: [
+          feeCalculatorActualHeaders,
+          ...actuals.map((actual) =>
+            buildFeeCalculatorActualWritableRow(feeCalculatorActualHeaders, actual),
+          ),
+        ],
+        playerStatusRows: [
+          feeCalculatorPlayerStatusHeaders,
+          ...playerStatuses.map((status) =>
+            buildFeeCalculatorPlayerStatusWritableRow(
+              feeCalculatorPlayerStatusHeaders,
+              status,
+            ),
+          ),
+        ],
+        refundPolicyRows: [
+          feeRefundPolicyHeaders,
+          ...refundPolicy.map((rule) => [
+            rule.fromPercent,
+            rule.toPercent,
+            rule.refundPercent,
+          ]),
+        ],
+        matchRows: [matchStorageHeaders, ...matches.map(buildMatchStorageRow)],
+        expenseRows,
+      };
+    }
+
     const spreadsheetId = this.getAppSpreadsheetId();
     const matchesSpreadsheetId = this.config.matchesSpreadsheetId;
     const feeCalculatorSpreadsheetId = spreadsheetId;
@@ -5517,7 +5819,11 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private async readValues(range: string) {
-    return this.readValuesFromSpreadsheet(this.config.spreadsheetId, range);
+    const spreadsheetId =
+      directoryDatabaseEnabled() || financeDatabaseEnabled()
+        ? this.getAppSpreadsheetId()
+        : this.config.spreadsheetId;
+    return this.readValuesFromSpreadsheet(spreadsheetId, range);
   }
 
   private async readValuesFromSpreadsheet(
@@ -5640,6 +5946,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private async readPlayerDirectoryRows(spreadsheetId: string) {
+    if (directoryDatabaseEnabled()) return this.readValues(this.config.playersRange);
     return this.readOptionalValuesFromSpreadsheet(
       spreadsheetId,
       this.config.playersRange,
@@ -5651,6 +5958,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private getClubSpreadsheetId() {
+    if (financeDatabaseEnabled()) return "postgresql";
     const spreadsheetId = this.config.clubSpreadsheetId ?? this.config.spreadsheetId;
 
     if (!spreadsheetId) {
@@ -5664,6 +5972,7 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private getAppSpreadsheetId() {
+    if (directoryDatabaseEnabled() || financeDatabaseEnabled()) return "postgresql";
     const spreadsheetId = this.config.spreadsheetId;
 
     if (!spreadsheetId) {
@@ -5711,20 +6020,10 @@ export class GoogleSheetsService implements IDataService {
   }
 
   private createSheetsClient(): Promise<sheets_v4.Sheets> {
-    // A cache hit should not load the full Google API client at cold start.
-    // Keep both the import and authentication lazy, and share the same promise
-    // across parallel reads in this request.
-    this.sheetsClient ??= import("googleapis/build/src/apis/sheets/index.js").then(
-      (api) => {
-        const auth = new api.auth.JWT({
-          email: this.config.clientEmail,
-          key: this.config.privateKey?.replace(/\\n/g, "\n"),
-          scopes: ["https://www.googleapis.com/auth/spreadsheets"],
-        });
-        return api.sheets({ version: "v4", auth });
-      },
+    throw new DataServiceError(
+      "Google Sheets ya no está habilitado en la aplicación.",
+      "UNSUPPORTED_DATA_SOURCE",
     );
-    return this.sheetsClient;
   }
 
   private async appendRowsWithHeaders(

@@ -1,737 +1,501 @@
 import "server-only";
 
-import { DEFAULT_APP_SETTINGS } from "@/lib/app-settings";
+import { randomUUID } from "node:crypto";
+
+import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from "@/lib/app-settings";
 import { DataServiceError } from "@/services/data-service-error";
+import { GoogleSheetsService } from "@/services/GoogleSheetsService";
+import { AppRecordStore } from "@/services/database/app-record-store";
+import { financeDatabaseEnabled, FinanceStore } from "@/services/database/finance-store";
 import type { IDataService } from "@/services/IDataService";
 import type { AuthUser } from "@/types/auth";
-import type { CoachRecordsData } from "@/types/coach-records";
-import type { CashFlowData, DashboardData, PlayerProfile } from "@/types/dashboard";
-import type { ExportData, ExportDataset } from "@/types/export";
-import type { FeeCalculatorData } from "@/types/fee-calculator";
-import type { PlayerOfMatchData } from "@/types/player-of-match";
-import type { PremiumData, PushSubscriptionRecord } from "@/types/premium";
-import type { PlayerDirectoryData } from "@/types/players";
-import type { AppSettingsData } from "@/types/settings";
-import type { TeamsData } from "@/types/teams";
+import type {
+  AccountAuthOverride,
+  AccountUser,
+  CreateAccountUserInput,
+  CreateFanAccountInput,
+  UpdateAccountPasswordInput,
+  UpdateAccountProfileInput,
+} from "@/types/account";
+import type { AppSettingsData, UpdateAppSettingsInput } from "@/types/settings";
+import type {
+  AuditEvent,
+  AppLogEntry,
+  AppNotification,
+  CreateAuditEventInput,
+  CreateNotificationInput,
+  CreateReminderJobInput,
+  NotificationDeliveryUpdate,
+  PaymentRecord,
+  PremiumData,
+  PushSubscriptionInput,
+  PushSubscriptionRecord,
+  ReminderJob,
+  UpdateReminderJobStatusInput,
+  UpsertPaymentRecordInput,
+} from "@/types/premium";
 
+/** PostgreSQL-backed app service. GoogleSheetsService is used only as a set of
+ * existing domain calculations whose PostgreSQL branches are selected by the
+ * three mandatory source flags; app operations without those branches are
+ * implemented directly against private database stores below. */
 export class DatabaseService implements IDataService {
-  async deleteFundraisingBenefit(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
-  }
+  private readonly engine = new GoogleSheetsService();
+  private readonly records = new AppRecordStore();
 
-  async applyFundraisingBenefit(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  constructor() {
+    const missing = [
+      ["DIRECTORY_DATA_SOURCE", process.env.DIRECTORY_DATA_SOURCE],
+      ["FINANCE_DATA_SOURCE", process.env.FINANCE_DATA_SOURCE],
+      ["MATCHES_DATA_SOURCE", process.env.MATCHES_DATA_SOURCE],
+    ]
+      .filter(([, source]) => source !== "postgresql")
+      .map(([name]) => name);
+    if (missing.length)
+      throw new DataServiceError(
+        `PostgreSQL no está completamente habilitado: ${missing.join(", ")}.`,
+        "CONFIGURATION_ERROR",
+      );
   }
 
   async getAppSettings(): Promise<AppSettingsData> {
+    const settings = await this.records.find<UpdateAppSettingsInput>("settings", "club");
     return {
-      settings: DEFAULT_APP_SETTINGS,
+      settings: settings ?? DEFAULT_APP_SETTINGS,
       source: {
         provider: "postgresql",
-        status: "error",
-        message: "DatabaseService todavia no esta implementado.",
+        status: settings ? "ready" : "empty",
+        message: settings
+          ? "Configuración obtenida desde PostgreSQL."
+          : "Se usa la configuración inicial.",
         cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
+        revalidateSeconds: 300,
       },
     };
   }
 
-  async updateAppSettings(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  async updateAppSettings(input: UpdateAppSettingsInput): Promise<void> {
+    await this.records.save("settings", "club", normalizeAppSettings(input));
   }
 
-  async getAccountProfile(user: AuthUser) {
-    return {
-      profile: {
-        userId: user.id,
-        username: user.username,
-        role: user.role,
-        name: user.name,
-        birthDate: "",
-        email: "",
-        phone: "",
-        profilePhotoDataUrl: "",
-        updatedAt: "",
-        passwordUpdatedAt: "",
-      },
-      source: {
-        provider: "postgresql" as const,
-        status: "error" as const,
-        message: "DatabaseService todavia no esta implementado.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-    };
+  getAccountProfile(user: AuthUser) {
+    return this.engine.getAccountProfile(user);
   }
 
-  async updateAccountProfile(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  updateAccountProfile(input: UpdateAccountProfileInput) {
+    return this.engine.updateAccountProfile(input);
   }
 
-  async updateAccountPassword(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  updateAccountPassword(input: UpdateAccountPasswordInput) {
+    return this.engine.updateAccountPassword(input);
   }
 
-  async createAccountUser(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  createAccountUser(input: CreateAccountUserInput) {
+    return this.engine.createAccountUser(input);
   }
 
-  async createFanAccount(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  createFanAccount(input: CreateFanAccountInput) {
+    return this.engine.createFanAccount(input);
   }
 
-  async getAccountUsers() {
-    return [];
+  getAccountUsers(): Promise<AccountUser[]> {
+    return this.engine.getAccountUsers();
   }
 
-  async getAccountAuthOverride() {
-    return null;
+  getAccountAuthOverride(
+    userId: string,
+    username: string,
+  ): Promise<AccountAuthOverride | null> {
+    return this.engine.getAccountAuthOverride(userId, username);
   }
 
-  async getAccountAuthByUsername() {
-    return null;
+  getAccountAuthByUsername(username: string): Promise<AccountAuthOverride | null> {
+    return this.engine.getAccountAuthByUsername(username);
   }
 
-  async getDashboardData(
-    period = new Date().toISOString().slice(0, 7),
-  ): Promise<DashboardData> {
-    return {
-      period,
-      metrics: [
-        {
-          id: "total-players",
-          title: "Cantidad de jugadores",
-          value: "0",
-          detail: "DatabaseService pendiente",
-          tone: "neutral",
-        },
-        {
-          id: "delinquency-rate",
-          title: "Morosidad",
-          value: "0%",
-          detail: "DatabaseService pendiente",
-          tone: "success",
-        },
-        {
-          id: "monthly-income",
-          title: "Ingresos del mes",
-          value: "$ 0",
-          detail: "DatabaseService pendiente",
-          tone: "success",
-        },
-        {
-          id: "annual-income",
-          title: "Ingresos del año",
-          value: "$ 0",
-          detail: "DatabaseService pendiente",
-          tone: "success",
-        },
-        {
-          id: "new-players",
-          title: "Jugadores nuevos",
-          value: "0",
-          detail: "DatabaseService pendiente",
-          tone: "neutral",
-        },
-        {
-          id: "dropped-players",
-          title: "Jugadores dados de baja",
-          value: "0",
-          detail: "DatabaseService pendiente",
-          tone: "neutral",
-        },
-      ],
-      charts: {
-        feeStatus: [
-          { label: "Cobradas", value: 0 },
-          { label: "Pendientes", value: 0 },
-          { label: "Vencidas", value: 0 },
-        ],
-        playerStatus: [
-          { label: "Al dia", value: 0 },
-          { label: "Con pendientes", value: 0 },
-          { label: "Morosos", value: 0 },
-        ],
-        monthlyCollections: [],
-        annualComparison: [],
-        playerLifecycle: [],
-        delinquencyTrend: [],
-      },
-      players: [],
-      emptyState: {
-        title: "Servicio de base de datos pendiente",
-        description:
-          "El contrato IDataService ya esta listo. Implementa DatabaseService cuando migres la persistencia.",
-      },
-      source: {
-        provider: "postgresql",
-        status: "error",
-        message: "DatabaseService todavia no esta implementado.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-    };
+  getDashboardData(period?: string) {
+    return this.engine.getDashboardData(period);
   }
 
-  async getCashFlowData(
-    period = new Date().toISOString().slice(0, 7),
-  ): Promise<CashFlowData> {
-    return {
-      period,
-      metrics: [
-        {
-          id: "income",
-          title: "Ingresos",
-          value: "$ 0",
-          detail: "DatabaseService pendiente",
-          tone: "success",
-        },
-        {
-          id: "expenses",
-          title: "Gastos",
-          value: "$ 0",
-          detail: "DatabaseService pendiente",
-          tone: "warning",
-        },
-        {
-          id: "balance",
-          title: "Balance",
-          value: "$ 0",
-          detail: "DatabaseService pendiente",
-          tone: "neutral",
-        },
-        {
-          id: "cash",
-          title: "Saldo",
-          value: "$ 0",
-          detail: "DatabaseService pendiente",
-          tone: "neutral",
-        },
-      ],
-      charts: {
-        monthly: [],
-        annual: [],
-        monthlySeries: [],
-        conceptBreakdown: [],
-        matrixRows: [],
-      },
-      transactions: [],
-      scenario: "real",
-      expectedFeeIncome: 0,
-      additionalIncome: 0,
-      additionalExpenses: 0,
-      emptyState: {
-        title: "Cash Flow pendiente",
-        description:
-          "El contrato IDataService ya esta listo. Implementa DatabaseService cuando migres la persistencia.",
-      },
-      draft: {
-        scenario: "draft",
-        metrics: [],
-        charts: {
-          monthly: [],
-          annual: [],
-          monthlySeries: [],
-          conceptBreakdown: [],
-          matrixRows: [],
-        },
-        transactions: [],
-        expectedFeeIncome: 0,
-        additionalIncome: 0,
-        additionalExpenses: 0,
-        emptyState: {
-          title: "Cash Flow borrador pendiente",
-          description:
-            "El contrato IDataService ya esta listo para escenarios borrador en PostgreSQL.",
-        },
-      },
-      source: {
-        provider: "postgresql",
-        status: "error",
-        message: "DatabaseService todavia no esta implementado.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-    };
+  getDashboardDataForPeriods(periods: string[]) {
+    return this.engine.getDashboardDataForPeriods(periods);
   }
 
-  async getPlayerPaymentData(): Promise<
-    import("@/types/player-payment").PlayerPaymentData
-  > {
-    throw new Error("DatabaseService todavía no está implementado.");
-  }
-  async getPlayerAccountStatement(): Promise<
-    import("@/types/player-payment").PlayerAccountStatement
-  > {
-    throw new Error("DatabaseService todavía no está implementado.");
-  }
-  async registerPlayerPayment(): Promise<
-    import("@/types/player-payment").PaymentReceiptRecord
-  > {
-    throw new Error("DatabaseService todavía no está implementado.");
-  }
-  async getMatchAttendanceData(): Promise<
-    import("@/types/match-attendance").MatchAttendanceData
-  > {
-    throw new Error("DatabaseService todavía no está implementado.");
-  }
-  async upsertMatchAttendance(): Promise<string> {
-    throw new Error("DatabaseService todavía no está implementado.");
-  }
-  async getCoachRecordsData(
-    period = new Date().toISOString().slice(0, 7),
-  ): Promise<CoachRecordsData> {
-    return {
-      costName: "",
-      emailBody: "",
-      emailCc: [],
-      emailSubject: `DESGLOSE DT - ${period}`,
-      emailTo: "lanuevaguardia12@gmail.com",
-      emptyState: {
-        title: "Registros DT pendientes",
-        description:
-          "El contrato IDataService ya esta listo para calcular registros DT en PostgreSQL.",
-      },
-      hourlyRate: 0,
-      matches: [],
-      paymentPeriod: period,
-      period,
-      source: {
-        provider: "postgresql",
-        status: "error",
-        message: "DatabaseService todavia no esta implementado.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-      totalCost: 0,
-      totalHours: 0,
-    };
+  deleteFundraisingBenefit(applicationId: string) {
+    return this.engine.deleteFundraisingBenefit(applicationId);
   }
 
-  async upsertCashFlowTransaction(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  applyFundraisingBenefit(
+    input: import("@/types/fundraising").ApplyFundraisingBenefitInput,
+  ) {
+    return this.engine.applyFundraisingBenefit(input);
   }
 
-  async deleteCashFlowTransaction(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  getCashFlowData(period?: string) {
+    return this.engine.getCashFlowData(period);
   }
 
-  async getPlayersData(): Promise<PlayerDirectoryData> {
-    return {
-      players: [],
-      emptyState: {
-        title: "Jugadores pendiente",
-        description:
-          "El contrato IDataService ya esta listo para administrar jugadores en PostgreSQL.",
-      },
-      source: {
-        provider: "postgresql",
-        status: "error",
-        message: "DatabaseService todavia no esta implementado.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-    };
+  createPlayerQuotaExpense(
+    input: import("@/types/player-expenses").CreatePlayerQuotaExpenseInput,
+    actor: { id: string; name: string },
+  ) {
+    return this.engine.createPlayerQuotaExpense(input, actor);
   }
 
-  async upsertPlayer(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  getPlayerPaymentData(user: AuthUser) {
+    return this.engine.getPlayerPaymentData(user);
   }
 
-  async replacePlayers(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  registerPlayerPayment(
+    user: AuthUser,
+    input: import("@/types/player-payment").RegisterPlayerPaymentInput,
+  ) {
+    return this.engine.registerPlayerPayment(user, input);
   }
 
-  async deletePlayer(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  getPlayerAccountStatement(playerId: string) {
+    return this.engine.getPlayerAccountStatement(playerId);
   }
 
-  async getTeamsData(): Promise<TeamsData> {
-    return {
-      teams: [],
-      emptyState: {
-        title: "Equipos pendiente",
-        description:
-          "El contrato IDataService ya esta listo para administrar equipos en PostgreSQL.",
-      },
-      source: {
-        provider: "postgresql",
-        status: "error",
-        message: "DatabaseService todavia no esta implementado.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-    };
+  getMatchAttendanceData() {
+    return this.engine.getMatchAttendanceData();
   }
 
-  async upsertTeamProfile(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  upsertMatchAttendance(
+    input: import("@/types/match-attendance").UpsertMatchAttendanceInput,
+  ) {
+    return this.engine.upsertMatchAttendance(input);
   }
 
-  async getFeeCalculatorData(
-    period = new Date().toISOString().slice(0, 7),
-  ): Promise<FeeCalculatorData> {
-    const previousPeriod = getPreviousPeriod(period);
-
-    return {
-      period,
-      previousPeriod,
-      costs: [],
-      actuals: [],
-      adjustments: [],
-      players: [],
-      refundPolicy: [],
-      playerCalculations: [],
-      matchSummaries: [],
-      summary: {
-        additionalQuota: 0,
-        period,
-        previousPeriod,
-        quotaStatus: "undefined",
-        quotaStatusReasons: ["DatabaseService todavía no calcula la cuota."],
-        plannedCurrentQuota: 0,
-        previousBaseQuota: 0,
-        previousCostVariance: 0,
-        baseQuota: 0,
-        activeCosts: 0,
-        players: 0,
-        totalMatchesPreviousPeriod: 0,
-        totalLocalMatchesPreviousPeriod: 0,
-        coachHoursPreviousPeriod: 0,
-      },
-      emptyState: {
-        title: "Calculador pendiente",
-        description:
-          "El contrato IDataService ya esta listo para implementar el calculador en PostgreSQL.",
-      },
-      source: {
-        provider: "postgresql",
-        status: "error",
-        message: "DatabaseService todavia no esta implementado.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-    };
+  getCoachRecordsData(period?: string) {
+    return this.engine.getCoachRecordsData(period);
   }
 
-  async upsertFeeCalculatorCost(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  upsertCashFlowTransaction(
+    input: import("@/types/dashboard").UpsertCashFlowTransactionInput,
+  ) {
+    return this.engine.upsertCashFlowTransaction(input);
   }
 
-  async deleteFeeCalculatorCost(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  deleteCashFlowTransaction(transactionId: string) {
+    return this.engine.deleteCashFlowTransaction(transactionId);
   }
 
-  async resetFeeCalculatorCosts(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  getPlayersData() {
+    return this.engine.getPlayersData();
   }
 
-  async updateFeeCalculatorActual(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  upsertPlayer(input: import("@/types/players").UpsertPlayerInput) {
+    return this.engine.upsertPlayer(input);
   }
 
-  async updateFeeCalculatorPlayerStatus(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  replacePlayers(players: import("@/types/players").UpsertPlayerInput[]) {
+    return this.engine.replacePlayers(players);
   }
 
-  async updateFeeRefundPolicy(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  deletePlayer(playerId: string) {
+    return this.engine.deletePlayer(playerId);
   }
 
-  async getExportData(dataset: ExportDataset): Promise<ExportData> {
-    const titles: Record<ExportDataset, string> = {
-      "cash-flow": "Cash Flow",
-      fees: "Cuotas",
-      income: "Ingresos",
-      players: "Jugadores",
-    };
-
-    return {
-      dataset,
-      title: titles[dataset],
-      fileName: dataset,
-      generatedAt: new Date().toISOString(),
-      columns: [],
-      rows: [],
-    };
+  getTeamsData() {
+    return this.engine.getTeamsData();
   }
 
-  async getPlayerProfile(): Promise<PlayerProfile | null> {
-    return null;
+  upsertTeamProfile(input: import("@/types/teams").UpsertTeamProfileInput) {
+    return this.engine.upsertTeamProfile(input);
   }
 
-  async updatePlayerFeeStatus(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  getFeeCalculatorData(period?: string) {
+    return this.engine.getFeeCalculatorData(period);
   }
 
-  async getFixtureMatchScheduleOverrides() {
-    return [];
+  upsertFeeCalculatorCost(
+    input: import("@/types/fee-calculator").UpsertFeeCalculatorCostInput,
+  ) {
+    return this.engine.upsertFeeCalculatorCost(input);
   }
 
-  async updateFixtureMatchSchedule(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  deleteFeeCalculatorCost(costId: string) {
+    return this.engine.deleteFeeCalculatorCost(costId);
   }
 
-  async getPlayerOfMatchData(): Promise<PlayerOfMatchData> {
-    return {
-      matches: [],
-      rankings: {
-        attendance: [],
-        historicalStreaks: [],
-        mvp: [],
-        streaks: [],
-      },
-      emptyState: {
-        title: "MVP pendiente",
-        description:
-          "El contrato IDataService ya esta listo para implementar votaciones en PostgreSQL.",
-      },
-      source: {
-        provider: "postgresql",
-        status: "error",
-        message: "DatabaseService todavia no esta implementado.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-    };
+  resetFeeCalculatorCosts() {
+    return this.engine.resetFeeCalculatorCosts();
   }
 
-  async submitPlayerOfMatchVote(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  updateFeeCalculatorActual(
+    input: import("@/types/fee-calculator").UpdateFeeCalculatorActualInput,
+  ) {
+    return this.engine.updateFeeCalculatorActual(input);
   }
 
-  async updatePlayerOfMatchMatch(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  updateFeeCalculatorPlayerStatus(
+    input: import("@/types/fee-calculator").UpdateFeeCalculatorPlayerStatusInput,
+  ) {
+    return this.engine.updateFeeCalculatorPlayerStatus(input);
   }
 
-  async getEquipmentAssignments() {
-    return [];
+  updateFeeRefundPolicy(
+    input: import("@/types/fee-calculator").UpdateFeeRefundPolicyInput,
+  ) {
+    return this.engine.updateFeeRefundPolicy(input);
   }
 
-  async createEquipmentAssignment(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  getExportData(dataset: import("@/types/export").ExportDataset) {
+    return this.engine.getExportData(dataset);
   }
 
-  async deleteEquipmentAssignment(_assignmentId: string): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  getPlayerProfile(playerId: string, year?: number) {
+    return this.engine.getPlayerProfile(playerId, year);
+  }
+
+  updatePlayerFeeStatus(input: import("@/types/dashboard").UpdatePlayerFeeStatusInput) {
+    return this.engine.updatePlayerFeeStatus(input);
+  }
+
+  getFixtureMatchScheduleOverrides() {
+    return this.engine.getFixtureMatchScheduleOverrides();
+  }
+
+  updateFixtureMatchSchedule(
+    input: import("@/types/fixture").UpdateFixtureMatchScheduleInput,
+  ) {
+    return this.engine.updateFixtureMatchSchedule(input);
+  }
+
+  getPlayerOfMatchData(voterUserId: string, voterPlayerId?: string) {
+    return this.engine.getPlayerOfMatchData(voterUserId, voterPlayerId);
+  }
+
+  submitPlayerOfMatchVote(
+    input: import("@/types/player-of-match").SubmitPlayerOfMatchVoteInput,
+  ) {
+    return this.engine.submitPlayerOfMatchVote(input);
+  }
+
+  updatePlayerOfMatchMatch(
+    input: import("@/types/player-of-match").UpdatePlayerOfMatchMatchInput,
+  ) {
+    return this.engine.updatePlayerOfMatchMatch(input);
+  }
+
+  getEquipmentAssignments() {
+    return this.engine.getEquipmentAssignments();
+  }
+
+  createEquipmentAssignment(
+    input: import("@/types/equipment").CreateEquipmentAssignmentInput,
+  ) {
+    return this.engine.createEquipmentAssignment(input);
+  }
+
+  deleteEquipmentAssignment(assignmentId: string) {
+    return this.engine.deleteEquipmentAssignment(assignmentId);
   }
 
   async getPremiumData(): Promise<PremiumData> {
+    const [audit, logs, notifications, reminders, payments] = await Promise.all([
+      this.records.list<AuditEvent>("audit"),
+      this.records.list<AppLogEntry>("logs"),
+      this.getNotifications({ fresh: true }),
+      this.getReminderJobs(),
+      financeDatabaseEnabled() ? new FinanceStore().list<PaymentRecord>("payments") : [],
+    ]);
+    const summary = {
+      unreadNotifications: notifications.filter((item) => item.status === "unread")
+        .length,
+      queuedReminders: reminders.filter((item) => item.status === "queued").length,
+      failedReminders: reminders.filter((item) => item.status === "failed").length,
+      pendingPayments: payments.filter(
+        (item) => item.status === "pending" || item.status === "created",
+      ).length,
+      approvedPayments: payments.filter(
+        (item) => item.status === "approved" || item.status === "paid",
+      ).length,
+      auditEvents: audit.length,
+      errorLogs: logs.filter((item) => item.level === "error").length,
+    };
     return {
-      summary: {
-        unreadNotifications: 0,
-        queuedReminders: 0,
-        failedReminders: 0,
-        pendingPayments: 0,
-        approvedPayments: 0,
-        auditEvents: 0,
-        errorLogs: 0,
-      },
-      audit: [],
-      logs: [
-        {
-          id: "database-service-placeholder",
-          timestamp: new Date().toISOString(),
-          level: "warning",
-          source: "DatabaseService",
-          message: "DatabaseService todavia no esta implementado.",
-          context: {
-            module: "premium",
-          },
-        },
-      ],
-      notifications: [],
-      reminders: [],
-      payments: [],
+      summary,
+      audit: audit.slice(-100).reverse(),
+      logs: logs.slice(-100).reverse(),
+      notifications: notifications.slice(-100).reverse(),
+      reminders: reminders.slice(-100).reverse(),
+      payments: payments.slice(-100).reverse(),
       source: {
         provider: "postgresql",
-        status: "error",
-        message: "DatabaseService todavia no esta implementado.",
+        status: "ready",
+        message: "Datos operativos obtenidos desde PostgreSQL.",
         cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
+        revalidateSeconds: 30,
       },
     };
   }
 
-  async getNotifications() {
-    return [];
+  getNotifications(_options?: { fresh?: boolean }) {
+    return this.records.list<AppNotification>("notifications");
   }
 
-  async recordAuditEvent(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  async recordAuditEvent(input: CreateAuditEventInput): Promise<void> {
+    const event: AuditEvent = {
+      ...input,
+      id: `audit-${randomUUID()}`,
+      timestamp: new Date().toISOString(),
+      metadata: input.metadata ?? {},
+    };
+    await this.records.save("audit", event.id, event);
   }
 
-  async createNotification(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  createNotification(input: CreateNotificationInput) {
+    return this.createNotifications([input]);
   }
 
-  async createNotifications(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  async createNotifications(inputs: CreateNotificationInput[]): Promise<void> {
+    const createdAt = new Date().toISOString();
+    const notifications: AppNotification[] = inputs.map((input) => ({
+      id: `notification-${randomUUID()}`,
+      createdAt,
+      title: input.title,
+      message: input.message,
+      type: input.type ?? "info",
+      status: input.status ?? "unread",
+      targetRole: input.targetRole ?? "all",
+      targetUserId: input.targetUserId,
+      targetPlayerId: input.targetPlayerId,
+      referenceId: input.referenceId,
+      url: input.url,
+      deliveryAttempts: input.deliveryAttempts ?? 0,
+      deliveryError: input.deliveryError,
+      deliveryStatus: input.deliveryStatus ?? "created",
+      matchId: input.matchId,
+      matchLabel: input.matchLabel,
+      notificationKind: input.notificationKind ?? "other",
+      period: input.period,
+      recipientName: input.recipientName,
+      recipientPlayerId: input.recipientPlayerId,
+      recipientUserId: input.recipientUserId,
+    }));
+    await this.records.saveMany("notifications", notifications);
   }
 
-  async updateNotificationDeliveries(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  async updateNotificationDeliveries(
+    updates: NotificationDeliveryUpdate[],
+  ): Promise<void> {
+    const byReference = new Map(updates.map((update) => [update.referenceId, update]));
+    const notifications = await this.getNotifications({ fresh: true });
+    for (const notification of notifications) {
+      const update = notification.referenceId
+        ? byReference.get(notification.referenceId)
+        : undefined;
+      if (!update) continue;
+      await this.records.save("notifications", notification.id, {
+        ...notification,
+        deliveryStatus: update.deliveryStatus,
+        deliveryAttempts: update.deliveryAttempts,
+        deliveryError: update.deliveryError,
+      });
+    }
   }
 
-  async markNotificationRead(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  markNotificationRead(notificationId: string) {
+    return this.markNotificationsRead([notificationId]);
   }
 
-  async markNotificationsRead(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  async markNotificationsRead(notificationIds: string[]): Promise<void> {
+    const ids = new Set(notificationIds);
+    if (!ids.size) return;
+    const now = new Date().toISOString();
+    const notifications = await this.getNotifications({ fresh: true });
+    for (const item of notifications) {
+      if (ids.has(item.id))
+        await this.records.save("notifications", item.id, {
+          ...item,
+          status: "read",
+          readAt: now,
+        });
+    }
   }
 
-  async getReminderJobs(): Promise<never> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  getReminderJobs() {
+    return this.records.list<ReminderJob>("reminders");
   }
 
-  async createReminderJob(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  async createReminderJob(input: CreateReminderJobInput): Promise<void> {
+    const job: ReminderJob = {
+      ...input,
+      id: `reminder-${randomUUID()}`,
+      createdAt: new Date().toISOString(),
+      status: input.status ?? "queued",
+      sentAt: input.status === "sent" ? new Date().toISOString() : undefined,
+    };
+    await this.records.save("reminders", job.id, job);
   }
 
-  async updateReminderJobStatus(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  async updateReminderJobStatus(input: UpdateReminderJobStatusInput): Promise<void> {
+    const existing = await this.records.find<ReminderJob>("reminders", input.reminderId);
+    if (!existing)
+      throw new DataServiceError(
+        "No se encontró el recordatorio.",
+        "UNSUPPORTED_DATA_SOURCE",
+      );
+    await this.records.save("reminders", input.reminderId, {
+      ...existing,
+      status: input.status,
+      sentAt:
+        input.sentAt ??
+        (input.status === "sent" ? new Date().toISOString() : existing.sentAt),
+      error: input.error,
+    });
   }
 
-  async upsertPaymentRecord(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  upsertPaymentRecord(input: UpsertPaymentRecordInput) {
+    return this.engine.upsertPaymentRecord(input);
   }
 
-  async upsertPushSubscription(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  async upsertPushSubscription(input: PushSubscriptionInput): Promise<void> {
+    const existing = (
+      await this.records.list<PushSubscriptionRecord>("push-subscriptions")
+    ).find((item) => item.endpoint === input.endpoint);
+    const now = new Date().toISOString();
+    const record: PushSubscriptionRecord = {
+      ...input,
+      id: existing?.id ?? `push-${randomUUID()}`,
+      active: true,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    await this.records.save("push-subscriptions", record.id, record);
   }
 
-  async deletePushSubscription(): Promise<void> {
-    throw new DataServiceError(
-      "DatabaseService todavia no esta implementado.",
-      "UNSUPPORTED_DATA_SOURCE",
-    );
+  async deletePushSubscription(endpoint: string, userId?: string): Promise<void> {
+    const subscriptions =
+      await this.records.list<PushSubscriptionRecord>("push-subscriptions");
+    const now = new Date().toISOString();
+    for (const record of subscriptions) {
+      if (record.endpoint !== endpoint || (userId && record.userId !== userId)) continue;
+      await this.records.save("push-subscriptions", record.id, {
+        ...record,
+        active: false,
+        updatedAt: now,
+      });
+    }
   }
 
   async getPushSubscriptions(): Promise<PushSubscriptionRecord[]> {
-    return [];
+    return (await this.records.list<PushSubscriptionRecord>("push-subscriptions")).filter(
+      (item) => item.active,
+    );
   }
 
-  async getPushSubscriptionsForUser(): Promise<PushSubscriptionRecord[]> {
-    return [];
+  async getPushSubscriptionsForUser(userId: string): Promise<PushSubscriptionRecord[]> {
+    return (await this.getPushSubscriptions()).filter((item) => item.userId === userId);
   }
 
-  async getPushSubscriptionsForPlayer(): Promise<PushSubscriptionRecord[]> {
-    return [];
+  async getPushSubscriptionsForPlayer(
+    playerId: string,
+  ): Promise<PushSubscriptionRecord[]> {
+    return (await this.getPushSubscriptions()).filter(
+      (item) => item.playerId === playerId,
+    );
   }
-}
-
-function getPreviousPeriod(period: string) {
-  const [year, month] = period.split("-").map(Number);
-  const date = new Date(year, month - 2, 1);
-
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }

@@ -9,7 +9,6 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   productionBrowserSourceMaps: false,
-  serverExternalPackages: ["googleapis"],
   turbopack: {
     root: projectRoot,
   },

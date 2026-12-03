@@ -146,7 +146,7 @@ export default async function UsersPage() {
             <EmptySection
               eyebrow="Sin usuarios"
               title="Todavía no hay cuentas visibles"
-              description="Revisá AUTH_USERS_JSON o la hoja CuentasUsuario."
+              description="Revisá las cuentas configuradas o el directorio de PostgreSQL."
             />
           )}
         </CardContent>
@@ -157,7 +157,7 @@ export default async function UsersPage() {
 
 async function getUsersForAdmin(): Promise<AccountUser[]> {
   const configuredUsers = getConfiguredAuthUsers();
-  const sheetUsers = await getDataService()
+  const databaseUsers = await getDataService()
     .getAccountUsers()
     .catch(() => []);
   const merged = new Map<string, AccountUser>();
@@ -179,24 +179,24 @@ async function getUsersForAdmin(): Promise<AccountUser[]> {
     });
   });
 
-  sheetUsers.forEach((sheetUser) => {
-    const existing = merged.get(sheetUser.username);
+  databaseUsers.forEach((databaseUser) => {
+    const existing = merged.get(databaseUser.username);
 
     if (!existing) {
-      merged.set(sheetUser.username, sheetUser);
+      merged.set(databaseUser.username, databaseUser);
       return;
     }
 
-    merged.set(sheetUser.username, {
+    merged.set(databaseUser.username, {
       ...existing,
-      birthDate: sheetUser.birthDate || existing.birthDate,
-      email: sheetUser.email || existing.email,
-      hasPassword: sheetUser.hasPassword,
-      name: sheetUser.name || existing.name,
-      passwordUpdatedAt: sheetUser.passwordUpdatedAt,
-      phone: sheetUser.phone || existing.phone,
-      updatedAt: sheetUser.updatedAt,
-      source: sheetUser.source === "database" ? "env+database" : "env+sheet",
+      birthDate: databaseUser.birthDate || existing.birthDate,
+      email: databaseUser.email || existing.email,
+      hasPassword: databaseUser.hasPassword,
+      name: databaseUser.name || existing.name,
+      passwordUpdatedAt: databaseUser.passwordUpdatedAt,
+      phone: databaseUser.phone || existing.phone,
+      updatedAt: databaseUser.updatedAt,
+      source: "env+database",
     });
   });
 
@@ -214,11 +214,7 @@ async function getUsersForAdmin(): Promise<AccountUser[]> {
 function formatSource(source: AccountUser["source"]) {
   if (source === "database") return "Supabase";
   if (source === "env+database") return "Env + Supabase";
-  if (source === "env+sheet") {
-    return "Env + Sheet";
-  }
-
-  return source === "env" ? "Env" : "Sheet";
+  return source === "env" ? "Env" : "PostgreSQL";
 }
 
 function formatDateTime(value: string) {

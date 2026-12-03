@@ -10,6 +10,7 @@ export type FinanceKind =
   | "benefits"
   | "fees"
   | "payments"
+  | "player_expenses"
   | "refund_policy";
 import { financialTransactionContext as context } from "@/services/database/transaction-context";
 export const financeDatabaseEnabled = () =>

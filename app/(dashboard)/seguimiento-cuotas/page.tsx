@@ -10,7 +10,7 @@ import { EmptySection } from "@/components/layout/empty-section";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { hasPermission } from "@/lib/auth/roles";
 import { getCurrentUser } from "@/lib/auth/session";
-import { formatPeriod } from "@/lib/player-profile";
+import { formatPeriod, getCurrentPeriod } from "@/lib/player-profile";
 import { getDataService } from "@/services/data-service";
 import type { PlayerPaymentStatus, PlayerTableRow } from "@/types/dashboard";
 
@@ -40,15 +40,15 @@ export default async function FeeTrackingPage({ searchParams }: FeeTrackingPageP
   }
 
   const params = await searchParams;
-  const period = /^\d{4}-\d{2}$/.test(params.period ?? "") ? params.period : undefined;
+  const period = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.period ?? "")
+    ? params.period!
+    : getCurrentPeriod();
   const dataService = getDataService();
-  const dashboard = await dataService.getDashboardData(period);
+  const requestedPeriods = [period, ...getPreviousPeriods(period)];
+  const dashboards = await dataService.getDashboardDataForPeriods(requestedPeriods);
+  const [dashboard, ...previousDashboards] = dashboards;
   const counts = countPlayersByPaymentStatus(dashboard.players);
   const periodLabel = formatPeriod(dashboard.period);
-  const previousPeriods = getPreviousPeriods(dashboard.period);
-  const previousDashboards = await Promise.all(
-    previousPeriods.map((previousPeriod) => dataService.getDashboardData(previousPeriod)),
-  );
   const unpaidMonths = previousDashboards
     .map((previousDashboard) => ({
       period: previousDashboard.period,
@@ -77,7 +77,7 @@ export default async function FeeTrackingPage({ searchParams }: FeeTrackingPageP
       {unpaidMonths.length ? (
         <section
           aria-labelledby="unpaid-months-title"
-          className="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100 grid gap-3 rounded-lg border p-4"
+          className="grid gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"
         >
           <div>
             <h2 id="unpaid-months-title" className="font-semibold">
@@ -95,10 +95,14 @@ export default async function FeeTrackingPage({ searchParams }: FeeTrackingPageP
                   href={`/seguimiento-cuotas?period=${month.period}`}
                   className="font-semibold underline underline-offset-4"
                 >
-                  {formatPeriod(month.period)} · {month.players.length} jugador{month.players.length === 1 ? "" : "es"}
+                  {formatPeriod(month.period)} · {month.players.length} jugador
+                  {month.players.length === 1 ? "" : "es"}
                 </Link>
                 <p className="mt-1 text-sm opacity-85">
-                  {month.players.slice(0, 5).map((player) => player.name).join(", ")}
+                  {month.players
+                    .slice(0, 5)
+                    .map((player) => player.name)
+                    .join(", ")}
                   {month.players.length > 5 ? ` y ${month.players.length - 5} más` : ""}
                 </p>
               </li>
@@ -215,8 +219,9 @@ function MetricCard({
 
 function getPreviousPeriods(period: string) {
   const [year, selectedMonth] = period.split("-").map(Number);
-  return Array.from({ length: selectedMonth - 1 }, (_, index) =>
-    `${year}-${String(index + 1).padStart(2, "0")}`,
+  return Array.from(
+    { length: selectedMonth - 1 },
+    (_, index) => `${year}-${String(index + 1).padStart(2, "0")}`,
   );
 }
 

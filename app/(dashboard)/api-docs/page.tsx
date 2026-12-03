@@ -20,8 +20,6 @@ const restEndpoints = [
 const webhookEndpoints = [
   ["POST", "/api/webhooks/stripe", "Stripe Checkout y Payment Intents"],
   ["POST", "/api/webhooks/mercado-pago", "Mercado Pago Checkout Pro"],
-  ["POST", "/api/webhooks/payments", "Google Forms expira cache de pagos"],
-  ["POST", "/api/webhooks/player-of-match", "Google Forms dispara push MVP"],
   ["POST", "/api/bot/whatsapp-reminders", "Dispara bot externo de WhatsApp"],
   ["GET/PATCH", "/api/bot/whatsapp-reminders/jobs", "Cola del bot local"],
   ["GET", "/api/cron/player-fee-defined", "Cron mensual de cuota definida"],
@@ -94,7 +92,6 @@ export default async function ApiDocsPage() {
           <code>WHATSAPP_BOT_WEBHOOK_URL</code>
           <code>WHATSAPP_BOT_WEBHOOK_SECRET</code>
           <code>WHATSAPP_BOT_RUNNER_SECRET</code>
-          <code>PAYMENTS_WEBHOOK_SECRET</code>
           <code>MERCADO_PAGO_ACCESS_TOKEN</code>
           <code>MERCADO_PAGO_WEBHOOK_SECRET</code>
           <code>STRIPE_SECRET_KEY</code>

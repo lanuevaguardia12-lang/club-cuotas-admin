@@ -95,11 +95,7 @@ async function loadAccountProfile(user: AuthUser): Promise<AccountProfileData> {
 }
 
 function getFallbackProvider() {
-  const source = process.env.DATA_SOURCE ?? "google-sheets";
-
-  return source === "database" || source === "postgresql"
-    ? ("postgresql" as const)
-    : ("google-sheets" as const);
+  return "postgresql" as const;
 }
 
 function getAccountProfileErrorMessage(error: unknown) {

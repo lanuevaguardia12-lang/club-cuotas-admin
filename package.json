@@ -23,7 +23,8 @@
     "db:import-directory": "node scripts/db/import-directory.mjs",
     "db:import-finance": "node scripts/db/import-finance.mjs",
     "db:verify-finance": "node scripts/db/verify-finance.mjs",
-    "db:import-matches": "node scripts/db/import-matches.mjs"
+    "db:import-matches": "node scripts/db/import-matches.mjs",
+    "db:import-operational": "node scripts/db/import-operational.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

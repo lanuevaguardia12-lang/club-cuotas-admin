@@ -3,9 +3,15 @@
 Aplicacion web productiva para administrar cuotas, jugadores, cobranzas y cash
 flow de un club deportivo.
 
-La app es mobile first, responsive para escritorio, consume datos desde una capa
-abstracta `IDataService` y esta preparada para migrar de Google Sheets a
-PostgreSQL sin modificar la interfaz.
+La app es mobile first, responsive para escritorio y consume datos mediante
+`IDataService`. PostgreSQL es la única fuente del runtime; Sheets queda limitado
+a las herramientas de importación histórica.
+
+> **Migración completada:** directorio, cuotas, pagos, finanzas, partidos,
+> asistencias y datos operativos ya están en PostgreSQL. No configurar
+> `DATA_SOURCE=google-sheets`, variables `GOOGLE_SHEETS_*` ni variables
+> `GOOGLE_FORMS_*` en el runtime. Las secciones antiguas de migración describen
+> el proceso histórico; la app ya no lee ni escribe hojas.
 
 ## Stack
 
@@ -35,7 +41,7 @@ PostgreSQL sin modificar la interfaz.
 - Color destacado: `#F4CE0F`.
 
 El escudo se usa como logo por defecto en la interfaz, metadata social, favicon
-y PWA. Si la hoja `Configuracion` no define `logo_url`, la aplicacion usa este
+y PWA. Si la configuración de la aplicación no define `logo_url`, se usa este
 logo institucional como fallback.
 
 ## Estructura
@@ -130,8 +136,8 @@ utils/
 - Integracion preparada con Stripe Checkout.
 - API REST protegida con sesion o `API_SECRET`.
 - Webhooks para Mercado Pago y Stripe con validacion de firma.
-- `GoogleSheetsService` con Service Account, cache y manejo de errores.
-- Capa abstracta `IDataService` preparada para reemplazar Google Sheets por PostgreSQL.
+- `DatabaseService` con PostgreSQL como fuente del runtime.
+- Capa abstracta `IDataService` para las operaciones de datos de la app.
 - Ruta placeholder para administracion futura de usuarios.
 - Componentes base shadcn/ui: `Button`, `Card`, `Sheet`.
 - Alias `@/*` apuntando a la raiz del proyecto.
@@ -173,10 +179,16 @@ NEXT_PUBLIC_APP_NAME="La Nueva Guardia"
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 NEXT_PUBLIC_SITE_INDEXABLE=false
 NEXT_PUBLIC_PWA_ENABLED=true
-NEXT_PUBLIC_REMINDER_TEMPLATE="Buenas {nombre}, ¿cómo estás? Porfa acordate de pagar la cuota de {mes}.\nEl monto es {monto}.\nY completar el formulario! https://forms.gle/FFmGxDKRM4UNhM5h6"
+NEXT_PUBLIC_REMINDER_TEMPLATE="Buenas {nombre}, ¿cómo estás? Porfa acordate de pagar la cuota de {mes}.\nEl monto es {monto}.\nRegistrá el pago en /pagar-cuota"
 NEXT_PUBLIC_DEFAULT_MONTHLY_FEE=0
 NEXT_PUBLIC_PRIMARY_COLOR="#012f77"
-DATA_SOURCE="google-sheets"
+DIRECTORY_DATA_SOURCE=postgresql
+FINANCE_DATA_SOURCE=postgresql
+MATCHES_DATA_SOURCE=postgresql
+DATABASE_URL="replace-with-supabase-transaction-pooler-uri"
+DIRECT_URL="replace-with-supabase-session-uri"
+SUPABASE_URL="replace-with-supabase-url"
+SUPABASE_SECRET_KEY="replace-with-server-secret-key"
 
 AUTH_SECRET="replace-with-a-long-random-secret"
 AUTH_SESSION_MAX_AGE_SECONDS=28800
@@ -187,7 +199,6 @@ AUTH_USERS_JSON='[{"id":"admin","username":"admin","password":"replace-with-a-st
 
 API_SECRET="replace-with-a-long-random-api-secret"
 CRON_SECRET="replace-with-a-long-random-cron-secret"
-PAYMENTS_WEBHOOK_SECRET="replace-with-a-long-random-payments-webhook-secret"
 WHATSAPP_BOT_WEBHOOK_URL=""
 WHATSAPP_BOT_WEBHOOK_SECRET=""
 WHATSAPP_BOT_RUNNER_SECRET=""
@@ -203,46 +214,7 @@ STRIPE_SECRET_KEY="replace-with-stripe-secret-key"
 STRIPE_WEBHOOK_SECRET="replace-with-stripe-webhook-secret"
 STRIPE_AMOUNT_MULTIPLIER=100
 
-# Sheet de la app: ABM de jugadores, calculador, cash flow y configuracion.
-GOOGLE_SHEETS_SPREADSHEET_ID="replace-with-app-spreadsheet-id"
-# Sheet operativo del club: pagos del formulario y gastos Nueva Guardia.
-GOOGLE_SHEETS_CLUB_SPREADSHEET_ID="replace-with-club-spreadsheet-id"
-GOOGLE_SHEETS_CLIENT_EMAIL="replace-with-service-account-email"
-GOOGLE_SHEETS_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nreplace-with-private-key\n-----END PRIVATE KEY-----\n"
-GOOGLE_SHEETS_ACCOUNT_PROFILES_RANGE="CuentasUsuario!A:Z"
-GOOGLE_SHEETS_PLAYER_ATTENDANCE_SNAPSHOTS_RANGE="AsistenciasJugadores!A:Z"
-GOOGLE_SHEETS_PLAYERS_RANGE="Jugadores!A:Z"
-GOOGLE_SHEETS_FEES_RANGE="Cuotas!A:Z"
-GOOGLE_SHEETS_CASH_FLOW_RANGE="CashFlow!A:Z"
-GOOGLE_SHEETS_SETTINGS_RANGE="Configuracion!A:B"
-GOOGLE_SHEETS_AUDIT_RANGE="Auditoria!A:Z"
-GOOGLE_SHEETS_LOGS_RANGE="Logs!A:Z"
-GOOGLE_SHEETS_NOTIFICATIONS_RANGE="Notificaciones!A:Z"
-GOOGLE_SHEETS_REMINDERS_RANGE="Recordatorios!A:Z"
-GOOGLE_SHEETS_PAYMENTS_RANGE="Pagos!A:Z"
-GOOGLE_SHEETS_PUSH_SUBSCRIPTIONS_RANGE="PushSubscriptions!A:Z"
-GOOGLE_SHEETS_PLAYER_OF_MATCH_VOTES_RANGE="JugadorPartidoVotos!A:Z"
-GOOGLE_SHEETS_PLAYER_OF_MATCH_OVERRIDES_RANGE="JugadorPartidoAjustes!A:Z"
-GOOGLE_SHEETS_FIXTURE_OVERRIDES_RANGE="FixtureAjustes!A:Z"
-GOOGLE_SHEETS_FEE_CALCULATOR_COSTS_RANGE="CalculadoraCostos!A:Z"
-GOOGLE_SHEETS_FEE_CALCULATOR_ACTUALS_RANGE="CalculadoraReales!A:Z"
-GOOGLE_SHEETS_FEE_CALCULATOR_PLAYER_STATUSES_RANGE="CalculadoraJugadores!A:Z"
-GOOGLE_SHEETS_REFUND_POLICY_RANGE="Politica devoluciones!A:C"
-# Sheet externo del formulario de partidos jugados.
-GOOGLE_SHEETS_MATCHES_SPREADSHEET_ID="replace-with-matches-spreadsheet-id"
-GOOGLE_SHEETS_MATCHES_RANGE="Partidos jugados formulario!A:Z"
-GOOGLE_FORMS_MATCH_REGISTRATION_URL="https://docs.google.com/forms/d/1q32Y_k_lVAGg833M-oBHMUc9dmExtl1fjWzKZV9pZPA/viewform"
-GOOGLE_FORMS_MATCH_RIVAL_ENTRY="replace-with-entry-id"
-GOOGLE_FORMS_MATCH_DATE_ENTRY="replace-with-entry-id"
-GOOGLE_FORMS_MATCH_COMPETITION_ENTRY="replace-with-entry-id"
-GOOGLE_FORMS_MATCH_HOME_AWAY_ENTRY="replace-with-entry-id"
-GOOGLE_FORMS_MATCH_PLAYERS_ENTRY="replace-with-entry-id"
-GOOGLE_FORMS_MATCH_COACH_ATTENDED_ENTRY="replace-with-entry-id"
-GOOGLE_FORMS_MATCH_COACH_ATTENDED_VALUE="Si"
-GOOGLE_SHEETS_FORM_RESPONSES_RANGE="Respuestas de formulario!A:Z"
-GOOGLE_SHEETS_EXPENSES_RANGE="Gastos nueva guardia!A:Z"
-GOOGLE_SHEETS_CACHE_TTL_SECONDS=300
-GOOGLE_SHEETS_FORM_RESPONSES_CACHE_TTL_SECONDS=60
+
 ```
 
 No subir archivos `.env.local` ni credenciales al repositorio.
@@ -281,8 +253,13 @@ Variables privadas:
 - `WHATSAPP_BOT_WEBHOOK_URL`, `WHATSAPP_BOT_WEBHOOK_SECRET` si se usa un bot
   externo de WhatsApp.
 - `MERCADO_PAGO_*`, `STRIPE_*`.
-- `GOOGLE_SHEETS_*`.
-- `DATA_SOURCE`.
+- `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`.
+- `DIRECTORY_DATA_SOURCE=postgresql`, `FINANCE_DATA_SOURCE=postgresql`,
+  `MATCHES_DATA_SOURCE=postgresql`.
+- `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` sólo para Google OAuth.
+
+Las credenciales `GOOGLE_SHEETS_*` sólo se usan para la importación histórica;
+no se cargan en el runtime. La referencia está en `.env.migration.example`.
 
 ## Autenticacion
 
@@ -343,20 +320,25 @@ Para una etapa con PostgreSQL, reemplazar `EnvAdminUserStore` por un store
 respaldado por base de datos, API interna o proveedor externo manteniendo el
 contrato `UserStore`.
 
-## Google Sheets
+## Historial de Google Sheets
 
-La aplicacion lee datos exclusivamente mediante `IDataService`. Los componentes
-no acceden a Google Sheets ni conocen sus credenciales.
+Esta sección conserva detalles de las fuentes antiguas y del formato usado por
+los importadores. No describe el runtime actual: `getDataService()` siempre
+devuelve `DatabaseService`, y el cliente de Sheets fue eliminado del runtime. La
+app no necesita `GOOGLE_SHEETS_*` ni
+variables de Google Forms.
+
+Las operaciones de la app leen y escriben en PostgreSQL mediante stores privados.
+Las herramientas `db:archive-sheets` e `import-*` sirven sólo para copiar y
+cotejar datos históricos antes de retirar las credenciales de migración.
 
 Flujo:
 
-1. Las paginas protegidas llaman a `getDataService()`.
-2. El factory devuelve una implementacion de `IDataService`.
-3. `GoogleSheetsService` se usa cuando `DATA_SOURCE=google-sheets`.
-4. `DatabaseService` queda listo para la migracion a PostgreSQL.
-5. `GoogleSheetsService` autentica con Service Account.
-6. Los datos se cachean con `unstable_cache`.
-7. Los errores de configuracion o lectura se transforman en estado de UI seguro.
+1. Las páginas protegidas llaman a `getDataService()`.
+2. El factory devuelve `DatabaseService`.
+3. PostgreSQL autentica y guarda los datos desde el servidor.
+4. Los importadores históricos se conservan para auditoría y no forman parte de
+   las peticiones de la aplicación.
 
 Archivos principales:
 
@@ -366,14 +348,13 @@ Archivos principales:
 - `services/data-service.ts`
 - `types/dashboard.ts`
 
-### Service Account
+### Cuenta de servicio para importación histórica
 
-1. Crear un Service Account en Google Cloud.
-2. Habilitar Google Sheets API.
-3. Compartir la planilla con el email del Service Account con permisos de editor.
-4. Cargar las variables `GOOGLE_SHEETS_*` en `.env.local` y en Vercel.
+La cuenta de servicio sólo hace falta mientras se archivan las fuentes antiguas.
+No configurar sus variables en Vercel. Copiar temporalmente las variables de
+`.env.migration.example` al entorno local de migración y quitarlas al terminar.
 
-`GOOGLE_SHEETS_PRIVATE_KEY` debe mantener saltos de linea escapados como `\n`.
+La clave privada de importación conserva los saltos de línea escapados como `\n`.
 
 ### Formato de las hojas
 
@@ -402,18 +383,10 @@ Rangos por defecto:
 - `Respuestas de formulario!A:Z` y `Gastos nueva guardia!A:Z` en el Sheet
   definido por `GOOGLE_SHEETS_CLUB_SPREADSHEET_ID`.
 
-### Planilla operativa La Nueva Guardia
+### Archivo histórico de la planilla operativa (solo referencia)
 
-La fuente oficial del padron es el ABM `/players`, persistido por defecto en
-`Jugadores!A:Z`. La aplicacion ya no lee hojas legacy de jugadores o cuotas como
-`Listado jugadores`, `Seguimiento` o `Cuota final por jugador`.
-
-El Sheet externo del club queda limitado a datos que siguen entrando por
-formularios u operaciones externas:
-
-- `Respuestas de formulario!A:Z`: pagos cargados desde el formulario.
-- `Gastos nueva guardia!A:Z`: gastos del club usados como ajustes del calculador.
-- `Politica devoluciones!A:C`: rangos de asistencia y porcentaje a devolver.
+La fuente oficial del padrón es el ABM `/players`, persistido en PostgreSQL. La
+aplicación no lee hojas antiguas de jugadores, cuotas o formularios.
 
 Los telefonos locales como `1154012398` se normalizan internamente a formato
 WhatsApp Argentina (`549...`).
@@ -427,11 +400,8 @@ WhatsApp Argentina (`549...`).
 - Si no existe `Configuracion`, la app usa configuracion por defecto y no rompe
   la pantalla.
 
-Para usar este modo hay que configurar tres fuentes, aunque pueden coincidir si
-deciden unificar planillas: `GOOGLE_SHEETS_SPREADSHEET_ID` para la base de la
-app, `GOOGLE_SHEETS_MATCHES_SPREADSHEET_ID` para partidos jugados y
-`GOOGLE_SHEETS_CLUB_SPREADSHEET_ID` para pagos/gastos operativos. Todas deben
-estar compartidas con el Service Account como editor o lector segun corresponda.
+Las tablas siguientes documentan el formato original de la planilla archivada;
+no se necesita configurar un Service Account para usar la aplicación.
 
 Hoja `Jugadores`:
 
@@ -612,21 +582,16 @@ cuota final =
   - devolucion por asistencia del mes anterior sobre la cuota base anterior
 ```
 
-El calculador toma el padron desde el ABM `/players`, persistido por
-`GOOGLE_SHEETS_PLAYERS_RANGE`, y usa la hoja de partidos solo para asistencia,
-rivales, canchas locales reales y asistencia del DT.
+El calculador toma el padrón desde el ABM `/players` y usa los partidos y
+asistencias guardados en PostgreSQL.
 
 El estado `activo` o `inactivo` no pertenece al padron global. Se guarda por mes
 en `CalculadoraJugadores!A:Z`, asi un jugador puede no pagar un periodo sin quedar
 dado de baja del listado general. Si un jugador no tiene override en ese mes, se
 considera activo por defecto.
 
-Para este modulo, `GOOGLE_SHEETS_MATCHES_SPREADSHEET_ID` define la hoja de
-partidos. `GOOGLE_SHEETS_CLUB_SPREADSHEET_ID` define la planilla operativa del
-club para pagos (`Respuestas de formulario`) y gastos (`Gastos nueva guardia`).
-La app guarda el ABM y el calculador en las hojas `Jugadores`, `CalculadoraCostos`,
-`CalculadoraReales`, `CalculadoraJugadores` y `Politica devoluciones` del Sheet
-definido por `GOOGLE_SHEETS_SPREADSHEET_ID`.
+El padrón, los partidos, pagos, gastos y parámetros del calculador se guardan en
+PostgreSQL a través de la aplicación.
 
 La cuota base del mes actual se arma con los costos vigentes en
 `CalculadoraCostos`. Cada costo calcula `monto * cantidad_estimada` y luego lo
@@ -682,19 +647,14 @@ La devolucion se calcula con `Politica devoluciones`, editable desde la app:
 | 0.01%  | 50%   | 23%        |
 | 50.01% | 100%  | 0%         |
 
-Los partidos salen del Sheet configurado en
-`GOOGLE_SHEETS_MATCHES_SPREADSHEET_ID`, hoja `Partidos jugados formulario`. La
-app cuenta partidos por mes, por jugador, y permite desplegar los rivales desde
-la tabla de cálculo. En el calculador se muestra un panel de asistencia mensual
+Los partidos guardados en PostgreSQL alimentan el cálculo mensual por jugador y
+permiten desplegar rivales desde la tabla. En el calculador se muestra un panel de asistencia mensual
 con partidos del mes, partidos asistidos, porcentaje de asistencia y porcentaje
 de devolucion aplicado.
 
-El usuario con rol `coach` ve el boton `Registrar jugadores` en cada card de
-partido de La Nueva Guardia. Ese boton abre el Google Form definido en
-`GOOGLE_FORMS_MATCH_REGISTRATION_URL` y lo precompleta con rival, fecha,
-competencia, local/visitante, jugadores activos del mes y `Asistio joaco = Si`.
-Para que el prellenado funcione, cargar en Vercel los IDs internos `entry.*` de
-cada campo del formulario.
+El usuario con rol `coach` ve el botón `Registrar jugadores` en cada partido.
+Abre el formulario interno de la aplicación, que registra la asistencia en
+PostgreSQL.
 
 Estados de cuota soportados:
 
@@ -703,12 +663,8 @@ Estados de cuota soportados:
 - El resto se considera pendiente. Si una cuota no esta pagada y su vencimiento
   ya paso, se considera morosa.
 
-La primera fila puede ser encabezado. Si el rango esta vacio o hay un error, el
-dashboard muestra un estado controlado sin romper la app.
-
-La actualizacion de meses desde la ficha escribe sobre la hoja `Cuotas`. Si la
-fila del periodo existe, actualiza `estado` y `fecha_pago`. Si no existe,
-agrega una nueva fila usando los encabezados disponibles.
+La app lee el padrón y el estado de cuotas de PostgreSQL. Las hojas mencionadas
+en las secciones de formatos son solo parte del archivo histórico.
 
 ### Dashboard avanzado
 
@@ -757,9 +713,8 @@ Los datasets se preparan asi:
 
 ### Cash Flow
 
-La seccion `/cash-flow` consume datos desde `IDataService`, igual que
-el resto de la aplicacion. Con `DATA_SOURCE=google-sheets`, los movimientos
-manuales se leen y escriben en `GOOGLE_SHEETS_CASH_FLOW_RANGE`.
+La sección `/cash-flow` consume datos desde `IDataService`. Los movimientos
+manuales se leen y escriben en PostgreSQL.
 
 Los ingresos del Cash Flow incluyen la sumatoria de cuotas calculadas para los
 jugadores activos del periodo seleccionado. Esa linea no se carga a mano: sale
@@ -798,7 +753,7 @@ La tabla principal muestra:
 - Observaciones
 - Acciones
 
-El estado se calcula en `GoogleSheetsService`:
+El estado se calcula con las cuotas guardadas en PostgreSQL:
 
 - `Pagó`: cuota actual pagada o ultima cuota pagada cuando no hay cuota del mes.
 - `Debe`: al menos una cuota vencida.
@@ -857,9 +812,8 @@ La pantalla `/settings` permite modificar:
 - Color principal.
 - Modo oscuro.
 
-Con `DATA_SOURCE=google-sheets`, estos valores se leen y guardan en
-`GOOGLE_SHEETS_SETTINGS_RANGE`. El color principal y el modo oscuro se aplican
-al layout protegido, y el mensaje de WhatsApp alimenta el boton
+Estos valores se leen y guardan en PostgreSQL. El color principal y el modo
+oscuro se aplican al layout protegido, y el mensaje de WhatsApp alimenta el botón
 `Enviar recordatorio`.
 
 ## Arquitectura premium
@@ -869,11 +823,11 @@ al layout protegido, y el mensaje de WhatsApp alimenta el boton
 - UI: paginas App Router bajo `app/(dashboard)` y componentes en `components`.
 - Dominio/tipos: `types/dashboard.ts`, `types/premium.ts`, `types/auth.ts`.
 - Autenticacion y RBAC: `lib/auth/*` y `services/auth/*`.
-- Datos: `services/IDataService.ts`, `GoogleSheetsService`, `DatabaseService`.
+- Datos: `services/IDataService.ts` y `DatabaseService` (PostgreSQL).
 - Pagos: `services/payments/*`.
 - Webhooks: `app/api/webhooks/*` y `lib/webhooks/signatures.ts`.
 - API REST: `app/api/v1/*`.
-- Automatizaciones: `app/api/cron/*` y `app/api/webhooks/player-of-match`.
+- Automatizaciones: `app/api/cron/*`.
 
 Los componentes no consumen Google Sheets, Stripe ni Mercado Pago directamente.
 Todo pasa por servicios, contratos y route handlers.
@@ -1040,8 +994,8 @@ manual desde el dashboard sigue disponible para pruebas administrativas.
 El cron `/api/cron/player-of-match-reminders` corre una vez por dia a las 01:00
 UTC (22:00 de Argentina). La votacion MVP se abre automaticamente cuando el
 partido tiene al menos dos jugadores cargados, sin depender de que la liga
-publique el resultado. Si los jugadores se cargan desde la app o desde el webhook
-de Google Forms, el envio inicial se intenta inmediatamente. El cron queda como
+publique el resultado. Al registrar jugadores desde la app, el envío inicial se
+intenta inmediatamente. El cron queda como
 respaldo y tambien envia los avisos de mitad de votacion y cierre. Usa
 `reference_id` en `Notificaciones` para mandar una sola notificacion por
 usuario, partido y etapa.
@@ -1098,7 +1052,6 @@ Variables requeridas:
 NEXT_PUBLIC_VAPID_PUBLIC_KEY="clave-publica"
 VAPID_PRIVATE_KEY="clave-privada"
 VAPID_SUBJECT="mailto:lanuevaguardia12@gmail.com"
-GOOGLE_SHEETS_PUSH_SUBSCRIPTIONS_RANGE="PushSubscriptions!A:Z"
 ```
 
 Generar claves VAPID:
@@ -1127,10 +1080,6 @@ Rutas principales:
 - `GET /api/cron/birthday-reminders`: envia saludos y avisos de cumpleaños del dia.
 - `POST /api/cron/birthday-reminders`: prueba manual de cumpleaños para fecha,
   `playerId` o `userId`.
-- `POST /api/webhooks/payments`: webhook para Google Apps Script. Expira el
-  cache de pagos cuando el formulario agrega una nueva respuesta.
-- `POST /api/webhooks/player-of-match`: webhook para Google Apps Script. Expira
-  el cache de MVP y envia push cuando el formulario de partidos carga jugadores.
 
 Limitaciones:
 
@@ -1139,34 +1088,11 @@ Limitaciones:
 - El usuario debe aceptar permisos del navegador.
 - Requiere HTTPS; Vercel lo provee en produccion.
 
-### Webhook MVP Desde Google Forms
+### Avisos automáticos de MVP
 
-Para que el aviso MVP sea inmediato cuando entra una respuesta del formulario de
-partidos, el Google Sheet debe llamar a la app con Apps Script.
-
-En el Sheet de partidos:
-
-1. Ir a `Extensiones` -> `Apps Script`.
-2. Pegar este script, reemplazando `TU_URL_DE_VERCEL` y `TU_CRON_SECRET`.
-3. Crear un trigger de tipo `Al enviar formulario` para `onFormSubmit`.
-
-```javascript
-const MVP_WEBHOOK_URL = "https://TU_URL_DE_VERCEL/api/webhooks/player-of-match";
-const MVP_WEBHOOK_SECRET = "TU_CRON_SECRET";
-
-function onFormSubmit() {
-  UrlFetchApp.fetch(MVP_WEBHOOK_URL, {
-    method: "post",
-    headers: {
-      Authorization: `Bearer ${MVP_WEBHOOK_SECRET}`,
-    },
-    muteHttpExceptions: true,
-  });
-}
-```
-
-La respuesta del formulario escribe en Google Sheets. El webhook expira el cache
-de MVP y busca partidos con al menos dos jugadores cargados para enviar:
+Al registrar jugadores desde la aplicación, el aviso de MVP se procesa desde el
+servidor. El cron queda como respaldo y también envía avisos de mitad de votación
+y cierre. Busca partidos con al menos dos jugadores cargados para enviar:
 
 `Ya podés votar al MVP del partido vs Rival. Hacé clic y votá.`
 
@@ -1182,47 +1108,6 @@ curl -X POST "https://TU_URL_DE_VERCEL/api/cron/player-of-match-reminders" \
 La respuesta incluye `users`, `matches`, `sent`, `failed`,
 `skippedNoPendingMatches`, `skippedAlreadyNotified` y `userDataFailed` para
 diagnosticar si faltan suscripciones push, partidos abiertos, permisos o datos.
-
-### Webhook Pagos Desde Google Forms
-
-Para que el estado de pago se actualice apenas entra una respuesta del formulario
-de pagos, el Google Sheet de pagos debe llamar a la app con Apps Script.
-
-En el Sheet donde vive `Respuesta de formulario`:
-
-1. Ir a `Extensiones` -> `Apps Script`.
-2. Pegar este script, reemplazando `TU_URL_DE_VERCEL` y
-   `TU_PAYMENTS_WEBHOOK_SECRET`.
-3. Crear un trigger de tipo `Al enviar formulario` para `onPaymentFormSubmit`.
-
-```javascript
-const PAYMENTS_WEBHOOK_URL = "https://TU_URL_DE_VERCEL/api/webhooks/payments";
-const PAYMENTS_WEBHOOK_SECRET = "TU_PAYMENTS_WEBHOOK_SECRET";
-
-function onPaymentFormSubmit(e) {
-  UrlFetchApp.fetch(PAYMENTS_WEBHOOK_URL, {
-    method: "post",
-    contentType: "application/json",
-    headers: {
-      Authorization: `Bearer ${PAYMENTS_WEBHOOK_SECRET}`,
-    },
-    payload: JSON.stringify({
-      source: "google-forms",
-      sheetName: e.range.getSheet().getName(),
-      range: e.range.getA1Notation(),
-      row: e.range.getRow(),
-      timestamp: new Date().toISOString(),
-    }),
-    muteHttpExceptions: true,
-  });
-}
-```
-
-El webhook expira el cache de `Dashboard`, `Mi cuota` y fichas de jugador. Las
-cuotas personales conservan su resultado hasta recibir este evento o una
-actualizacion desde la app. Si falla el trigger de Google o se edita la planilla
-manualmente, usar el boton para actualizar desde el formulario o el gesto de
-arrastrar hacia abajo en `Mi cuota`.
 
 ### Pagos
 
@@ -1367,49 +1252,53 @@ edicion desde la app. Las notificaciones y suscripciones push usan una cache de
 30 segundos y se invalidan al escribirse. Registrar auditoria o leer avisos ya no
 invalida cuotas ni perfiles.
 
-`GOOGLE_SHEETS_CACHE_TTL_SECONDS=300` y
-`GOOGLE_SHEETS_FORM_RESPONSES_CACHE_TTL_SECONDS=60` siguen controlando las
-lecturas generales de Sheets y del dashboard. No hacen expirar los snapshots
-personales guardados hasta un cambio. Las lecturas independientes se ejecutan
-en paralelo y reutilizan un cliente autenticado dentro de la peticion.
+El runtime consulta PostgreSQL; las variables de caché de Google Sheets ya no
+intervienen en las cargas de la aplicación.
 
 Las pruebas de cache y consistencia se ejecutan con `npm test`. Usan datos y
 servicios simulados; no leen ni escriben planillas reales.
 
-### Migracion a PostgreSQL
+### Migración histórica a PostgreSQL
 
-Jugadores, equipos y cuentas pueden usar Supabase con `DIRECTORY_DATA_SOURCE=postgresql`.
-El resto de la migración sigue en preparación; `DatabaseService` todavía no reemplaza a
-`GoogleSheetsService`. Mantener `DATA_SOURCE=google-sheets` hasta implementar
-el servicio, los formularios internos y verificar la equivalencia de datos.
+El runtime ya usa PostgreSQL exclusivamente. Mantener configuradas estas fuentes
+como `postgresql` en local y Vercel:
 
-- `DATABASE_URL`: conexión de Supabase Transaction pooler para la aplicación.
-- `DIRECT_URL`: conexión de sesión para las herramientas de migración.
-- Guardar conexiones en `.env.local` y configuración de origen en
-  `.env.production.local`, ambos excluidos de Git. Nunca imprimir sus valores.
-- `npm run db:check`: comprueba ambas conexiones con consultas de lectura.
-- `npm run db:migrate`: aplica SQL versionado en una transacción, con bloqueo
-  para evitar ejecuciones simultáneas y comprobación de cambios de checksum.
-- `npm run db:archive-sheets`: copia todas las pestañas de las planillas
-  configuradas a `club_private`, conservando celdas, fórmulas y metadatos.
-  Usa permisos de lectura de Google; no modifica las planillas ni activa PostgreSQL.
-  Verifica el contenido guardado antes de confirmar la transacción completa.
-- `RUN_DATABASE_TESTS=1 node --test tests/database-migration.test.mjs`: prueba
-  de integración explícita contra la base configurada. Verifica permisos y
-  rollback; las filas de prueba no quedan guardadas. Se omite en `npm test`.
+- `DIRECTORY_DATA_SOURCE`
+- `FINANCE_DATA_SOURCE`
+- `MATCHES_DATA_SOURCE`
+- `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL` y `SUPABASE_SECRET_KEY`
 
-El esquema privado no se expone a `anon` ni `authenticated` y tiene RLS activado.
-Los archivos históricos de comprobantes permanecen en Drive durante esta etapa;
-la copia de celdas conserva sus referencias, no descarga esos archivos.
-Cada archivo histórico queda como lote `staged`: aún requiere transformar los
-registros, comprobar cuotas/saldos/permisos y capturar los cambios posteriores
-antes de activar la nueva base. No es una copia simultánea de todas las planillas.
+Para importar una planilla histórica, usar temporalmente las credenciales de
+`.env.migration.example` en el entorno local. Los comandos trabajan sobre un lote
+archivado y cotejado; los importadores de directorio, finanzas y partidos no
+sobrescriben tablas ya ocupadas.
 
-Decisiones: conservar todo el historial y cuentas/roles; registro de pagos sin
-aprobación manual; formularios internos de pagos y partidos; comprobantes nuevos
-privados en Supabase Storage. La deuda acumulada y el pago de varios meses ya están
-implementados; los pagos parciales y la lectura automática de PDF quedan para una etapa posterior. Los beneficios de
-recaudación existentes y la base de devoluciones deben conservar su comportamiento.
+```bash
+npm run db:check
+npm run db:migrate
+npm run db:archive-sheets
+npm run db:import-directory -- <UUID-del-lote>
+npm run db:import-finance -- <UUID-del-lote>
+npm run db:import-matches -- <UUID-del-lote>
+npm run db:import-operational -- <UUID-del-lote>
+```
+
+El importador operativo conserva configuración, auditoría, logs, notificaciones,
+recordatorios, suscripciones push, ajustes de fixture, votos de MVP y asignaciones
+de equipamiento. Los importadores comparan el destino con el lote archivado antes
+de confirmar. Si una tabla ya fue migrada, no volver a importarla sobre esa tabla;
+primero cotejar el lote y conciliar cualquier cambio nuevo.
+
+El formulario de partidos y el de pagos ya usan rutas internas de la app. Los
+archivos históricos de comprobantes que estén en Drive mantienen sus referencias;
+quitar Sheets no elimina esos archivos ni la opción de Google OAuth.
+
+La importación y cotejo ya se completaron. Se retiraron de los archivos de entorno
+locales todas las variables `GOOGLE_SHEETS_*` y `GOOGLE_FORMS_*`; en Vercel se
+pueden borrar esas mismas variables si aún existen.
+`GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` son de Google OAuth y se conservan si
+se usa ese inicio de sesión. `googleapis` queda como herramienta local de archivo
+histórico y está fuera del bundle de producción.
 
 ## Produccion, rendimiento y SEO
 
@@ -1421,8 +1310,6 @@ El proyecto incluye configuracion productiva en `next.config.ts`:
 - `poweredByHeader` desactivado.
 - Compresion habilitada.
 - Source maps de produccion desactivados.
-- `googleapis` se mantiene como paquete externo del servidor para builds mas
-  estables en Vercel.
 - Headers de seguridad basicos.
 - Cache largo para iconos y favicons.
 
@@ -1552,7 +1439,8 @@ Variables requeridas en Vercel:
 - `WHATSAPP_BOT_RUNNER_SECRET` si se usa el bot local de WhatsApp.
 - `WHATSAPP_BOT_WEBHOOK_URL` y `WHATSAPP_BOT_WEBHOOK_SECRET` si se conecta un
   bot externo de WhatsApp.
-- `GOOGLE_SHEETS_*`.
+- `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y las tres
+  fuentes PostgreSQL deben configurarse en Vercel.
 - `MERCADO_PAGO_*` si se usa Mercado Pago.
 - `STRIPE_*` si se usa Stripe.
 
@@ -1657,14 +1545,8 @@ Supabase Auth: se conserva la autenticación existente y los usuarios configurad
 en el entorno siguen funcionando. Las cuentas exclusivas del entorno permanecen
 en Vercel; no están incluidas en la cantidad importada desde Sheets.
 
-Para activar esta etapa, usar `DATA_SOURCE=google-sheets` y
-`DIRECTORY_DATA_SOURCE=postgresql`, junto con `DATABASE_URL` en el servidor. Cuotas,
-pagos, asistencias y estadísticas siguen usando su proveedor anterior. Los módulos
-que consultan el plantel reciben el directorio de Supabase. Antes de activar en
-producción, verificar que las tres hojas no hayan cambiado desde el lote y probar
-los accesos en un entorno de prueba. Después del cambio, mantener las escrituras
-del directorio desde la app; las hojas históricas ya no reciben esas ediciones.
-No volver a Sheets después de nuevas escrituras sin reconciliar primero los datos.
+Etapa completada. El runtime utiliza PostgreSQL para directorio, pagos,
+asistencias y estadísticas; no volver a habilitar el proveedor histórico.
 
 Pruebas de restricciones y privacidad contra la base configurada (los registros de
 prueba se revierten):
@@ -1673,10 +1555,10 @@ prueba se revierten):
 RUN_DATABASE_TESTS=1 node --test tests/database-migration.test.mjs tests/directory-database.test.mjs
 ```
 
-### Finanzas en Supabase
+### Registro histórico: finanzas en Supabase
 
-La etapa financiera usa `FINANCE_DATA_SOURCE=postgresql`, manteniendo
-`DATA_SOURCE=google-sheets` y `DIRECTORY_DATA_SOURCE=postgresql`. Las tablas privadas
+La etapa financiera usa `FINANCE_DATA_SOURCE=postgresql` y
+`DIRECTORY_DATA_SOURCE=postgresql`. Las tablas privadas
 `club_finance` contienen costos, ajustes reales, estados mensuales, movimientos de
 cashflow, beneficios, cuotas pagadas, pagos de proveedores y política de devolución.
 Los importes, tipos, periodos e identidades tienen columnas e índices PostgreSQL;
@@ -1709,19 +1591,16 @@ base actual/anterior, ajustes, adicionales, devolución, beneficio y total final
 La pantalla de pago acumula deuda y permite pagar varios meses; los pagos parciales
 y la lectura de PDF siguen pendientes.
 
-La activación local no cambia Vercel. Antes de activar finanzas en producción hay
-que reemplazar el formulario externo de pagos y cotejar cualquier nueva respuesta
-recibida en Sheets desde el lote: una vez activado este origen, las lecturas
-financieras usan Supabase y dejan de incorporar respuestas nuevas de Google Forms.
-Los partidos y asistencias todavía se leen desde Sheets.
+Etapa completada. Pagos y formularios se registran dentro de la aplicación, y
+partidos y asistencias provienen de PostgreSQL.
 
-### Partidos y asistencias en Supabase
+### Registro histórico: partidos y asistencias en Supabase
 
 `MATCHES_DATA_SOURCE=postgresql` activa los partidos registrados, la asistencia del
 DT y de jugadores y los resúmenes de temporada en el esquema privado `club_matches`.
-Mantener `DATA_SOURCE=google-sheets` durante la migración por etapas. Se usa el
-mismo bloqueo de las operaciones financieras al cambiar un partido: el calculador
-no puede observar un partido con su asistencia parcialmente guardada.
+La migración está completada y el runtime utiliza exclusivamente PostgreSQL. Se
+usa el mismo bloqueo de las operaciones financieras al cambiar un partido: el
+calculador no puede observar un partido con su asistencia parcialmente guardada.
 
 ```bash
 npm run db:migrate

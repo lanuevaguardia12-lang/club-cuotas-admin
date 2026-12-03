@@ -63,6 +63,10 @@ import type {
 import type { PlayerDirectoryData, UpsertPlayerInput } from "@/types/players";
 import type { AppSettingsData, UpdateAppSettingsInput } from "@/types/settings";
 import type { TeamsData, UpsertTeamProfileInput } from "@/types/teams";
+import type {
+  CreatePlayerQuotaExpenseInput,
+  PlayerQuotaExpense,
+} from "@/types/player-expenses";
 
 export interface IDataService {
   getAppSettings(): Promise<AppSettingsData>;
@@ -79,9 +83,14 @@ export interface IDataService {
   ): Promise<AccountAuthOverride | null>;
   getAccountAuthByUsername(username: string): Promise<AccountAuthOverride | null>;
   getDashboardData(period?: string): Promise<DashboardData>;
+  getDashboardDataForPeriods(periods: string[]): Promise<DashboardData[]>;
   deleteFundraisingBenefit(applicationId: string): Promise<void>;
   applyFundraisingBenefit(input: ApplyFundraisingBenefitInput): Promise<void>;
   getCashFlowData(period?: string): Promise<CashFlowData>;
+  createPlayerQuotaExpense(
+    input: CreatePlayerQuotaExpenseInput,
+    actor: { id: string; name: string },
+  ): Promise<PlayerQuotaExpense>;
   getPlayerPaymentData(user: AuthUser): Promise<PlayerPaymentData>;
   registerPlayerPayment(
     user: AuthUser,

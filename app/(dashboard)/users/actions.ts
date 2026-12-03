@@ -127,7 +127,7 @@ export async function createUserAsAdmin(
     });
   } catch {
     return {
-      error: "No se pudo crear el usuario. Revisá la conexión con Google Sheets.",
+      error: "No se pudo crear el usuario. Revisá la conexión con la base de datos.",
     };
   }
 

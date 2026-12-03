@@ -23,9 +23,9 @@ export function LoadingModal({
 
   return (
     <div
-      className="club-overlay-enter bg-background/80 fixed inset-0 z-[100] grid place-items-center p-4 backdrop-blur-sm"
-      role="alertdialog"
-      aria-modal="true"
+      className="club-overlay-enter bg-background/80 pointer-events-none fixed inset-0 z-[100] grid place-items-center p-4 backdrop-blur-sm"
+      role="status"
+      aria-live="polite"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       aria-busy="true"

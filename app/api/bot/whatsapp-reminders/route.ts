@@ -256,7 +256,7 @@ async function runWhatsAppReminderBot(request: NextRequest) {
     return NextResponse.json(
       {
         message:
-          "No se pudo crear la cola en la hoja Recordatorios. Revisá que la Service Account tenga permisos de edición y que exista el rango GOOGLE_SHEETS_REMINDERS_RANGE.",
+          "No se pudo guardar la cola de recordatorios en PostgreSQL. Revisá la conexión de base de datos.",
         mode: webhookUrl ? "webhook" : "local-queue",
         period,
         periodLabel,
