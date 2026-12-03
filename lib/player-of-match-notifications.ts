@@ -100,7 +100,7 @@ export async function sendOpenPlayerOfMatchNotifications({
   notificationStage?: PlayerOfMatchNotificationStageInput;
   targetPlayerId?: string;
   targetUserId?: string;
-  trigger: "cron" | "match-update" | "manual" | "webhook";
+  trigger: "cron" | "match-update" | "match-registration" | "manual";
 }): Promise<SendOpenPlayerOfMatchNotificationsResult> {
   const dataService = getDataService();
   const [subscriptions, premium] = await Promise.all([
@@ -782,18 +782,18 @@ function isEligiblePlayerOfMatchReminderMatch(match: PlayerOfMatchMatch) {
 
 function resolveNotificationStage(
   match: PlayerOfMatchMatch,
-  trigger: "cron" | "match-update" | "manual" | "webhook",
+  trigger: "cron" | "match-update" | "match-registration" | "manual",
   requestedStage?: PlayerOfMatchNotificationStageInput,
 ): PlayerOfMatchNotificationStage | undefined {
   if (requestedStage && requestedStage !== "auto") {
     return isNotificationStageDue(match, requestedStage) ? requestedStage : undefined;
   }
 
-  if (trigger === "webhook" || trigger === "match-update") {
-    return "opening";
-  }
-
-  if (trigger === "manual" && requestedStage !== "auto") {
+  if (
+    trigger === "match-registration" ||
+    trigger === "match-update" ||
+    trigger === "manual"
+  ) {
     return "opening";
   }
 

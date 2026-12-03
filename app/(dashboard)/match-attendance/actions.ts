@@ -1,8 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { getCurrentUser } from "@/lib/auth/session";
+
+import { userToAuditActor } from "@/lib/audit";
 import { hasPermission } from "@/lib/auth/roles";
+import { getCurrentUser } from "@/lib/auth/session";
 import { matchAttendanceSchema } from "@/lib/match-attendance";
+import { sendOpenPlayerOfMatchNotifications } from "@/lib/player-of-match-notifications";
 import { getDataService } from "@/services/data-service";
 
 export async function saveMatchAttendance(input: unknown) {
@@ -23,6 +26,12 @@ export async function saveMatchAttendance(input: unknown) {
     };
   }
   try {
+    // Persist the lineup first. The MVP flow reads its matches from PostgreSQL,
+    // so notification delivery must start only after the save has committed.
+    await sendOpenPlayerOfMatchNotifications({
+      actor: userToAuditActor(user!),
+      trigger: "match-registration",
+    }).catch(() => undefined);
     for (const path of [
       "/match-attendance",
       "/fixture",
