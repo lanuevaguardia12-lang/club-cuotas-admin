@@ -83,7 +83,7 @@
 }
 
 .ball {
-  animation: ball-shot 1.5s cubic-bezier(.2, .78, .34, 1) infinite;
+  animation: ball-shot 1.5s cubic-bezier(0.2, 0.78, 0.34, 1) infinite;
   transform-box: view-box;
   transform-origin: 199px 270px;
 }
@@ -104,7 +104,7 @@
 
 .gooolText {
   animation-name: goool-pop;
-  animation-timing-function: cubic-bezier(.2, .75, .25, 1);
+  animation-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
   fill: #1558a6;
   font-family: Arial, sans-serif;
   font-size: 31px;
@@ -132,92 +132,244 @@
 }
 
 @keyframes mascot-motion {
-  0%, 8%, 100% { transform: translate(0, 0) rotate(0); }
-  12% { transform: translate(0, -2px) rotate(-2deg); }
-  24% { transform: translate(5px, -5px) rotate(1.5deg); }
-  36% { transform: translate(11px, -2px) rotate(-1.5deg); }
-  49% { transform: translate(17px, -4px) rotate(2deg); }
-  58%, 70% { transform: translate(17px, 0) rotate(-2deg); }
-  78%, 91% { transform: translate(17px, -13px) rotate(0); }
-  96% { transform: translate(5px, -2px) rotate(1deg); }
+  0%,
+  8%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  12% {
+    transform: translate(0, -2px) rotate(-2deg);
+  }
+  24% {
+    transform: translate(5px, -5px) rotate(1.5deg);
+  }
+  36% {
+    transform: translate(11px, -2px) rotate(-1.5deg);
+  }
+  49% {
+    transform: translate(17px, -4px) rotate(2deg);
+  }
+  58%,
+  70% {
+    transform: translate(17px, 0) rotate(-2deg);
+  }
+  78%,
+  91% {
+    transform: translate(17px, -13px) rotate(0);
+  }
+  96% {
+    transform: translate(5px, -2px) rotate(1deg);
+  }
 }
 
 @keyframes arms-crossed {
-  0%, 10% { opacity: 1; }
-  14%, 96% { opacity: 0; }
-  100% { opacity: 1; }
+  0%,
+  8% {
+    opacity: 1;
+  }
+  13%,
+  94% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
 }
 
 @keyframes arms-run-visible {
-  0%, 12%, 55%, 100% { opacity: 0; }
-  16%, 50% { opacity: 1; }
+  0%,
+  8%,
+  100% {
+    opacity: 0;
+  }
+  13%,
+  70% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0;
+  }
 }
 
 @keyframes arms-swing {
-  from { transform: rotate(-20deg); }
-  to { transform: rotate(20deg); }
+  from {
+    transform: rotate(-20deg);
+  }
+  to {
+    transform: rotate(20deg);
+  }
 }
 
 @keyframes arms-celebrate {
-  0%, 69%, 96%, 100% { opacity: 0; }
-  76%, 92% { opacity: 1; }
+  0%,
+  70% {
+    opacity: 0;
+  }
+  78%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 @keyframes rear-leg {
-  0%, 8%, 100% { transform: rotate(0); }
-  17% { transform: rotate(-21deg); }
-  29% { transform: rotate(17deg); }
-  41% { transform: rotate(-18deg); }
-  52% { transform: rotate(11deg); }
-  59%, 71% { transform: rotate(0); }
-  79%, 92% { transform: rotate(-12deg); }
+  0%,
+  8%,
+  100% {
+    transform: rotate(0);
+  }
+  17% {
+    transform: rotate(-21deg);
+  }
+  29% {
+    transform: rotate(17deg);
+  }
+  41% {
+    transform: rotate(-18deg);
+  }
+  52% {
+    transform: rotate(11deg);
+  }
+  59%,
+  71% {
+    transform: rotate(0);
+  }
+  79%,
+  92% {
+    transform: rotate(-12deg);
+  }
 }
 
 @keyframes front-leg {
-  0%, 8%, 100% { transform: rotate(0); }
-  17% { transform: rotate(18deg); }
-  29% { transform: rotate(-18deg); }
-  41% { transform: rotate(17deg); }
-  52% { transform: rotate(-10deg); }
-  60% { transform: rotate(-31deg); }
-  68% { transform: rotate(9deg); }
-  76%, 92% { transform: rotate(0); }
+  0%,
+  8%,
+  100% {
+    transform: rotate(0);
+  }
+  17% {
+    transform: rotate(18deg);
+  }
+  29% {
+    transform: rotate(-18deg);
+  }
+  41% {
+    transform: rotate(17deg);
+  }
+  52% {
+    transform: rotate(-10deg);
+  }
+  60% {
+    transform: rotate(-31deg);
+  }
+  68% {
+    transform: rotate(9deg);
+  }
+  76%,
+  92% {
+    transform: rotate(0);
+  }
 }
 
 @keyframes ball-shot {
-  0%, 56%, 100% { opacity: 1; transform: translate(0, 0) rotate(0) scale(1); }
-  60% { transform: translate(3px, -2px) rotate(30deg) scale(1.08, .9); }
-  79% { opacity: 1; transform: translate(80px, -68px) rotate(270deg) scale(.78); }
-  84%, 96% { opacity: 0; transform: translate(86px, -70px) rotate(360deg) scale(.7); }
+  0%,
+  56%,
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  60% {
+    transform: translate(3px, -2px) rotate(30deg) scale(1.08, 0.9);
+  }
+  79% {
+    opacity: 1;
+    transform: translate(80px, -68px) rotate(270deg) scale(0.78);
+  }
+  84%,
+  96% {
+    opacity: 0;
+    transform: translate(86px, -70px) rotate(360deg) scale(0.7);
+  }
 }
 
 @keyframes impact-flash {
-  0%, 58%, 70%, 100% { opacity: 0; transform: scale(.2) rotate(-20deg); }
-  61%, 66% { opacity: 1; transform: scale(1.15) rotate(18deg); }
+  0%,
+  58%,
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-20deg);
+  }
+  61%,
+  66% {
+    opacity: 1;
+    transform: scale(1.15) rotate(18deg);
+  }
 }
 
 @keyframes goal-hit {
-  0%, 76%, 100% { transform: translateX(0); }
-  80% { transform: translateX(3px); }
-  83% { transform: translateX(-2px); }
+  0%,
+  76%,
+  100% {
+    transform: translateX(0);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+  83% {
+    transform: translateX(-2px);
+  }
 }
 
 @keyframes goool-pop {
-  0%, 76%, 100% { opacity: 0; transform: scale(.65) rotate(-3deg); }
-  81% { opacity: 1; transform: scale(1.12) rotate(2deg); }
-  88%, 97% { opacity: 1; transform: scale(1) rotate(0); }
+  0%,
+  76%,
+  100% {
+    opacity: 0;
+    transform: scale(0.65) rotate(-3deg);
+  }
+  81% {
+    opacity: 1;
+    transform: scale(1.12) rotate(2deg);
+  }
+  88%,
+  97% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
 }
 
 @keyframes confetti-burst {
-  0%, 76%, 100% { opacity: 0; transform: translateY(0) rotate(0); }
-  82% { opacity: 1; }
-  97% { opacity: .15; transform: translateY(-25px) rotate(145deg); }
+  0%,
+  76%,
+  100% {
+    opacity: 0;
+    transform: translateY(0) rotate(0);
+  }
+  82% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0.15;
+    transform: translateY(-25px) rotate(145deg);
+  }
 }
 
 @keyframes sigh-breath {
-  0%, 8%, 100% { opacity: 0; transform: translateY(3px) scale(.75); }
-  11% { opacity: 1; }
-  19% { opacity: 0; transform: translateY(-11px) scale(1.1); }
+  0%,
+  8%,
+  100% {
+    opacity: 0;
+    transform: translateY(3px) scale(0.75);
+  }
+  11% {
+    opacity: 1;
+  }
+  19% {
+    opacity: 0;
+    transform: translateY(-11px) scale(1.1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -238,11 +390,15 @@
     animation: none;
   }
 
-  .armsCrossed { opacity: 1; }
+  .armsCrossed {
+    opacity: 1;
+  }
   .armsRun,
   .armsCelebrate,
   .impact,
   .gooolText,
   .confetti rect,
-  .sigh { opacity: 0; }
+  .sigh {
+    opacity: 0;
+  }
 }
