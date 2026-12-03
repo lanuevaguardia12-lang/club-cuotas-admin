@@ -19,7 +19,6 @@ import type {
 } from "@/types/premium";
 
 const ARGENTINA_TIME_ZONE = "America/Argentina/Buenos_Aires";
-const UPCOMING_MATCH_REMINDER_WINDOW_DAYS = [1, 2];
 
 export interface SendUpcomingMatchReminderNotificationsResult {
   failed: number;
@@ -43,22 +42,17 @@ interface UpcomingMatchNotificationRecipient {
 
 export async function sendUpcomingMatchReminderNotifications({
   actor = systemAuditActor,
-  forceNextMatch = false,
   ignoreAlreadyNotified = false,
   now = new Date(),
   targetPlayerId,
 }: {
   actor?: AuditActor;
-  forceNextMatch?: boolean;
   ignoreAlreadyNotified?: boolean;
   now?: Date;
   targetPlayerId?: string;
 } = {}): Promise<SendUpcomingMatchReminderNotificationsResult> {
   const dataService = getDataService();
-  const targetDates = UPCOMING_MATCH_REMINDER_WINDOW_DAYS.map((days) =>
-    addDaysToDateIso(getArgentinaDateIso(now), days),
-  );
-  const targetDateSet = new Set(targetDates);
+  const today = getArgentinaDateIso(now);
   const [rawFixture, fixtureScheduleOverrides, subscriptions, notifications, users] =
     await Promise.all([
       getLeagueFixtureData(),
@@ -76,14 +70,21 @@ export async function sendUpcomingMatchReminderNotifications({
     rawFixture,
     fixtureScheduleOverrides,
   );
-  const candidateMatches = fixture.nextMatches.filter(
-    (match) =>
-      match.status === "pending" &&
-      !match.involvesBye &&
-      (forceNextMatch ||
-        (typeof match.dateIso === "string" && targetDateSet.has(match.dateIso))),
-  );
-  const matches = forceNextMatch ? candidateMatches.slice(0, 1) : candidateMatches;
+  const matches = fixture.allClubMatches
+    .filter(
+      (match) =>
+        match.status === "pending" &&
+        !match.involvesBye &&
+        match.competitionKind !== "friendly" &&
+        typeof match.dateIso === "string" &&
+        match.dateIso >= today,
+    )
+    .sort((left, right) => {
+      const byDate = (left.dateIso ?? "").localeCompare(right.dateIso ?? "");
+      return byDate || left.time.localeCompare(right.time);
+    })
+    .slice(0, 1);
+  const targetDates = matches.flatMap((match) => (match.dateIso ? [match.dateIso] : []));
   const playerRecipients = buildPlayerUpcomingMatchRecipients({
     subscriptions,
     targetPlayerId,
@@ -721,11 +722,4 @@ function getArgentinaDateIso(date: Date) {
   const values = new Map(parts.map((part) => [part.type, part.value]));
 
   return `${values.get("year")}-${values.get("month")}-${values.get("day")}`;
-}
-
-function addDaysToDateIso(dateIso: string, days: number) {
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day + days, 12));
-
-  return date.toISOString().slice(0, 10);
 }

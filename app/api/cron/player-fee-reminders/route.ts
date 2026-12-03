@@ -5,12 +5,12 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { hasAlreadySentDefinedFeeNotification } from "@/lib/fee-notifications";
 import { isPushConfigured, sendPushNotification } from "@/lib/push";
 import { getDataService } from "@/services/data-service";
-import type { AuditActor, ReminderJob } from "@/types/premium";
+import type { AppNotification, AuditActor } from "@/types/premium";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PUSH_REMINDER_INTERVAL_DAYS = 4;
+const PUSH_REMINDER_INTERVAL_DAYS = 3;
 const OVERDUE_FEE_NOTIFICATION_TITLE = "Cuota vencida";
 
 export async function GET(request: NextRequest) {
@@ -129,7 +129,7 @@ async function sendPendingFeePushNotifications({
   const targetPlayers = pendingPlayers.filter((player) => {
     return (
       trigger === "manual" ||
-      !hasRecentFeePushReminder(premium.reminders, player.id, period)
+      !hasRecentFeePushReminder(premium.notifications, player.id, period)
     );
   });
   let sent = 0;
@@ -142,7 +142,7 @@ async function sendPendingFeePushNotifications({
   const throttled = pendingPlayers.filter(
     (player) =>
       trigger === "cron" &&
-      hasRecentFeePushReminder(premium.reminders, player.id, period),
+      hasRecentFeePushReminder(premium.notifications, player.id, period),
   ).length;
 
   for (const player of targetPlayers) {
@@ -303,24 +303,23 @@ function getArgentinaCurrentPeriod() {
 }
 
 function hasRecentFeePushReminder(
-  reminders: ReminderJob[],
+  notifications: AppNotification[],
   playerId: string,
   period: string,
 ) {
   const cutoff = Date.now() - PUSH_REMINDER_INTERVAL_DAYS * 24 * 60 * 60 * 1000;
 
-  return reminders.some((reminder) => {
+  return notifications.some((notification) => {
     if (
-      reminder.playerId !== playerId ||
-      reminder.period !== period ||
-      reminder.status !== "sent" ||
-      !reminder.message.includes("no te lleguen estas notificaciones")
+      notification.targetPlayerId !== playerId ||
+      notification.period !== period ||
+      notification.notificationKind !== "fee-reminder" ||
+      notification.deliveryStatus !== "sent"
     ) {
       return false;
     }
 
-    const sentAt = reminder.sentAt ?? reminder.createdAt;
-    const timestamp = new Date(sentAt).getTime();
+    const timestamp = new Date(notification.createdAt).getTime();
 
     return Number.isFinite(timestamp) && timestamp >= cutoff;
   });
