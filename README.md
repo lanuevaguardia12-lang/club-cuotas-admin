@@ -985,8 +985,8 @@ mes esta definida y usa
 `reference_id` por jugador/mes para no reenviar por cambios posteriores del
 calculador.
 
-El cron `/api/cron/player-fee-reminders` corre desde el dia 1 y cada tres dias
-(1, 4, 7, 10, etc.) a las 21:00 UTC (18:00 de Argentina). Envia el push
+El cron `/api/cron/player-fee-reminders` empieza dos dias despues, el dia 3, y
+repite cada tres dias (3, 6, 9, 12, etc.) a las 21:00 UTC (18:00 de Argentina). Envia el push
 `Cuota vencida` solo a jugadores impagos y usa notificaciones entregadas para
 evitar duplicados dentro de ese intervalo. El envio
 manual desde el dashboard sigue disponible para pruebas administrativas.
@@ -1007,8 +1007,8 @@ El cron `/api/cron/match-registration-reminders` corre todos los dias a las
 todavia no tiene jugadores cargados, avisa al DT con el push `Cargar jugadores`.
 Usa `reference_id` por DT/partido/dia para no repetir dentro del mismo dia.
 
-El cron `/api/cron/upcoming-match-reminders` corre los jueves a las 22:00 UTC
-(19:00 de Argentina). Busca el próximo partido de liga o copa del fixture,
+El cron `/api/cron/upcoming-match-reminders` corre diariamente a las 22:00 UTC
+(19:00 de Argentina). Dos días antes de cada partido de liga o copa del fixture,
 excluye amistosos y lo anuncia a los jugadores y DT con push habilitado. Usa
 `reference_id` en `Notificaciones` para no repetir el aviso por usuario/partido.
 
@@ -1070,14 +1070,14 @@ Rutas principales:
 - `GET /api/notifications`: historial de la campana del usuario logueado.
 - `PATCH /api/notifications`: marca una notificacion visible como leida.
 - `GET /api/cron/player-fee-defined`: envia push de cuota definida el primer dia del mes a las 17:00 de Argentina.
-- `GET /api/cron/player-fee-reminders`: envia push de cuota vencida desde el dia 1, cada 3 dias, a las 18:00 de Argentina.
+- `GET /api/cron/player-fee-reminders`: envia push de cuota vencida desde el dia 3, cada 3 dias, a las 18:00 de Argentina.
 - `GET /api/cron/player-of-match-reminders`: envia push de apertura, mitad o
   cierre de votacion MVP.
 - `POST /api/cron/player-of-match-reminders`: prueba manual de push MVP para un
   `playerId` o `userId`.
 - `GET /api/cron/match-registration-reminders`: envia push diario al DT si falta
   cargar jugadores del ultimo partido jugado.
-- `GET /api/cron/upcoming-match-reminders`: cada jueves envia push del proximo partido de liga o copa.
+- `GET /api/cron/upcoming-match-reminders`: avisa dos dias antes de los partidos de liga o copa.
 - `GET /api/cron/birthday-reminders`: envia saludos y avisos de cumpleaños del dia.
 - `POST /api/cron/birthday-reminders`: prueba manual de cumpleaños para fecha,
   `playerId` o `userId`.

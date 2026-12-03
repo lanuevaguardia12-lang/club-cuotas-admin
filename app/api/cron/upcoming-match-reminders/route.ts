@@ -63,6 +63,7 @@ export async function POST(request: NextRequest) {
   try {
     const result = await sendUpcomingMatchReminderNotifications({
       actor: user ? userToAuditActor(user) : systemAuditActor,
+      forceNextMatch: true,
       ignoreAlreadyNotified: body.ignoreAlreadyNotified === true,
       targetPlayerId: playerId || undefined,
     });
