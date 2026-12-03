@@ -20,14 +20,50 @@ export function GoalLoadingAnimation() {
         <span className="club-goal-loading__net" />
       </div>
 
-      <Image
-        className="club-goal-loading__mascot"
-        src="/mascot/goal-character.png"
-        width={594}
-        height={561}
-        alt=""
-        priority
-      />
+      <div className="club-goal-loading__rig">
+        <div className="club-goal-loading__body">
+          <Image
+            className="club-goal-loading__part club-goal-loading__leg-left"
+            src="/mascot/goal-leg-left.png"
+            width={594}
+            height={561}
+            alt=""
+            priority
+          />
+          <Image
+            className="club-goal-loading__part club-goal-loading__leg-right"
+            src="/mascot/goal-leg-right.png"
+            width={594}
+            height={561}
+            alt=""
+            priority
+          />
+          <Image
+            className="club-goal-loading__part club-goal-loading__arm-left"
+            src="/mascot/goal-arm-left.png"
+            width={594}
+            height={561}
+            alt=""
+            priority
+          />
+          <Image
+            className="club-goal-loading__part club-goal-loading__arm-right"
+            src="/mascot/goal-arm-right.png"
+            width={594}
+            height={561}
+            alt=""
+            priority
+          />
+          <Image
+            className="club-goal-loading__part club-goal-loading__torso"
+            src="/mascot/goal-torso.png"
+            width={594}
+            height={561}
+            alt=""
+            priority
+          />
+        </div>
+      </div>
 
       <Image
         className="club-goal-loading__ball"

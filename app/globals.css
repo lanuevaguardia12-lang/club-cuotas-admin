@@ -326,28 +326,81 @@ textarea {
   }
 }
 
-@keyframes club-goal-mascot {
+@keyframes club-goal-body {
   0%,
-  18%,
+  15%,
   100% {
     transform: translateY(0) rotate(0);
   }
 
-  28% {
-    transform: translateY(-5px) rotate(-2deg);
+  24% {
+    transform: translateY(1px) rotate(-2deg);
   }
 
-  43% {
-    transform: translateY(2px) rotate(1deg);
+  34% {
+    transform: translateY(-2px) rotate(1deg);
   }
 
-  65% {
-    transform: translateY(-7px) rotate(-2deg);
+  52% {
+    transform: translateY(0) rotate(0);
+  }
+
+  68% {
+    transform: translateY(-6px) rotate(-2deg);
   }
 
   82% {
-    transform: translateY(1px) rotate(1deg);
+    transform: translateY(0) rotate(1deg);
   }
+}
+
+@keyframes club-goal-arm-left {
+  0%,
+  18%,
+  100% { transform: rotate(0); }
+  27% { transform: rotate(-7deg); }
+  36% { transform: rotate(12deg); }
+  46% { transform: rotate(0); }
+  62% { transform: rotate(9deg); }
+  72% { transform: rotate(-9deg); }
+  84% { transform: rotate(0); }
+}
+
+@keyframes club-goal-arm-right {
+  0%,
+  18%,
+  100% { transform: rotate(0); }
+  27% { transform: rotate(7deg); }
+  36% { transform: rotate(-12deg); }
+  46% { transform: rotate(0); }
+  62% { transform: rotate(-9deg); }
+  72% { transform: rotate(9deg); }
+  84% { transform: rotate(0); }
+}
+
+@keyframes club-goal-leg-left {
+  0%,
+  18%,
+  100% { transform: rotate(0); }
+  25% { transform: rotate(-10deg); }
+  34% { transform: rotate(18deg); }
+  43% { transform: rotate(-4deg); }
+  52% { transform: rotate(0); }
+  66% { transform: rotate(-7deg); }
+  76% { transform: rotate(6deg); }
+  86% { transform: rotate(0); }
+}
+
+@keyframes club-goal-leg-right {
+  0%,
+  18%,
+  100% { transform: rotate(0); }
+  27% { transform: rotate(5deg); }
+  36% { transform: rotate(-7deg); }
+  47% { transform: rotate(0); }
+  66% { transform: rotate(-5deg); }
+  76% { transform: rotate(6deg); }
+  86% { transform: rotate(0); }
 }
 
 @keyframes club-goal-word {
@@ -391,16 +444,56 @@ textarea {
   width: 260px;
 }
 
-.club-goal-loading__mascot {
-  animation: club-goal-mascot 1.4s ease-in-out infinite;
+.club-goal-loading__rig {
   bottom: 0;
   height: 166px;
   left: 0;
-  object-fit: contain;
-  object-position: left bottom;
   position: absolute;
   width: 176px;
   z-index: 2;
+}
+
+.club-goal-loading__body {
+  animation: club-goal-body 1.4s ease-in-out infinite;
+  inset: 0;
+  position: absolute;
+  transform-origin: center bottom;
+}
+
+.club-goal-loading__part {
+  height: 100%;
+  inset: 0;
+  object-fit: fill;
+  position: absolute;
+  width: 100%;
+}
+
+.club-goal-loading__leg-left {
+  animation: club-goal-leg-left 1.4s ease-in-out infinite;
+  transform-origin: 71px 102px;
+  z-index: 1;
+}
+
+.club-goal-loading__leg-right {
+  animation: club-goal-leg-right 1.4s ease-in-out infinite;
+  transform-origin: 105px 102px;
+  z-index: 1;
+}
+
+.club-goal-loading__arm-left {
+  animation: club-goal-arm-left 1.4s ease-in-out infinite;
+  transform-origin: 64px 60px;
+  z-index: 2;
+}
+
+.club-goal-loading__arm-right {
+  animation: club-goal-arm-right 1.4s ease-in-out infinite;
+  transform-origin: 112px 61px;
+  z-index: 2;
+}
+
+.club-goal-loading__torso {
+  z-index: 3;
 }
 
 .club-goal-loading__goal {
@@ -651,7 +744,12 @@ textarea {
   .club-vote-success::after,
   .club-bell-attention > svg,
   .club-unread-ping::after,
-  .club-goal-loading__mascot,
+  .club-goal-loading__leg-left,
+  .club-goal-loading__leg-right,
+  .club-goal-loading__arm-left,
+  .club-goal-loading__arm-right,
+  .club-goal-loading__body,
+  .club-goal-loading__torso,
   .club-goal-loading__ball,
   .club-goal-loading__word,
   .club-goal-loading__confetti {
