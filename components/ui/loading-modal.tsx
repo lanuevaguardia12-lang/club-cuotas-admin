@@ -1,7 +1,8 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
 import { useId } from "react";
+
+import { GoalLoadingAnimation } from "@/components/ui/goal-loading-animation";
 
 interface LoadingModalProps {
   description?: string;
@@ -31,9 +32,7 @@ export function LoadingModal({
       aria-busy="true"
     >
       <div className="club-dialog-enter border-border bg-card text-card-foreground grid w-full max-w-sm gap-4 rounded-lg border p-6 text-center shadow-xl">
-        <div className="bg-primary/10 text-primary mx-auto grid size-12 place-items-center rounded-full">
-          <LoaderCircle className="size-6 animate-spin" aria-hidden="true" />
-        </div>
+        <GoalLoadingAnimation />
         <div className="grid gap-2">
           <h2 id={titleId} className="text-lg font-semibold">
             {title}
