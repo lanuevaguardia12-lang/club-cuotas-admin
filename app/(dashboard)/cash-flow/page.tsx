@@ -1,7 +1,6 @@
 import { Database, WalletCards } from "lucide-react";
 
 import { CashFlowContent } from "@/components/cash-flow/cash-flow-content";
-import { PlayerQuotaExpenseForm } from "@/components/cash-flow/player-quota-expense-form";
 import { assertPermission, hasPermission } from "@/lib/auth/roles";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDataService } from "@/services/data-service";
@@ -23,12 +22,9 @@ export default async function CashFlowPage({
   const period = /^\d{4}-\d{2}$/.test(params?.period ?? "") ? params?.period : undefined;
   const scenario: CashFlowScenario = params?.scenario === "draft" ? "draft" : "real";
   const dataService = getDataService();
-  const [cashFlow, roster, teamsData] = await Promise.all([
+  const [cashFlow, roster] = await Promise.all([
     dataService.getCashFlowData(period),
     dataService.getPlayersData(),
-    user?.role === "admin"
-      ? dataService.getTeamsData().catch(() => ({ teams: [] }))
-      : Promise.resolve({ teams: [] }),
   ]);
 
   return (
@@ -72,16 +68,6 @@ export default async function CashFlowPage({
         }
       />
 
-      {user?.role === "admin" ? (
-        <PlayerQuotaExpenseForm
-          date={getArgentinaToday()}
-          players={roster.players
-            .filter((player) => player.status === "active")
-            .map(({ id, name }) => ({ id, name }))}
-          rivals={teamsData.teams.map(({ id, name }) => ({ id, name }))}
-        />
-      ) : null}
-
       {cashFlow.source.status === "error" ? (
         <section className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-4 text-sm">
           {cashFlow.source.message}
@@ -106,15 +92,4 @@ export default async function CashFlowPage({
       ) : null}
     </main>
   );
-}
-
-function getArgentinaToday() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: "America/Argentina/Buenos_Aires",
-    year: "numeric",
-  }).formatToParts(new Date());
-  const values = new Map(parts.map((part) => [part.type, part.value]));
-  return `${values.get("year")}-${values.get("month")}-${values.get("day")}`;
 }

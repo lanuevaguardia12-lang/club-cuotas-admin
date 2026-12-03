@@ -11,6 +11,7 @@ export type NavigationIcon =
   | "players"
   | "teams"
   | "cashFlow"
+  | "expenses"
   | "coachRecords"
   | "feeCalculator"
   | "users"

@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ClipboardList,
   CreditCard,
+  Receipt,
   FileKey2,
   BarChart3,
   BadgeDollarSign,
@@ -47,6 +48,7 @@ const iconMap = {
   equipmentTracking: Shirt,
   feeCalculator: Calculator,
   cashFlow: WalletCards,
+  expenses: Receipt,
   coachRecords: ClipboardList,
   players: UsersRound,
   teams: Shield,
@@ -63,8 +65,8 @@ export function Sidebar({ className, onNavigate, user }: SidebarProps) {
   const visibleItems = getVisibleNavigationItems(user);
 
   return (
-    <aside className={cn("bg-card flex h-full flex-col", className)}>
-      <div className="border-border flex h-16 items-center gap-3 border-b px-5">
+    <aside className={cn("bg-card flex h-full min-h-0 flex-col", className)}>
+      <div className="border-border flex h-16 shrink-0 items-center gap-3 border-b px-5">
         {settings.logoUrl ? (
           <div
             className="border-border bg-card size-9 rounded-md border bg-contain bg-center bg-no-repeat"
@@ -85,7 +87,7 @@ export function Sidebar({ className, onNavigate, user }: SidebarProps) {
         </div>
       </div>
 
-      <nav className="grid gap-1 p-3">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-3">
         {visibleItems.map((item) => {
           const Icon = iconMap[item.icon];
 
@@ -104,7 +106,7 @@ export function Sidebar({ className, onNavigate, user }: SidebarProps) {
         })}
       </nav>
 
-      <div className="border-border mt-auto grid gap-3 border-t p-4">
+      <div className="border-border mt-auto shrink-0 grid gap-3 border-t p-4">
         <div>
           <p className="text-muted-foreground text-xs font-medium">Base preparada</p>
           <p className="text-muted-foreground mt-1 text-xs">

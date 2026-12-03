@@ -58,6 +58,12 @@ export const navigationItems: NavigationItem[] = [
     permission: "cash-flow:read",
   },
   {
+    label: "Gastos",
+    href: "/gastos",
+    icon: "expenses",
+    permission: "player-expenses:manage",
+  },
+  {
     label: "Seguimiento de cuotas",
     href: "/seguimiento-cuotas",
     icon: "feeTracking",
@@ -133,6 +139,7 @@ const adminNavigationHrefs = new Set([
   "/players",
   "/teams",
   "/cash-flow",
+  "/gastos",
   "/seguimiento-cuotas",
   "/seguimiento-camisetas",
   "/fee-calculator",

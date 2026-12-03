@@ -9,6 +9,7 @@ export type Permission =
   | "teams:manage"
   | "cash-flow:read"
   | "cash-flow:write"
+  | "player-expenses:manage"
   | "coach-records:manage"
   | "fee-calculator:manage"
   | "exports:read"
@@ -52,6 +53,7 @@ const rolePermissions: Record<AuthRole, Permission[]> = {
     "teams:manage",
     "cash-flow:read",
     "cash-flow:write",
+    "player-expenses:manage",
     "coach-records:manage",
     "fee-calculator:manage",
     "exports:read",
@@ -174,6 +176,10 @@ export function canAccessRoute(user: AuthUser, href: string) {
 
   if (href.startsWith("/cash-flow")) {
     return hasPermission(user, "cash-flow:read");
+  }
+
+  if (href.startsWith("/gastos")) {
+    return hasPermission(user, "player-expenses:manage");
   }
 
   if (href.startsWith("/seguimiento-cuotas")) {
