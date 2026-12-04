@@ -114,6 +114,10 @@ const scenarioDescriptions: Record<CashFlowScenario, string> = {
   real: "Movimientos reales y datos automáticos del calculador de cuota.",
 };
 
+function isPlayerPaidExpense(transaction: Pick<CashFlowTransaction, "id">) {
+  return transaction.id.startsWith("player-expense-");
+}
+
 export function CashFlowContent({
   canWrite,
   data,
@@ -167,10 +171,22 @@ export function CashFlowContent({
       activeData.transactions
         .filter(
           (transaction) =>
-            transaction.source === "manual" && transaction.scenario === activeScenario,
+            transaction.source === "manual" &&
+            transaction.scenario === activeScenario &&
+            !isPlayerPaidExpense(transaction),
         )
         .sort((left, right) => right.period.localeCompare(left.period)),
     [activeData.transactions, activeScenario],
+  );
+  const playerPaidExpenses = useMemo(
+    () =>
+      activeData.transactions.filter(
+        (transaction) =>
+          isPlayerPaidExpense(transaction) &&
+          transaction.scenario === activeScenario &&
+          transaction.period === data.period,
+      ),
+    [activeData.transactions, activeScenario, data.period],
   );
   const selectedMonth =
     activeData.charts.annual.find((point) => point.period === data.period) ??
@@ -656,6 +672,7 @@ export function CashFlowContent({
           deletingId={deletingId}
           onDelete={handleDelete}
           onEdit={handleEdit}
+          playerPaidExpenses={playerPaidExpenses}
           scenario={activeScenario}
           transactions={manualTransactions}
         />
@@ -676,6 +693,7 @@ function CashFlowTransactionsList({
   deletingId,
   onDelete,
   onEdit,
+  playerPaidExpenses,
   scenario,
   transactions,
 }: {
@@ -683,6 +701,7 @@ function CashFlowTransactionsList({
   deletingId: string;
   onDelete: (transaction: CashFlowTransaction) => void;
   onEdit: (transaction: CashFlowTransaction) => void;
+  playerPaidExpenses: CashFlowTransaction[];
   scenario: CashFlowScenario;
   transactions: CashFlowTransaction[];
 }) {
@@ -700,7 +719,7 @@ function CashFlowTransactionsList({
             : "Ingresos y gastos manuales. Las cuotas esperadas no se editan acá."}
         </p>
       </CardHeader>
-      <CardContent>
+      <CardContent className="grid gap-4">
         {transactions.length === 0 ? (
           <div className="border-border rounded-lg border border-dashed p-4">
             <h3 className="font-semibold">
@@ -781,6 +800,28 @@ function CashFlowTransactionsList({
             ))}
           </div>
         )}
+        {playerPaidExpenses.length ? (
+          <div className="bg-muted/40 text-muted-foreground grid gap-2 rounded-lg border p-4">
+            <div>
+              <h3 className="text-sm font-medium">Gastos cubiertos por jugadores</h3>
+              <p className="mt-1 text-xs">
+                Solo informativo: no suma ni resta en los gastos de Cash Flow. El importe
+                ya se descuenta de la cuota del jugador.
+              </p>
+            </div>
+            {playerPaidExpenses.map((expense) => (
+              <div
+                key={expense.id}
+                className="flex flex-wrap items-start justify-between gap-2 border-t pt-2 text-sm"
+              >
+                <p>
+                  {formatCurrency(expense.amount)} pertenece al gasto “{expense.concept}”.
+                  {expense.notes ? ` ${expense.notes}` : ""}
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

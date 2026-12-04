@@ -25,6 +25,7 @@ interface PaymentQuoteSnapshot {
   refund_policy: RecordData[];
   cash_flow: RecordData[];
   benefits: FundraisingBenefitApplication[];
+  player_expenses: RecordData[];
   matches: AttendanceMatch[];
   expenses: unknown[][];
 }
@@ -52,6 +53,7 @@ export class PaymentQuoteStore {
         (select coalesce(jsonb_agg(data order by sequence), '[]') from club_finance.refund_policy) as refund_policy,
         (select coalesce(jsonb_agg(data order by sequence), '[]') from club_finance.cash_flow) as cash_flow,
         (select coalesce(jsonb_agg(data order by sequence), '[]') from club_finance.benefits) as benefits,
+        (select coalesce(jsonb_agg(data order by sequence), '[]') from club_finance.player_expenses) as player_expenses,
         (select coalesce(jsonb_agg(
           m.data || jsonb_build_object('players',
             (select coalesce(jsonb_agg(a.player_name order by a.position), '[]')

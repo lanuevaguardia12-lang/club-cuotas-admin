@@ -2683,6 +2683,20 @@ export class GoogleSheetsService implements IDataService {
         ];
       };
       const transactions = mapRowsToCashFlowTransactions(financeRows("cash_flow"));
+      const historicCredits = mapClubExpenseRowsToPlayerCredits(snapshot.expenses);
+      const expenseRows: unknown[][] = [
+        ["pagado_por", "monto", "fecha"],
+        ...historicCredits.map((credit) => [
+          credit.playerName,
+          credit.amount,
+          `${credit.period}-01`,
+        ]),
+        ...snapshot.player_expenses.map((expense) => [
+          expense.playerName,
+          expense.amount,
+          expense.date,
+        ]),
+      ];
       return {
         playersRows: directoryRows("players", snapshot.players),
         account: user
@@ -2699,7 +2713,7 @@ export class GoogleSheetsService implements IDataService {
           playerStatusRows: financeRows("player_statuses"),
           refundPolicyRows: financeRows("refund_policy"),
           matchRows: [matchStorageHeaders, ...snapshot.matches.map(buildMatchStorageRow)],
-          expenseRows: snapshot.expenses,
+          expenseRows,
         },
         transactions,
         ledger: buildFundraisingLedger(transactions, snapshot.benefits),
@@ -10787,18 +10801,9 @@ function buildDashboardData({
 }
 
 function calculateExpectedFeeIncomeForCashFlow(data: FeeCalculatorData) {
-  // Player-paid expenses are already listed as Cash Flow expenses. Keep the
-  // projected quota income gross of that credit so the expense is not counted twice.
   return (
     data.playerCalculations.reduce(
-      (cents, calculation) =>
-        cents +
-        moneyCents(
-          Math.max(
-            calculation.quotaWithAdjustmentsAndRefunds - calculation.benefitDiscount,
-            0,
-          ),
-        ),
+      (cents, calculation) => cents + moneyCents(calculation.finalQuota),
       0,
     ) / 100
   );
@@ -10867,7 +10872,10 @@ function buildCashFlowScenarioData({
     new Set([...projectionPeriods, ...annualPeriods]),
   ).sort();
   const ledgerPeriods = getCashFlowLedgerPeriods(period);
-  const expandedTransactions = expandCashFlowTransactions(transactions, ledgerPeriods);
+  const expandedTransactions = expandCashFlowTransactions(
+    transactions.filter((transaction) => !isPlayerPaidExpenseTransaction(transaction)),
+    ledgerPeriods,
+  );
   const feeTransactions = buildFeeIncomeTransactions(feeIncomeByPeriod);
   const projectedTransactions = [...expandedTransactions, ...feeTransactions];
   const monthlySeries = buildCashFlowMonthlySeries(projectedTransactions, chartPeriods);
@@ -11502,6 +11510,10 @@ function sumCashFlow(
   return transactions
     .filter((transaction) => transaction.type === type)
     .reduce((total, transaction) => total + transaction.amount, 0);
+}
+
+function isPlayerPaidExpenseTransaction(transaction: Pick<CashFlowTransaction, "id">) {
+  return transaction.id.startsWith("player-expense-");
 }
 
 function buildFallbackDashboardData({
