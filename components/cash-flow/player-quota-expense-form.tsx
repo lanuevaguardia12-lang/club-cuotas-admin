@@ -68,8 +68,8 @@ export function PlayerQuotaExpenseForm({
           {expense ? "Editar gasto" : "Gasto pagado por un jugador"}
         </h2>
         <p className="text-muted-foreground mt-1 text-sm">
-          El concepto y el monto aparecen como gasto en Cash Flow. El importe se resta de
-          la próxima cuota del jugador que pagó.
+          El concepto y el monto aparecen como gasto en Cash Flow, junto con el total
+          bruto de cuotas. El importe se resta de la próxima cuota del jugador que pagó.
         </p>
       </div>
       <form

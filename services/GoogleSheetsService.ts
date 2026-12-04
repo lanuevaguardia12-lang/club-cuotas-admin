@@ -10787,9 +10787,18 @@ function buildDashboardData({
 }
 
 function calculateExpectedFeeIncomeForCashFlow(data: FeeCalculatorData) {
+  // Player-paid expenses are already listed as Cash Flow expenses. Keep the
+  // projected quota income gross of that credit so the expense is not counted twice.
   return (
     data.playerCalculations.reduce(
-      (cents, calculation) => cents + moneyCents(calculation.finalQuota),
+      (cents, calculation) =>
+        cents +
+        moneyCents(
+          Math.max(
+            calculation.quotaWithAdjustmentsAndRefunds - calculation.benefitDiscount,
+            0,
+          ),
+        ),
       0,
     ) / 100
   );
