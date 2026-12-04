@@ -670,7 +670,7 @@ export default function LoaderLNG({
   }, []);
 
   const base = fullscreen
-    ? { position: "fixed", inset: 0, zIndex: 9999 }
+    ? { position: "fixed", inset: 0, zIndex: 45 }
     : { position: "relative", width: "100%", height: "100%" };
 
   return (
