@@ -53,22 +53,25 @@ const waitingLeagueRequests: Array<() => void> = [];
 
 // Each scheduled window has one persistent entry. A failed refresh is recorded
 // too, so navigation does not keep retrying the upstream service after a failure.
-const readScheduledLeagueSnapshot = unstable_cache(
-  async (slot: string): Promise<{ snapshot?: LeagueSnapshot; error?: string }> => {
-    if (cachedSnapshotOnly.getStore()) {
-      throw new Error(`No hay una copia previa de la liga para ${slot}.`);
-    }
-    try {
-      return { snapshot: await loadLeagueSnapshot() };
-    } catch (error) {
-      return {
-        error: error instanceof Error ? error.message : "No se pudo leer la liga.",
-      };
-    }
-  },
-  ["league-fixture-scheduled-snapshot-v4"],
-  { revalidate: false },
-);
+function readScheduledLeagueSnapshot(slot: string) {
+  const read = unstable_cache(
+    async (): Promise<{ snapshot?: LeagueSnapshot; error?: string }> => {
+      if (cachedSnapshotOnly.getStore()) {
+        throw new Error(`No hay una copia previa de la liga para ${slot}.`);
+      }
+      try {
+        return { snapshot: await loadLeagueSnapshot() };
+      } catch (error) {
+        return {
+          error: error instanceof Error ? error.message : "No se pudo leer la liga.",
+        };
+      }
+    },
+    ["league-fixture-scheduled-snapshot-v5", slot],
+    { revalidate: false, tags: [`${LEAGUE_CACHE_TAG}:${slot}`] },
+  );
+  return read();
+}
 
 async function readLeagueSnapshot(): Promise<LeagueSnapshot> {
   const contextualSnapshot = leagueSnapshotContext.getStore();
@@ -208,6 +211,9 @@ async function loadLeagueSnapshot(): Promise<LeagueSnapshot> {
 
 export async function refreshLeagueFixtureCache() {
   const slot = getLeagueRefreshSlot();
+  // A visitor may have populated this window before the scheduled refresh.
+  // Drop that entry so this cron execution always checks the upstream league.
+  unstable_expireTag(`${LEAGUE_CACHE_TAG}:${slot}`);
   // Resolve the previous copy outside unstable_cache: nested cache reads bypass
   // saved entries in Next and would otherwise contact the league again.
   const previous = await findPreviousLeagueSnapshot(slot);
@@ -217,9 +223,6 @@ export async function refreshLeagueFixtureCache() {
   if (!result.snapshot) throw new Error(result.error ?? "No se pudo actualizar la liga.");
   const snapshot = result.snapshot;
 
-  // The league entry is already saved under this window's key. Expiring only
-  // derived account statistics cannot expire the newly warmed league snapshot.
-  unstable_expireTag(LEAGUE_CACHE_TAG);
   return {
     competitions: snapshot.competitions.length,
     fetchedAt: snapshot.fetchedAt,

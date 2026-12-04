@@ -168,6 +168,27 @@ test("league snapshot is shared across screens, refreshes by slot and survives f
   assert.equal((await league.getLeagueFixtureData()).standings[0].points, 9);
 });
 
+test("a scheduled league refresh reloads a snapshot already cached for the current window", async () => {
+  let requests = 0;
+  let points = 3;
+  const runtime = createRuntime({
+    fetchImpl: async (url) => {
+      requests++;
+      return new Response(
+        url.endsWith("/futbol") ? leagueMetadata() : leagueHtml(points),
+      );
+    },
+  });
+  const league = runtime.load("lib/league-fixture.ts");
+
+  assert.equal((await league.getLeagueFixtureData()).standings[0].points, 3);
+  points = 8;
+  await league.refreshLeagueFixtureCache();
+
+  assert.equal((await league.getLeagueFixtureData()).standings[0].points, 8);
+  assert.equal(requests, 4, "refresh must refetch metadata and the competition");
+});
+
 test("league refresh caps upstream concurrency", async () => {
   let active = 0,
     maximum = 0;
