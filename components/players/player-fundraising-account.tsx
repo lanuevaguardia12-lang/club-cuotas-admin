@@ -25,8 +25,12 @@ export function PlayerFundraisingAccount({ account }: { account?: FundraisingAcc
             amount={account?.balance ?? 0}
             highlighted
           />
-          <AccountMetric label="Total recaudado" amount={account?.totalCollected ?? 0} />
           <AccountMetric label="Beneficios utilizados" amount={account?.totalUsed ?? 0} />
+          <AccountMetric
+            label="Total recaudado"
+            amount={account?.totalCollected ?? 0}
+            detail="Saldo a favor + beneficios utilizados"
+          />
         </div>
         {movements.length === 0 ? (
           <p className="text-muted-foreground text-sm">
@@ -83,10 +87,12 @@ function AccountMetric({
   label,
   amount,
   highlighted = false,
+  detail,
 }: {
   label: string;
   amount: number;
   highlighted?: boolean;
+  detail?: string;
 }) {
   return (
     <div
@@ -98,6 +104,7 @@ function AccountMetric({
     >
       <p className="text-muted-foreground text-xs">{label}</p>
       <p className="mt-1 text-xl font-semibold">{formatCurrency(amount)}</p>
+      {detail ? <p className="text-muted-foreground mt-1 text-xs">{detail}</p> : null}
     </div>
   );
 }

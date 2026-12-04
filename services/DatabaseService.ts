@@ -142,6 +142,22 @@ export class DatabaseService implements IDataService {
     return this.engine.createPlayerQuotaExpense(input, actor);
   }
 
+  getPlayerQuotaExpenses() {
+    return this.engine.getPlayerQuotaExpenses();
+  }
+
+  updatePlayerQuotaExpense(
+    id: string,
+    input: import("@/types/player-expenses").CreatePlayerQuotaExpenseInput,
+    actor: { id: string; name: string },
+  ) {
+    return this.engine.updatePlayerQuotaExpense(id, input, actor);
+  }
+
+  deletePlayerQuotaExpense(id: string) {
+    return this.engine.deletePlayerQuotaExpense(id);
+  }
+
   getPlayerPaymentData(user: AuthUser) {
     return this.engine.getPlayerPaymentData(user);
   }

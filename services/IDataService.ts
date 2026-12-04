@@ -91,6 +91,13 @@ export interface IDataService {
     input: CreatePlayerQuotaExpenseInput,
     actor: { id: string; name: string },
   ): Promise<PlayerQuotaExpense>;
+  getPlayerQuotaExpenses(): Promise<PlayerQuotaExpense[]>;
+  updatePlayerQuotaExpense(
+    id: string,
+    input: CreatePlayerQuotaExpenseInput,
+    actor: { id: string; name: string },
+  ): Promise<PlayerQuotaExpense>;
+  deletePlayerQuotaExpense(id: string): Promise<void>;
   getPlayerPaymentData(user: AuthUser): Promise<PlayerPaymentData>;
   registerPlayerPayment(
     user: AuthUser,

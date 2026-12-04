@@ -2,7 +2,10 @@ import { ArrowDownLeft, ArrowUpRight, Wallet } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatPaymentAmount, paymentPeriodLabel } from "@/lib/player-payment";
-import type { PaymentReceiptRecord, PlayerAccountStatement } from "@/types/player-payment";
+import type {
+  PaymentReceiptRecord,
+  PlayerAccountStatement,
+} from "@/types/player-payment";
 
 export function PlayerFeeAccount({
   statement,
@@ -19,8 +22,8 @@ export function PlayerFeeAccount({
           Cuenta corriente de cuotas
         </CardTitle>
         <p className="text-muted-foreground text-sm">
-          Total de cuotas generadas menos los pagos registrados, desde el primer mes
-          hasta hoy.
+          Resumen de todas tus cuotas generadas, lo que ya pagaste y lo que queda
+          pendiente o vencido.
         </p>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -28,16 +31,30 @@ export function PlayerFeeAccount({
           <>
             <div className="grid gap-3 sm:grid-cols-3">
               <AccountMetric
-                label="Cuotas acumuladas"
+                label="Total de cuotas"
                 amount={statement.totalChargedCents}
               />
               <AccountMetric label="Total pagado" amount={statement.totalPaidCents} />
               <AccountMetric
-                label="Saldo pendiente"
+                label="Falta pagar"
                 amount={statement.balanceCents}
                 highlighted
               />
             </div>
+            {statement.periods.some((period) => !period.paid) ? (
+              <p className="text-muted-foreground text-sm">
+                Debés las cuotas de:{" "}
+                {statement.periods
+                  .filter((period) => !period.paid)
+                  .map((period) => paymentPeriodLabel(period.period))
+                  .join(", ")}
+                .
+              </p>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                No tenés cuotas pendientes ni vencidas.
+              </p>
+            )}
             {statement.periods.length ? (
               <details className="border-border rounded-md border p-3">
                 <summary className="cursor-pointer text-sm font-medium">
@@ -49,7 +66,9 @@ export function PlayerFeeAccount({
                       key={period.period}
                       className="border-border flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"
                     >
-                      <span className="capitalize">{paymentPeriodLabel(period.period)}</span>
+                      <span className="capitalize">
+                        {paymentPeriodLabel(period.period)}
+                      </span>
                       <span className="flex items-center gap-3">
                         <span className="text-muted-foreground">
                           {period.paid ? "Pagado" : "Pendiente"}
@@ -95,7 +114,9 @@ export function PlayerFeeAccount({
                       {formatPaymentAmount(receipt.totalCents)}
                     </p>
                     <p className="text-muted-foreground mt-1 text-xs capitalize">
-                      {receipt.quotas.map((quota) => paymentPeriodLabel(quota.period)).join(" · ")}
+                      {receipt.quotas
+                        .map((quota) => paymentPeriodLabel(quota.period))
+                        .join(" · ")}
                     </p>
                   </div>
                   <a

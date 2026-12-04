@@ -688,9 +688,7 @@ export class GoogleSheetsService implements IDataService {
   constructor(config: Partial<GoogleSheetsConfig> = {}) {
     const databaseOnly =
       directoryDatabaseEnabled() && financeDatabaseEnabled() && matchesDatabaseEnabled();
-    const environment = databaseOnly
-      ? ({} as NodeJS.ProcessEnv)
-      : process.env;
+    const environment = databaseOnly ? ({} as NodeJS.ProcessEnv) : process.env;
     const spreadsheetId =
       config.spreadsheetId ?? environment.GOOGLE_SHEETS_SPREADSHEET_ID;
     const matchesSpreadsheetId =
@@ -1387,6 +1385,62 @@ export class GoogleSheetsService implements IDataService {
     invalidateDashboardCache();
     invalidateCashFlowCache();
     return expense;
+  }
+
+  async getPlayerQuotaExpenses(): Promise<PlayerQuotaExpense[]> {
+    if (!financeDatabaseEnabled()) return [];
+    return (await new PlayerExpenseStore().list()).sort((left, right) =>
+      right.date.localeCompare(left.date),
+    );
+  }
+
+  async updatePlayerQuotaExpense(
+    id: string,
+    input: CreatePlayerQuotaExpenseInput,
+    actor: { id: string; name: string },
+  ): Promise<PlayerQuotaExpense> {
+    if (!financeDatabaseEnabled() || !directoryDatabaseEnabled()) {
+      throw new DataServiceError(
+        "Los gastos de jugadores requieren finanzas y plantel en PostgreSQL.",
+        "UNSUPPORTED_DATA_SOURCE",
+      );
+    }
+    const [playerRecords, teamRecords] = await Promise.all([
+      new DirectoryStore().list("players"),
+      new DirectoryStore().list("teams"),
+    ]);
+    const player = playerRecords.find((candidate) => candidate.id === input.playerId);
+    if (!player) throw new CashFlowInputError("Elegí un jugador válido del plantel.");
+    const rival = input.rivalId
+      ? teamRecords.find((candidate) => candidate.id === input.rivalId)
+      : undefined;
+    if (input.rivalId && !rival) {
+      throw new CashFlowInputError("El rival seleccionado ya no está disponible.");
+    }
+    const expense = await new PlayerExpenseStore().update(
+      id,
+      input,
+      { id: player.id!, name: String(player.name ?? "") },
+      rival ? { id: rival.id!, name: String(rival.name ?? "") } : undefined,
+      actor,
+    );
+    invalidateFeeCalculatorCache();
+    invalidateDashboardCache();
+    invalidateCashFlowCache();
+    return expense;
+  }
+
+  async deletePlayerQuotaExpense(id: string): Promise<void> {
+    if (!financeDatabaseEnabled()) {
+      throw new DataServiceError(
+        "Los gastos de jugadores requieren finanzas en PostgreSQL.",
+        "UNSUPPORTED_DATA_SOURCE",
+      );
+    }
+    await new PlayerExpenseStore().delete(id);
+    invalidateFeeCalculatorCache();
+    invalidateDashboardCache();
+    invalidateCashFlowCache();
   }
 
   private async readFundraisingBenefits(

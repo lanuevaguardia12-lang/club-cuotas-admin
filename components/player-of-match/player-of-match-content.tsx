@@ -36,6 +36,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingModal } from "@/components/ui/loading-modal";
+import { SuccessModal } from "@/components/ui/success-modal";
 import { StreakFlame } from "@/components/ui/streak-flame";
 import { cn } from "@/lib/utils";
 import {
@@ -797,6 +798,7 @@ function FriendlyMatchEditForm({
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
+  const [confirmationMessage, setConfirmationMessage] = useState("");
   const {
     formState: { errors },
     handleSubmit,
@@ -823,10 +825,7 @@ function FriendlyMatchEditForm({
       setSuccess(result.ok);
 
       if (result.ok) {
-        window.setTimeout(() => {
-          onSaved();
-          router.refresh();
-        }, 500);
+        setConfirmationMessage(result.message);
       }
     });
   }
@@ -836,6 +835,16 @@ function FriendlyMatchEditForm({
       className="club-animate-fade-up border-border bg-background grid gap-3 rounded-md border p-3"
       onSubmit={handleSubmit(onSubmit)}
     >
+      <SuccessModal
+        message={confirmationMessage}
+        onClose={() => {
+          setConfirmationMessage("");
+          if (success) {
+            onSaved();
+            router.refresh();
+          }
+        }}
+      />
       <LoadingModal open={isPending} description="Guardando amistoso..." />
       <input type="hidden" {...register("matchId")} />
       <input type="hidden" value="friendly" {...register("sourceType")} />
@@ -892,6 +901,7 @@ function FriendlyMatchEditForm({
       </Button>
       {message ? (
         <p
+          role={success ? "status" : "alert"}
           className={`text-sm font-medium ${
             success ? "text-primary" : "text-destructive"
           }`}

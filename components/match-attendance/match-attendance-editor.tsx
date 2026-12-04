@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { saveMatchAttendance } from "@/app/(dashboard)/match-attendance/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SuccessModal } from "@/components/ui/success-modal";
 import type { AttendanceMatch } from "@/types/match-attendance";
 import {
   attendanceVenue,
@@ -28,6 +29,8 @@ export function MatchAttendanceEditor({
   const empty: MatchAttendanceDraft = initialDraft;
   const [draft, setDraft] = useState(empty);
   const [message, setMessage] = useState("");
+  const [confirmationMessage, setConfirmationMessage] = useState("");
+  const [success, setSuccess] = useState(false);
   const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const calledPlayerIds = draft.fixtureId === initial.fixtureId ? convokedPlayerIds : [];
@@ -50,6 +53,8 @@ export function MatchAttendanceEditor({
   function submit(event: React.FormEvent) {
     event.preventDefault();
     setMessage("");
+    setConfirmationMessage("");
+    setSuccess(false);
     startTransition(async () => {
       try {
         const result = await saveMatchAttendance(draft);
@@ -57,7 +62,10 @@ export function MatchAttendanceEditor({
           setMessage(result.error);
           return;
         }
-        setMessage(result.warning ?? "Partido y asistencias guardados.");
+        const savedMessage = result.warning ?? "Partido y asistencias guardados.";
+        setMessage(savedMessage);
+        setConfirmationMessage(savedMessage);
+        setSuccess(true);
         if (result.id) setDraft((previous) => ({ ...previous, id: result.id }));
         router.refresh();
       } catch {
@@ -97,6 +105,10 @@ export function MatchAttendanceEditor({
   }
   return (
     <div className="grid gap-6">
+      <SuccessModal
+        message={confirmationMessage}
+        onClose={() => setConfirmationMessage("")}
+      />
       <Card>
         <CardHeader>
           <CardTitle>{draft.id ? "Editar asistencia" : "Registrar partido"}</CardTitle>
@@ -259,7 +271,12 @@ export function MatchAttendanceEditor({
               </div>
             </fieldset>
             {message ? (
-              <p role="status" className="text-sm">
+              <p
+                role={success ? "status" : "alert"}
+                className={
+                  success ? "text-sm text-emerald-700" : "text-destructive text-sm"
+                }
+              >
                 {message}
               </p>
             ) : null}

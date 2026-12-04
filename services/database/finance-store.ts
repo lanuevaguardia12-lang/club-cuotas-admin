@@ -45,6 +45,12 @@ export class FinanceStore {
       await sql`insert into ${sql(`club_finance.${kind}`)} (data) values (${sql.json(data as never)}) on conflict (id) do update set data=excluded.data`;
     }
   }
+  async delete(kind: FinanceKind, id: string) {
+    const sql = this.sql();
+    if (!inFinanceTransaction())
+      throw new Error("La escritura financiera requiere una transacción.");
+    await sql`delete from ${sql(`club_finance.${kind}`)} where data->>'id'=${id}`;
+  }
   async replace(kind: "costs" | "actuals" | "refund_policy", records: object[]) {
     const sql = this.sql();
     if (!inFinanceTransaction())

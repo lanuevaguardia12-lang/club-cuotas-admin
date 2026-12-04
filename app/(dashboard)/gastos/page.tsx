@@ -1,7 +1,7 @@
 import { Receipt } from "lucide-react";
 import { redirect } from "next/navigation";
 
-import { PlayerQuotaExpenseForm } from "@/components/cash-flow/player-quota-expense-form";
+import { PlayerQuotaExpensesManager } from "@/components/cash-flow/player-quota-expenses-manager";
 import { EmptySection } from "@/components/layout/empty-section";
 import { hasPermission } from "@/lib/auth/roles";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -27,9 +27,10 @@ export default async function ExpensesPage() {
   }
 
   const dataService = getDataService();
-  const [playersData, teamsData] = await Promise.all([
+  const [playersData, teamsData, expenses] = await Promise.all([
     dataService.getPlayersData(),
     dataService.getTeamsData().catch(() => ({ teams: [] })),
+    dataService.getPlayerQuotaExpenses().catch(() => []),
   ]);
 
   return (
@@ -41,8 +42,8 @@ export default async function ExpensesPage() {
           Gastos
         </h1>
         <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Registrá un gasto pagado por un jugador. El importe se descuenta de su
-          próxima cuota.
+          Consultá los gastos cargados y administrá cada movimiento. Los gastos pagados
+          por jugadores se descuentan de su próxima cuota.
         </p>
       </header>
 
@@ -52,11 +53,14 @@ export default async function ExpensesPage() {
         </section>
       ) : null}
 
-      <PlayerQuotaExpenseForm
+      <PlayerQuotaExpensesManager
         date={getArgentinaToday()}
-        players={playersData.players
-          .filter((player) => player.status === "active")
-          .map(({ id, name }) => ({ id, name }))}
+        expenses={expenses}
+        players={playersData.players.map(({ id, name, status }) => ({
+          id,
+          name,
+          status,
+        }))}
         rivals={teamsData.teams.map(({ id, name }) => ({ id, name }))}
       />
     </main>

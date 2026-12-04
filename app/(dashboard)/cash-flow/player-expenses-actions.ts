@@ -33,13 +33,14 @@ export async function createPlayerQuotaExpenseAction(input: unknown) {
 
   try {
     const service = getDataService();
-    const expense = await service.createPlayerQuotaExpense(
+    await service.createPlayerQuotaExpense(
       {
         ...parsed.data,
         rivalId: parsed.data.rivalId || undefined,
       },
       { id: user.id, name: user.name },
     );
+    revalidatePath("/gastos");
     revalidatePath("/cash-flow");
     revalidatePath("/mi-cuota");
     revalidatePath("/fee-calculator");
@@ -54,6 +55,65 @@ export async function createPlayerQuotaExpenseAction(input: unknown) {
           : "No se pudo guardar el gasto. Revisá la conexión e intentá nuevamente.",
     };
   }
+}
+
+export async function updatePlayerQuotaExpenseAction(id: string, input: unknown) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") {
+    return { ok: false, message: "Solo un administrador puede editar este gasto." };
+  }
+  const parsed = inputSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Revisá los datos del gasto.",
+    };
+  }
+
+  try {
+    await getDataService().updatePlayerQuotaExpense(
+      id,
+      { ...parsed.data, rivalId: parsed.data.rivalId || undefined },
+      { id: user.id, name: user.name },
+    );
+    revalidatePlayerExpenseViews();
+    return { ok: true, message: "Gasto actualizado correctamente." };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof CashFlowInputError
+          ? error.message
+          : "No se pudo actualizar el gasto. Revisá la conexión e intentá nuevamente.",
+    };
+  }
+}
+
+export async function deletePlayerQuotaExpenseAction(id: string) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") {
+    return { ok: false, message: "Solo un administrador puede eliminar este gasto." };
+  }
+  if (!id?.trim()) return { ok: false, message: "No se encontró el gasto." };
+
+  try {
+    await getDataService().deletePlayerQuotaExpense(id);
+    revalidatePlayerExpenseViews();
+    return { ok: true, message: "Gasto eliminado correctamente." };
+  } catch {
+    return {
+      ok: false,
+      message: "No se pudo eliminar el gasto. Revisá la conexión e intentá nuevamente.",
+    };
+  }
+}
+
+function revalidatePlayerExpenseViews() {
+  revalidatePath("/gastos");
+  revalidatePath("/cash-flow");
+  revalidatePath("/mi-cuota");
+  revalidatePath("/fee-calculator");
+  revalidatePath("/seguimiento-cuotas");
 }
 
 function parseAmount(value: unknown) {

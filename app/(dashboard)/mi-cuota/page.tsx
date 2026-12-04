@@ -17,6 +17,7 @@ import {
 } from "@/components/players/my-fee-refresh";
 import { PaymentAliasCopyButton } from "@/components/players/payment-alias-copy-button";
 import { PaymentFormButton } from "@/components/players/payment-form-button";
+import { PlayerFeeAccount } from "@/components/players/player-fee-account";
 import { PlayerFundraisingAccount } from "@/components/players/player-fundraising-account";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,6 +90,10 @@ export default async function MyFeePage({ searchParams }: MyFeePageProps) {
       />
     );
   }
+
+  const accountStatement = await dataService
+    .getPlayerAccountStatement(profile.id)
+    .catch(() => null);
 
   const paymentAlias = settingsData.settings.paymentAlias;
   const currentPeriod = getCurrentPeriod();
@@ -208,6 +213,7 @@ export default async function MyFeePage({ searchParams }: MyFeePageProps) {
       </section>
 
       <PlayerFundraisingAccount account={profile.fundraisingAccount} />
+      <PlayerFeeAccount statement={accountStatement} receipts={[]} />
 
       <section className="grid gap-4 lg:grid-cols-2">
         <MonthPreviewCard

@@ -4,6 +4,8 @@ export interface PlayerQuotaExpense {
   createdBy: string;
   date: string;
   id: string;
+  updatedAt?: string;
+  updatedBy?: string;
   period: string;
   playerId: string;
   playerName: string;
