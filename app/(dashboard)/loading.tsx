@@ -1,5 +1,5 @@
-import { GoalLoadingScreen } from "@/components/ui/goal-loading-animation";
+import { DelayedLoaderLNG } from "@/components/loader-lng/delayed-loader-lng";
 
 export default function DashboardLoading() {
-  return <GoalLoadingScreen />;
+  return <DelayedLoaderLNG />;
 }

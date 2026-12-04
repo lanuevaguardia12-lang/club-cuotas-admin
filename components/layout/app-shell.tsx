@@ -18,7 +18,7 @@ export function AppShell({ children, settings, user }: AppShellProps) {
   return (
     <AppSettingsProvider initialSettings={settings}>
       <GoogleAccountProvider userId={user.id} enabled={googleAuthEnabled()}>
-        <NavigationLoadingProvider delayMs={user.role === "player" ? 900 : 0}>
+        <NavigationLoadingProvider delayMs={300}>
           <div className="bg-background min-h-dvh overflow-x-clip">
             <Sidebar
               user={user}

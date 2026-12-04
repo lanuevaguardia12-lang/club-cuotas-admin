@@ -11,7 +11,7 @@ import {
 } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
-import { LoadingModal } from "@/components/ui/loading-modal";
+import LoaderLNG from "@/components/loader-lng/LoaderLNG";
 
 interface NavigationLoadingContextValue {
   hideNavigationLoading: () => void;
@@ -34,7 +34,11 @@ export function NavigationLoadingProvider({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [description, setDescription] = useState("");
+  const [loaderVisible, setLoaderVisible] = useState(false);
+  const [done, setDone] = useState(false);
+  const [loaderKey, setLoaderKey] = useState(0);
   const timeoutRef = useRef<number | null>(null);
+  const loaderVisibleRef = useRef(false);
   const routeKey = `${pathname}?${searchParams.toString()}`;
 
   const clearPendingLoading = useCallback(() => {
@@ -48,23 +52,40 @@ export function NavigationLoadingProvider({
 
   const hideNavigationLoading = useCallback(() => {
     clearPendingLoading();
+    if (loaderVisibleRef.current) {
+      setDone(true);
+      return;
+    }
     setDescription("");
   }, [clearPendingLoading]);
+
+  const finishNavigationLoading = useCallback(() => {
+    loaderVisibleRef.current = false;
+    setLoaderVisible(false);
+    setDone(false);
+    setDescription("");
+  }, []);
 
   const showNavigationLoading = useCallback(
     (nextDescription?: string) => {
       const resolvedDescription = nextDescription ?? "Cargando sección...";
 
       clearPendingLoading();
+      setDone(false);
+      setLoaderKey((current) => current + 1);
+      setDescription(resolvedDescription);
 
       if (delayMs <= 0) {
-        setDescription(resolvedDescription);
+        loaderVisibleRef.current = true;
+        setLoaderVisible(true);
         return;
       }
 
-      setDescription("");
+      loaderVisibleRef.current = false;
+      setLoaderVisible(false);
       timeoutRef.current = window.setTimeout(() => {
-        setDescription(resolvedDescription);
+        loaderVisibleRef.current = true;
+        setLoaderVisible(true);
         timeoutRef.current = null;
       }, delayMs);
     },
@@ -75,14 +96,14 @@ export function NavigationLoadingProvider({
     hideNavigationLoading();
   }, [hideNavigationLoading, routeKey]);
 
-  useEffect(() => hideNavigationLoading, [hideNavigationLoading]);
+  useEffect(() => clearPendingLoading, [clearPendingLoading]);
 
   useEffect(() => {
     if (!description) {
       return;
     }
 
-    const timeout = window.setTimeout(() => setDescription(""), 15000);
+    const timeout = window.setTimeout(() => setDone(true), 15000);
 
     return () => window.clearTimeout(timeout);
   }, [description]);
@@ -97,10 +118,14 @@ export function NavigationLoadingProvider({
 
   return (
     <NavigationLoadingContext.Provider value={value}>
-      <LoadingModal
-        open={Boolean(description)}
-        description={description || "Cargando sección..."}
-      />
+      {loaderVisible ? (
+        <LoaderLNG
+          key={loaderKey}
+          done={done}
+          label={description || "Cargando sección..."}
+          onFinish={finishNavigationLoading}
+        />
+      ) : null}
       {children}
     </NavigationLoadingContext.Provider>
   );
