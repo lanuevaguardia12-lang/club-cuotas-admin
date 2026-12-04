@@ -2626,7 +2626,10 @@ export class GoogleSheetsService implements IDataService {
       const playerCalculation = calculationData.playerCalculations.find(
         (candidate) => candidate.playerId === directoryPlayer.id,
       );
-      const amount = fee?.amount || playerCalculation?.finalQuota || 0;
+      const amount =
+        fee?.status === "paid"
+          ? fee.amount
+          : (playerCalculation?.finalQuota ?? fee?.amount ?? 0);
       if (amount <= 0) continue;
       statementPeriods.push({
         period: calculationData.period,

@@ -33,7 +33,7 @@ export async function createPlayerQuotaExpenseAction(input: unknown) {
 
   try {
     const service = getDataService();
-    await service.createPlayerQuotaExpense(
+    const expense = await service.createPlayerQuotaExpense(
       {
         ...parsed.data,
         rivalId: parsed.data.rivalId || undefined,
@@ -45,7 +45,10 @@ export async function createPlayerQuotaExpenseAction(input: unknown) {
     revalidatePath("/mi-cuota");
     revalidatePath("/fee-calculator");
     revalidatePath("/seguimiento-cuotas");
-    return { ok: true, message: "Gasto guardado; se descontará de la próxima cuota." };
+    return {
+      ok: true,
+      message: `Gasto «${expense.concept}» registrado en Cash Flow. Se descontará de la próxima cuota de ${expense.playerName}.`,
+    };
   } catch (error) {
     return {
       ok: false,
@@ -71,13 +74,16 @@ export async function updatePlayerQuotaExpenseAction(id: string, input: unknown)
   }
 
   try {
-    await getDataService().updatePlayerQuotaExpense(
+    const expense = await getDataService().updatePlayerQuotaExpense(
       id,
       { ...parsed.data, rivalId: parsed.data.rivalId || undefined },
       { id: user.id, name: user.name },
     );
     revalidatePlayerExpenseViews();
-    return { ok: true, message: "Gasto actualizado correctamente." };
+    return {
+      ok: true,
+      message: `Gasto «${expense.concept}» actualizado en Cash Flow. Se descontará de la próxima cuota de ${expense.playerName}.`,
+    };
   } catch (error) {
     return {
       ok: false,
