@@ -4,13 +4,13 @@ import { Menu, Search } from "lucide-react";
 import { useState } from "react";
 
 import { BrandMark } from "@/components/brand/brand-mark";
+import { ProfileMenu } from "@/components/layout/profile-menu";
 import { Sidebar } from "@/components/layout/sidebar";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { useAppSettings } from "@/components/providers/app-settings-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { roleLabels } from "@/lib/auth/roles";
 import type { AuthUser } from "@/types/auth";
 
 interface NavbarProps {
@@ -62,12 +62,9 @@ export function Navbar({ user }: NavbarProps) {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <div className="hidden text-right sm:block">
-            <p className="text-sm leading-none font-medium">{user.name}</p>
-            <p className="text-muted-foreground mt-1 text-xs">{roleLabels[user.role]}</p>
-          </div>
           <ThemeToggle />
           <NotificationBell user={user} hydrateDelayMs={1200} />
+          <ProfileMenu user={user} />
         </div>
       </div>
     </header>

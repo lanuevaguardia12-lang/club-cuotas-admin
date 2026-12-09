@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ google?: string }>;
+  searchParams: Promise<{ google?: string; section?: string }>;
 }) {
   const user = await getCurrentUser();
 
@@ -25,6 +25,7 @@ export default async function AccountPage({
 
   const data = await loadAccountProfile(user);
   const params = await searchParams;
+  const isPersonalSection = params.section === "personal";
 
   return (
     <main className="grid gap-6">
@@ -33,15 +34,19 @@ export default async function AccountPage({
           <p className="text-muted-foreground text-sm font-medium">Perfil</p>
           <h1 className="mt-2 flex items-center gap-2 text-2xl font-semibold tracking-normal sm:text-3xl">
             <UserRound className="text-primary size-7" />
-            Mi perfil
+            {isPersonalSection ? "Información personal" : "Mi perfil"}
           </h1>
           <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-            Tu ficha futbolera, datos de contacto y opciones de acceso.
+            {isPersonalSection
+              ? "Consultá y editá tus datos personales, de contacto y acceso."
+              : "Tu ficha futbolera y resumen de jugador."}
           </p>
         </div>
-        <Badge variant={data.source.status === "ready" ? "success" : "secondary"}>
-          {data.source.status}
-        </Badge>
+        {isPersonalSection ? null : (
+          <Badge variant={data.source.status === "ready" ? "success" : "secondary"}>
+            {data.source.status}
+          </Badge>
+        )}
       </header>
 
       {data.source.status === "error" ? (
@@ -59,8 +64,11 @@ export default async function AccountPage({
         </div>
       ) : null}
 
-      <GoogleAccountCard outcome={params.google} />
-      <AccountContent profile={data.profile} />
+      {isPersonalSection ? null : <GoogleAccountCard outcome={params.google} />}
+      <AccountContent
+        profile={data.profile}
+        view={isPersonalSection ? "personal" : "summary"}
+      />
     </main>
   );
 }

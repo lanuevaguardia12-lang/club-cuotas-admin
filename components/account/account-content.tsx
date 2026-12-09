@@ -28,7 +28,6 @@ import {
   changeAccountPassword,
   saveAccountProfile,
 } from "@/app/(dashboard)/account/actions";
-import { LogoutButton } from "@/components/auth/logout-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingModal } from "@/components/ui/loading-modal";
@@ -72,9 +71,10 @@ type PasswordFormValues = z.infer<typeof passwordSchema>;
 
 interface AccountContentProps {
   profile: AccountProfile;
+  view?: "summary" | "personal";
 }
 
-export function AccountContent({ profile }: AccountContentProps) {
+export function AccountContent({ profile, view = "summary" }: AccountContentProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [profileMessage, setProfileMessage] = useState("");
   const [passwordMessage, setPasswordMessage] = useState("");
@@ -196,14 +196,16 @@ export function AccountContent({ profile }: AccountContentProps) {
                 <UserRound className="size-11 text-white/80" />
               )}
             </div>
-            <button
-              type="button"
-              className="bg-background text-foreground absolute -right-2 -bottom-2 grid size-10 place-items-center rounded-full border shadow-sm"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Cargar foto"
-            >
-              <Camera className="size-4" aria-hidden="true" />
-            </button>
+            {view === "personal" ? (
+              <button
+                type="button"
+                className="bg-background text-foreground absolute -right-2 -bottom-2 grid size-10 place-items-center rounded-full border shadow-sm"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Cargar foto"
+              >
+                <Camera className="size-4" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
 
           <div className="min-w-0">
@@ -245,15 +247,17 @@ export function AccountContent({ profile }: AccountContentProps) {
         </div>
       </section>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/png,image/jpeg,image/webp"
-        className="hidden"
-        onChange={handlePhotoChange}
-      />
+      {view === "personal" ? (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={handlePhotoChange}
+        />
+      ) : null}
 
-      {player ? (
+      {view === "summary" && player ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -323,204 +327,210 @@ export function AccountContent({ profile }: AccountContentProps) {
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserRound className="text-primary size-5" />
-            Información personal
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-5">
-          <form className="grid gap-4" onSubmit={handleProfileSubmit(onProfileSubmit)}>
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Nombre" error={profileErrors.name?.message}>
-                <input {...registerProfile("name")} className={inputClassName} />
-              </Field>
-              <Field label="Teléfono" error={profileErrors.phone?.message}>
-                <input {...registerProfile("phone")} className={inputClassName} />
-              </Field>
-              <Field label="Email" error={profileErrors.email?.message}>
-                <input
-                  {...registerProfile("email")}
-                  autoComplete="email"
-                  className={inputClassName}
-                />
-              </Field>
-              {player || profile.role === "fan" ? (
-                <>
-                  <Field
-                    label="Fecha de nacimiento"
-                    error={profileErrors.birthDate?.message}
-                  >
+      {view === "personal" ? (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <UserRound className="text-primary size-5" />
+                Información personal
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-5">
+              <form
+                className="grid gap-4"
+                onSubmit={handleProfileSubmit(onProfileSubmit)}
+              >
+                <div className="grid gap-4 md:grid-cols-2">
+                  <Field label="Nombre" error={profileErrors.name?.message}>
+                    <input {...registerProfile("name")} className={inputClassName} />
+                  </Field>
+                  <Field label="Teléfono" error={profileErrors.phone?.message}>
+                    <input {...registerProfile("phone")} className={inputClassName} />
+                  </Field>
+                  <Field label="Email" error={profileErrors.email?.message}>
                     <input
-                      {...registerProfile("birthDate")}
-                      type="date"
+                      {...registerProfile("email")}
+                      autoComplete="email"
                       className={inputClassName}
                     />
                   </Field>
-                  {player ? (
+                  {player || profile.role === "fan" ? (
                     <>
-                      <Field label="DNI" error={profileErrors.dni?.message}>
+                      <Field
+                        label="Fecha de nacimiento"
+                        error={profileErrors.birthDate?.message}
+                      >
                         <input
-                          {...registerProfile("dni")}
-                          inputMode="numeric"
+                          {...registerProfile("birthDate")}
+                          type="date"
                           className={inputClassName}
                         />
                       </Field>
-                      <Field
-                        label="Número de camiseta"
-                        error={profileErrors.jerseyNumber?.message}
-                      >
-                        <input
-                          {...registerProfile("jerseyNumber")}
-                          inputMode="numeric"
-                          maxLength={4}
-                          className={inputClassName}
-                        />
-                      </Field>
-                      <Field label="Posición" error={profileErrors.position?.message}>
-                        <select
-                          {...registerProfile("position")}
-                          className={inputClassName}
-                        >
-                          <option value="">Sin posición</option>
-                          {PLAYER_POSITIONS.map((position) => (
-                            <option key={position} value={position}>
-                              {position}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                      <Field
-                        label="Segunda posición"
-                        error={profileErrors.secondPosition?.message}
-                      >
-                        <select
-                          {...registerProfile("secondPosition")}
-                          className={inputClassName}
-                        >
-                          <option value="">Sin segunda posición</option>
-                          {PLAYER_POSITIONS.map((position) => (
-                            <option key={position} value={position}>
-                              {position}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
+                      {player ? (
+                        <>
+                          <Field label="DNI" error={profileErrors.dni?.message}>
+                            <input
+                              {...registerProfile("dni")}
+                              inputMode="numeric"
+                              className={inputClassName}
+                            />
+                          </Field>
+                          <Field
+                            label="Número de camiseta"
+                            error={profileErrors.jerseyNumber?.message}
+                          >
+                            <input
+                              {...registerProfile("jerseyNumber")}
+                              inputMode="numeric"
+                              maxLength={4}
+                              className={inputClassName}
+                            />
+                          </Field>
+                          <Field label="Posición" error={profileErrors.position?.message}>
+                            <select
+                              {...registerProfile("position")}
+                              className={inputClassName}
+                            >
+                              <option value="">Sin posición</option>
+                              {PLAYER_POSITIONS.map((position) => (
+                                <option key={position} value={position}>
+                                  {position}
+                                </option>
+                              ))}
+                            </select>
+                          </Field>
+                          <Field
+                            label="Segunda posición"
+                            error={profileErrors.secondPosition?.message}
+                          >
+                            <select
+                              {...registerProfile("secondPosition")}
+                              className={inputClassName}
+                            >
+                              <option value="">Sin segunda posición</option>
+                              {PLAYER_POSITIONS.map((position) => (
+                                <option key={position} value={position}>
+                                  {position}
+                                </option>
+                              ))}
+                            </select>
+                          </Field>
+                        </>
+                      ) : null}
                     </>
                   ) : null}
-                </>
-              ) : null}
-              <Field label="Usuario">
-                <input
-                  value={profile.username}
-                  readOnly
-                  className={`${inputClassName} text-muted-foreground`}
-                />
-              </Field>
-            </div>
+                  <Field label="Usuario">
+                    <input
+                      value={profile.username}
+                      readOnly
+                      className={`${inputClassName} text-muted-foreground`}
+                    />
+                  </Field>
+                </div>
 
-            <input type="hidden" {...registerProfile("profilePhotoDataUrl")} />
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Button type="submit" disabled={profileSubmitting}>
-                <Save />
-                Guardar perfil
-              </Button>
-              {photoDataUrl ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() =>
-                    setValue("profilePhotoDataUrl", "", { shouldDirty: true })
-                  }
-                >
-                  Quitar foto
-                </Button>
-              ) : null}
-              {profileMessage ? (
-                <span className="text-muted-foreground text-sm">{profileMessage}</span>
-              ) : null}
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Mail className="text-primary size-5" />
-              Contacto
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 text-sm">
-            <InfoRow icon={Phone} label="Teléfono" value={profile.phone || "-"} />
-            <InfoRow icon={Mail} label="Correo" value={profile.email || "-"} />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="grid gap-1 p-0">
-            <details className="group border-border border-b p-4">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-                <span className="flex items-center gap-2">
-                  <KeyRound className="text-primary size-5" />
-                  Cambiar contraseña
-                </span>
-                <ChevronDown className="text-muted-foreground size-4 transition-transform group-open:rotate-180" />
-              </summary>
-              <form
-                className="mt-4 grid gap-4"
-                onSubmit={handlePasswordSubmit(onPasswordSubmit)}
-              >
-                <Field
-                  label="Contraseña actual"
-                  error={passwordErrors.currentPassword?.message}
-                >
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    {...registerPassword("currentPassword")}
-                    className={inputClassName}
-                  />
-                </Field>
-                <Field
-                  label="Nueva contraseña"
-                  error={passwordErrors.newPassword?.message}
-                >
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    {...registerPassword("newPassword")}
-                    className={inputClassName}
-                  />
-                </Field>
-                <Field
-                  label="Repetir nueva contraseña"
-                  error={passwordErrors.repeatPassword?.message}
-                >
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    {...registerPassword("repeatPassword")}
-                    className={inputClassName}
-                  />
-                </Field>
-                <Button type="submit" disabled={passwordSubmitting}>
-                  <KeyRound />
-                  Cambiar contraseña
-                </Button>
-                {passwordMessage ? (
-                  <p className="text-muted-foreground text-sm">{passwordMessage}</p>
-                ) : null}
+                <input type="hidden" {...registerProfile("profilePhotoDataUrl")} />
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Button type="submit" disabled={profileSubmitting}>
+                    <Save />
+                    Guardar perfil
+                  </Button>
+                  {photoDataUrl ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() =>
+                        setValue("profilePhotoDataUrl", "", { shouldDirty: true })
+                      }
+                    >
+                      Quitar foto
+                    </Button>
+                  ) : null}
+                  {profileMessage ? (
+                    <span className="text-muted-foreground text-sm">
+                      {profileMessage}
+                    </span>
+                  ) : null}
+                </div>
               </form>
-            </details>
-            <div className="p-4">
-              <LogoutButton className="w-full" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Mail className="text-primary size-5" />
+                  Contacto
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3 text-sm">
+                <InfoRow icon={Phone} label="Teléfono" value={profile.phone || "-"} />
+                <InfoRow icon={Mail} label="Correo" value={profile.email || "-"} />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="grid gap-1 p-0">
+                <details className="group border-border border-b p-4">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                    <span className="flex items-center gap-2">
+                      <KeyRound className="text-primary size-5" />
+                      Cambiar contraseña
+                    </span>
+                    <ChevronDown className="text-muted-foreground size-4 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <form
+                    className="mt-4 grid gap-4"
+                    onSubmit={handlePasswordSubmit(onPasswordSubmit)}
+                  >
+                    <Field
+                      label="Contraseña actual"
+                      error={passwordErrors.currentPassword?.message}
+                    >
+                      <input
+                        type="password"
+                        autoComplete="current-password"
+                        {...registerPassword("currentPassword")}
+                        className={inputClassName}
+                      />
+                    </Field>
+                    <Field
+                      label="Nueva contraseña"
+                      error={passwordErrors.newPassword?.message}
+                    >
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        {...registerPassword("newPassword")}
+                        className={inputClassName}
+                      />
+                    </Field>
+                    <Field
+                      label="Repetir nueva contraseña"
+                      error={passwordErrors.repeatPassword?.message}
+                    >
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        {...registerPassword("repeatPassword")}
+                        className={inputClassName}
+                      />
+                    </Field>
+                    <Button type="submit" disabled={passwordSubmitting}>
+                      <KeyRound />
+                      Cambiar contraseña
+                    </Button>
+                    {passwordMessage ? (
+                      <p className="text-muted-foreground text-sm">{passwordMessage}</p>
+                    ) : null}
+                  </form>
+                </details>
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      ) : null}
     </section>
   );
 }
