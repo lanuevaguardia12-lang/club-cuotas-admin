@@ -30,6 +30,7 @@ import {
 } from "@/app/(dashboard)/account/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DigitalMembershipCard } from "@/components/account/digital-membership-card";
 import { LoadingModal } from "@/components/ui/loading-modal";
 import { StreakFlame } from "@/components/ui/streak-flame";
 import { PLAYER_POSITIONS, isPlayerPosition } from "@/lib/player-positions";
@@ -246,6 +247,12 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
           </div>
         </div>
       </section>
+
+      {view === "summary" ? (
+        <div className="flex justify-end">
+          <DigitalMembershipCard profile={profile} />
+        </div>
+      ) : null}
 
       {view === "personal" ? (
         <input
