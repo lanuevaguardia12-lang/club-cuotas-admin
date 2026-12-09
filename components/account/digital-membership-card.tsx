@@ -9,7 +9,13 @@ import { Button } from "@/components/ui/button";
 import { BRAND_LOGO_URL } from "@/lib/brand";
 import type { AccountProfile } from "@/types/account";
 
-export function DigitalMembershipCard({ profile }: { profile: AccountProfile }) {
+export function DigitalMembershipCard({
+  profile,
+  triggerClassName,
+}: {
+  profile: AccountProfile;
+  triggerClassName?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [showBack, setShowBack] = useState(false);
   const player = profile.player;
@@ -31,7 +37,12 @@ export function DigitalMembershipCard({ profile }: { profile: AccountProfile }) 
 
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant="outline"
+        className={triggerClassName}
+        onClick={() => setOpen(true)}
+      >
         <IdCard aria-hidden="true" />
         Ver carnet digital
       </Button>
@@ -70,15 +81,19 @@ export function DigitalMembershipCard({ profile }: { profile: AccountProfile }) 
                 aria-pressed={showBack}
               >
                 <div
-                  className="relative w-full transition-transform duration-700 [transform-style:preserve-3d]"
+                  className="relative aspect-[1.32/1] w-full transition-transform duration-700 [transform-style:preserve-3d] sm:aspect-[1.586/1]"
                   style={{
-                    aspectRatio: "1.586",
                     transform: showBack ? "rotateY(180deg)" : "rotateY(0deg)",
+                    WebkitTransformStyle: "preserve-3d",
                   }}
                 >
                   <article
                     className="absolute inset-0 overflow-hidden rounded-2xl border border-white/20 bg-linear-to-br from-[#06265f] via-[#073b86] to-[#087bb0] p-4 text-white shadow-xl sm:p-6"
-                    style={{ backfaceVisibility: "hidden" }}
+                    style={{
+                      backfaceVisibility: "hidden",
+                      WebkitBackfaceVisibility: "hidden",
+                      transform: "translateZ(1px)",
+                    }}
                     aria-hidden={showBack}
                   >
                     <header className="relative flex items-center justify-between gap-3">
@@ -90,20 +105,18 @@ export function DigitalMembershipCard({ profile }: { profile: AccountProfile }) 
                           Carnet de socio
                         </p>
                       </div>
-                      <div className="relative grid size-20 shrink-0 place-items-center sm:size-24">
-                        <div className="pointer-events-none absolute top-2 right-2 size-12 rounded-full border-8 border-white/10" />
-                        <div className="pointer-events-none absolute right-5 bottom-3 size-7 rounded-full border-4 border-white/10" />
+                      <div className="grid size-16 shrink-0 place-items-center sm:size-24">
                         <Image
                           src={BRAND_LOGO_URL}
                           alt="Escudo de La Nueva Guardia"
-                          width={112}
-                          height={112}
-                          className="relative z-10 size-full object-contain brightness-0 invert"
+                          width={128}
+                          height={128}
+                          className="size-full object-contain"
                         />
                       </div>
                     </header>
 
-                    <div className="relative mt-4 grid min-h-0 grid-cols-[76px_minmax(0,1fr)] items-center gap-3 sm:mt-6 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-5">
+                    <div className="relative mt-3 grid min-h-0 grid-cols-[64px_minmax(0,1fr)] items-center gap-3 sm:mt-6 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-5">
                       <div className="grid aspect-[4/5] place-items-center overflow-hidden rounded-xl border border-white/35 bg-white/10 shadow-inner">
                         {profile.profilePhotoDataUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -136,7 +149,8 @@ export function DigitalMembershipCard({ profile }: { profile: AccountProfile }) 
                     className="absolute inset-0 grid place-items-center overflow-hidden rounded-2xl border border-white/20 bg-linear-to-br from-[#041b47] via-[#062c69] to-[#075385] text-white shadow-xl"
                     style={{
                       backfaceVisibility: "hidden",
-                      transform: "rotateY(180deg)",
+                      WebkitBackfaceVisibility: "hidden",
+                      transform: "rotateY(180deg) translateZ(1px)",
                     }}
                     aria-hidden={!showBack}
                   >

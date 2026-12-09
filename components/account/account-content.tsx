@@ -182,7 +182,7 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
       <LoadingModal open={isLoading} description={loadingMessage || "Guardando..."} />
 
       <section className="club-card-enter from-primary to-secondary text-primary-foreground overflow-hidden rounded-md bg-linear-to-br">
-        <div className="grid gap-4 p-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:p-5">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-5">
           <div className="relative size-28">
             <div className="grid size-28 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-white/70 bg-white/15">
               {photoDataUrl ? (
@@ -245,14 +245,15 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
               )}
             </div>
           </div>
+
+          {view === "summary" ? (
+            <DigitalMembershipCard
+              profile={profile}
+              triggerClassName="col-span-2 justify-self-end sm:col-span-1"
+            />
+          ) : null}
         </div>
       </section>
-
-      {view === "summary" ? (
-        <div className="flex justify-end">
-          <DigitalMembershipCard profile={profile} />
-        </div>
-      ) : null}
 
       {view === "personal" ? (
         <input
