@@ -11,6 +11,7 @@ import {
   IdCard,
   KeyRound,
   Mail,
+  Pencil,
   Percent,
   Phone,
   Save,
@@ -20,6 +21,7 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -70,6 +72,9 @@ const passwordSchema = z
 type ProfileFormValues = z.infer<typeof profileSchema>;
 type PasswordFormValues = z.infer<typeof passwordSchema>;
 
+const profileActionClassName =
+  "gap-1.5 px-1 text-xs sm:gap-2 sm:px-4 sm:text-sm max-[360px]:[&_svg]:hidden";
+
 interface AccountContentProps {
   profile: AccountProfile;
   view?: "summary" | "personal";
@@ -119,9 +124,10 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
   const player = profile.player;
   const attendance = player?.attendance;
   const birthDate = player?.birthDate || profile.birthDate;
-  const positions = [player?.position, player?.secondPosition].filter(
-    (position): position is string => Boolean(position),
-  );
+  const positions = [
+    player?.position,
+    view === "personal" && player?.secondPosition,
+  ].filter((position): position is string => Boolean(position));
   const isLoading = profileSubmitting || passwordSubmitting || Boolean(loadingMessage);
 
   useEffect(() => {
@@ -182,15 +188,35 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
       <LoadingModal open={isLoading} description={loadingMessage || "Guardando..."} />
 
       <section className="club-card-enter from-primary to-secondary text-primary-foreground overflow-hidden rounded-md bg-linear-to-br">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:p-5">
-          <div className="relative size-28">
-            <div className="grid size-28 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-white/70 bg-white/15">
+        <div className="grid grid-cols-[min(30vw,7rem)_minmax(0,1fr)] gap-3 p-4 sm:gap-4 sm:p-5">
+          {view === "summary" ? (
+            <div className="col-span-2 mb-1 grid grid-cols-[1.3fr_1fr] gap-2 sm:flex sm:gap-3">
+              <DigitalMembershipCard
+                profile={profile}
+                triggerClassName={`${profileActionClassName} text-foreground`}
+              />
+              <Button asChild className={profileActionClassName}>
+                <Link href="/account?section=personal">
+                  <Pencil aria-hidden="true" />
+                  Editar datos
+                </Link>
+              </Button>
+            </div>
+          ) : null}
+          <div
+            className={
+              view === "summary"
+                ? "relative min-h-28"
+                : "relative aspect-square self-center"
+            }
+          >
+            <div className="absolute inset-0 grid place-items-center overflow-hidden rounded-2xl border-2 border-white/70 bg-white/15">
               {photoDataUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={photoDataUrl}
                   alt="Foto de perfil"
-                  className="size-full object-cover"
+                  className="absolute inset-0 size-full object-cover object-top"
                   onError={() => setPhotoFailed(true)}
                 />
               ) : (
@@ -209,8 +235,8 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
             ) : null}
           </div>
 
-          <div className="min-w-0">
-            <p className="text-2xl leading-tight font-semibold sm:text-3xl">
+          <div className="flex min-w-0 flex-col">
+            <p className="text-2xl leading-tight font-semibold wrap-anywhere sm:text-3xl">
               {profile.name}
             </p>
             <div className="mt-2 flex flex-wrap gap-2 text-sm text-white/80">
@@ -233,7 +259,7 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
                 </span>
               ) : null}
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-auto flex flex-wrap gap-2 pt-3">
               {positions.length > 0 ? (
                 positions.map((position) => (
                   <PositionBadge key={position} position={position} />
@@ -245,13 +271,6 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
               )}
             </div>
           </div>
-
-          {view === "summary" ? (
-            <DigitalMembershipCard
-              profile={profile}
-              triggerClassName="col-span-2 justify-self-end sm:col-span-1"
-            />
-          ) : null}
         </div>
       </section>
 
