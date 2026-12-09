@@ -22,7 +22,7 @@ export function DigitalMembershipCard({
   const [firstName, ...surnameParts] = profile.name.trim().split(/\s+/).filter(Boolean);
   const surname = surnameParts.join(" ") || "—";
   const memberNumber = profile.memberNumber
-    ? String(profile.memberNumber)
+    ? String(profile.memberNumber).padStart(6, "0")
     : "No asignado";
   const birthDate = formatBirthDate(player?.birthDate || profile.birthDate);
   const initials = getInitials(profile.name);

@@ -79,8 +79,8 @@ test("migrated directories use Supabase for CRUD, linked profiles and auth; Shee
     "historic-hash",
   );
   assert.equal((await service.getAccountAuthOverride("user-ana", "ana")).playerId, "ana");
-  records.accounts[0].memberNumber = 572943;
-  assert.equal((await service.getAccountUsers())[0].memberNumber, 572943);
+  records.accounts[0].memberNumber = 1;
+  assert.equal((await service.getAccountUsers())[0].memberNumber, 1);
   assert.equal((await service.getAccountUsers())[0].source, "database");
   assert.equal("passwordHash" in (await service.getAccountUsers())[0], false);
   await service.updateAccountPassword({
@@ -108,14 +108,14 @@ test("migrated directories use Supabase for CRUD, linked profiles and auth; Shee
     birthDate: "1990-01-01",
     passwordHash: "fan-hash",
   });
-  records.accounts[1].memberNumber = 631052;
+  records.accounts[1].memberNumber = 2;
   const { profile } = await service.getAccountProfile({
     id: "user-fan",
     username: "fan",
     name: "Hincha",
     role: "fan",
   });
-  assert.equal(profile.memberNumber, 631052);
+  assert.equal(profile.memberNumber, 2);
   await service.deletePlayer("ana");
   assert.equal((await service.getPlayersData()).players.length, 0);
   assert.equal((await service.getAccountAuthByUsername("ana")).role, "player");
@@ -150,15 +150,24 @@ test(
             role: "fan",
             passwordHash: "opaque",
           };
+          await tx`select pg_advisory_xact_lock(827415093)`;
+          const [previous] = await tx`
+            select coalesce(max(public_member_number), 0) as last_number
+            from club_directory.accounts`;
           const [created] = await tx`
             insert into club_directory.accounts(data) values (${tx.json(data)})
             returning public_member_number`;
-          assert.match(String(created.public_member_number), /^[1-9][0-9]{5}$/);
+          assert.equal(created.public_member_number, previous.last_number + 1);
           const [updated] = await tx`
             insert into club_directory.accounts(data) values (${tx.json(data)})
             on conflict (id) do update set data = excluded.data
             returning public_member_number`;
           assert.equal(updated.public_member_number, created.public_member_number);
+          const next = { ...data, userId: "next-member", username: "next-member" };
+          const [second] = await tx`
+            insert into club_directory.accounts(data) values (${tx.json(next)})
+            returning public_member_number`;
+          assert.equal(second.public_member_number, created.public_member_number + 1);
           await assert.rejects(
             tx.savepoint(async (sp) => {
               const other = { ...data, userId: "other-member", username: "other-member" };

@@ -902,7 +902,7 @@ export class GoogleSheetsService implements IDataService {
         unstable_cache(
           async (accountUser: AuthUser) => this.buildCachedAccountProfile(accountUser),
           [
-            "google-sheets-account-profile-v3",
+            "google-sheets-account-profile-v4",
             ...this.getProfileCacheIdentity(),
             getCurrentPeriod(),
             leagueRevision,
