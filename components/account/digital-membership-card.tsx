@@ -15,7 +15,9 @@ export function DigitalMembershipCard({ profile }: { profile: AccountProfile }) 
   const player = profile.player;
   const [firstName, ...surnameParts] = profile.name.trim().split(/\s+/).filter(Boolean);
   const surname = surnameParts.join(" ") || "—";
-  const memberNumber = player?.id || profile.playerId || "No asignado";
+  const memberNumber = profile.memberNumber
+    ? String(profile.memberNumber)
+    : "No asignado";
   const birthDate = formatBirthDate(player?.birthDate || profile.birthDate);
   const initials = getInitials(profile.name);
 
@@ -79,9 +81,6 @@ export function DigitalMembershipCard({ profile }: { profile: AccountProfile }) 
                     style={{ backfaceVisibility: "hidden" }}
                     aria-hidden={showBack}
                   >
-                    <div className="pointer-events-none absolute -top-20 -right-14 size-52 rounded-full border-[28px] border-white/5" />
-                    <div className="pointer-events-none absolute -bottom-24 -left-12 size-56 rounded-full border-[34px] border-[#f4ce0f]/10" />
-
                     <header className="relative flex items-center justify-between gap-3">
                       <div>
                         <p className="text-[10px] font-bold tracking-[0.22em] text-white/70 sm:text-xs">
@@ -91,13 +90,15 @@ export function DigitalMembershipCard({ profile }: { profile: AccountProfile }) 
                           Carnet de socio
                         </p>
                       </div>
-                      <div className="grid size-11 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 p-1.5 sm:size-14 sm:p-2">
+                      <div className="relative grid size-20 shrink-0 place-items-center sm:size-24">
+                        <div className="pointer-events-none absolute top-2 right-2 size-12 rounded-full border-8 border-white/10" />
+                        <div className="pointer-events-none absolute right-5 bottom-3 size-7 rounded-full border-4 border-white/10" />
                         <Image
                           src={BRAND_LOGO_URL}
                           alt="Escudo de La Nueva Guardia"
-                          width={64}
-                          height={64}
-                          className="size-full object-contain"
+                          width={112}
+                          height={112}
+                          className="relative z-10 size-full object-contain brightness-0 invert"
                         />
                       </div>
                     </header>
@@ -140,17 +141,15 @@ export function DigitalMembershipCard({ profile }: { profile: AccountProfile }) 
                     aria-hidden={!showBack}
                   >
                     <div className="pointer-events-none absolute inset-3 rounded-xl border border-white/15" />
-                    <div className="relative grid justify-items-center gap-4">
-                      <div className="grid size-28 place-items-center rounded-full border border-white/20 bg-white/10 p-4 shadow-lg sm:size-36 sm:p-5">
-                        <Image
-                          src={BRAND_LOGO_URL}
-                          alt="Escudo de La Nueva Guardia"
-                          width={160}
-                          height={160}
-                          className="size-full object-contain"
-                        />
-                      </div>
-                      <p className="text-center text-xs font-bold tracking-[0.3em] text-[#f4ce0f] sm:text-sm">
+                    <div className="relative grid justify-items-center gap-3">
+                      <Image
+                        src={BRAND_LOGO_URL}
+                        alt="Escudo de La Nueva Guardia"
+                        width={224}
+                        height={224}
+                        className="size-28 object-contain sm:size-44"
+                      />
+                      <p className="text-center text-xs font-bold tracking-[0.3em] text-white sm:text-sm">
                         MÁS QUE UN CLUB
                       </p>
                     </div>

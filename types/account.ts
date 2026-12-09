@@ -6,6 +6,7 @@ export interface AccountProfile {
   username: string;
   role: AuthRole;
   playerId?: string;
+  memberNumber?: number;
   name: string;
   birthDate: string;
   email: string;
@@ -62,6 +63,7 @@ export interface AccountUser {
   username: string;
   role: AuthRole;
   playerId?: string;
+  memberNumber?: number;
   name: string;
   birthDate: string;
   email: string;

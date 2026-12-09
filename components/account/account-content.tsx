@@ -304,7 +304,7 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="mx-auto grid w-full max-w-2xl grid-cols-2 gap-3">
               <MetricCard
                 icon={Trophy}
                 label="MVP ganados"
@@ -554,13 +554,13 @@ function MetricCard({
   value: string;
 }) {
   return (
-    <div className="bg-muted/40 grid gap-2 rounded-md border p-3">
-      <div className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
-        <Icon className="size-4" aria-hidden="true" />
-        {label}
+    <div className="bg-muted/40 grid aspect-square content-between gap-2 rounded-md border p-3 sm:p-4">
+      <div className="text-muted-foreground flex min-w-0 items-start gap-2 text-xs font-medium">
+        <Icon className="size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0">{label}</span>
       </div>
-      <p className="text-2xl font-semibold">{value}</p>
-      <p className="text-muted-foreground text-xs">{detail}</p>
+      <p className="text-2xl leading-none font-semibold sm:text-3xl">{value}</p>
+      <p className="text-muted-foreground text-xs leading-snug">{detail}</p>
     </div>
   );
 }

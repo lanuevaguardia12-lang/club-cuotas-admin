@@ -902,7 +902,7 @@ export class GoogleSheetsService implements IDataService {
         unstable_cache(
           async (accountUser: AuthUser) => this.buildCachedAccountProfile(accountUser),
           [
-            "google-sheets-account-profile-v1",
+            "google-sheets-account-profile-v2",
             ...this.getProfileCacheIdentity(),
             getCurrentPeriod(),
             leagueRevision,
@@ -1169,6 +1169,7 @@ export class GoogleSheetsService implements IDataService {
       email: profile.email,
       phone: profile.phone,
       profilePhotoDataUrl: profile.profilePhotoDataUrl,
+      memberNumber: profile.memberNumber,
       hasPassword: Boolean(profile.passwordHash),
       passwordUpdatedAt: profile.passwordUpdatedAt,
       updatedAt: profile.updatedAt,
@@ -6722,6 +6723,7 @@ function buildAccountProfile(
     userId: user.id,
     username: user.username,
     role: user.role,
+    memberNumber: account?.memberNumber,
     name: account?.name || player?.name || user.name,
     birthDate: account?.birthDate || player?.birthDate || "",
     email: account?.email ?? "",

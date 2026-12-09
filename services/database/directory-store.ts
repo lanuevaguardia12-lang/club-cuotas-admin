@@ -34,6 +34,16 @@ export class DirectoryStore {
   async list(kind: Kind): Promise<DirectoryRecord[]> {
     const sql = (financialTransactionContext.getStore() ??
       directoryDatabase()) as unknown as ReturnType<typeof postgres>;
+
+    if (kind === "accounts") {
+      const rows =
+        await sql`select data, member_number from club_directory.accounts order by id`;
+      return rows.map((row) => ({
+        ...(row.data as DirectoryRecord),
+        memberNumber: Number(row.member_number),
+      }));
+    }
+
     const rows = await sql`select data from ${sql(`club_directory.${kind}`)} order by id`;
     return rows.map((r) => r.data as DirectoryRecord);
   }
