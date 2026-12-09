@@ -902,7 +902,7 @@ export class GoogleSheetsService implements IDataService {
         unstable_cache(
           async (accountUser: AuthUser) => this.buildCachedAccountProfile(accountUser),
           [
-            "google-sheets-account-profile-v2",
+            "google-sheets-account-profile-v3",
             ...this.getProfileCacheIdentity(),
             getCurrentPeriod(),
             leagueRevision,
@@ -6616,6 +6616,7 @@ function mapRowsToAccountProfiles(rows: unknown[][]): AccountProfileRecord[] {
       {
         userId,
         username,
+        memberNumber: pickNumber(record, ["member_number"]),
         role: normalizeRoleValue(pick(record, ["rol", "role"])),
         playerId: pick(record, ["player_id", "jugador_id"]),
         name: pick(record, ["nombre", "name"]),
@@ -6940,6 +6941,7 @@ function buildAccountProfileWritableRow(
     email: profile.email,
     fecha_nacimiento: profile.birthDate,
     foto_perfil: profile.profilePhotoDataUrl,
+    member_number: profile.memberNumber?.toString() ?? "",
     nombre: profile.name,
     password_actualizado_en: profile.passwordUpdatedAt,
     password_hash: profile.passwordHash,
@@ -14343,7 +14345,7 @@ export const directoryCodec = {
     row: buildTeamProfileWritableRow,
   },
   accounts: {
-    headers: accountProfileHeaders,
+    headers: [...accountProfileHeaders, "member_number"],
     parse: mapRowsToAccountProfiles,
     row: buildAccountProfileWritableRow,
   },

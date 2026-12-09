@@ -79,6 +79,8 @@ test("migrated directories use Supabase for CRUD, linked profiles and auth; Shee
     "historic-hash",
   );
   assert.equal((await service.getAccountAuthOverride("user-ana", "ana")).playerId, "ana");
+  records.accounts[0].memberNumber = 572943;
+  assert.equal((await service.getAccountUsers())[0].memberNumber, 572943);
   assert.equal((await service.getAccountUsers())[0].source, "database");
   assert.equal("passwordHash" in (await service.getAccountUsers())[0], false);
   await service.updateAccountPassword({
@@ -99,6 +101,21 @@ test("migrated directories use Supabase for CRUD, linked profiles and auth; Shee
       passwordHash: "bad",
     }),
   );
+  await service.createFanAccount({
+    userId: "user-fan",
+    username: "fan",
+    name: "Hincha",
+    birthDate: "1990-01-01",
+    passwordHash: "fan-hash",
+  });
+  records.accounts[1].memberNumber = 631052;
+  const { profile } = await service.getAccountProfile({
+    id: "user-fan",
+    username: "fan",
+    name: "Hincha",
+    role: "fan",
+  });
+  assert.equal(profile.memberNumber, 631052);
   await service.deletePlayer("ana");
   assert.equal((await service.getPlayersData()).players.length, 0);
   assert.equal((await service.getAccountAuthByUsername("ana")).role, "player");
@@ -133,7 +150,23 @@ test(
             role: "fan",
             passwordHash: "opaque",
           };
-          await tx`insert into club_directory.accounts(data) values (${tx.json(data)})`;
+          const [created] = await tx`
+            insert into club_directory.accounts(data) values (${tx.json(data)})
+            returning public_member_number`;
+          assert.match(String(created.public_member_number), /^[1-9][0-9]{5}$/);
+          const [updated] = await tx`
+            insert into club_directory.accounts(data) values (${tx.json(data)})
+            on conflict (id) do update set data = excluded.data
+            returning public_member_number`;
+          assert.equal(updated.public_member_number, created.public_member_number);
+          await assert.rejects(
+            tx.savepoint(async (sp) => {
+              const other = { ...data, userId: "other-member", username: "other-member" };
+              await sp`insert into club_directory.accounts(data, public_member_number)
+                values (${sp.json(other)}, ${created.public_member_number})`;
+            }),
+            (error) => error.code === "23505",
+          );
           assert.deepEqual(
             (
               await tx`select data from club_directory.accounts where id=${data.userId}`

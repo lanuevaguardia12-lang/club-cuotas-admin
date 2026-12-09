@@ -37,10 +37,10 @@ export class DirectoryStore {
 
     if (kind === "accounts") {
       const rows =
-        await sql`select data, member_number from club_directory.accounts order by id`;
+        await sql`select data, public_member_number from club_directory.accounts order by id`;
       return rows.map((row) => ({
         ...(row.data as DirectoryRecord),
-        memberNumber: Number(row.member_number),
+        memberNumber: Number(row.public_member_number),
       }));
     }
 
