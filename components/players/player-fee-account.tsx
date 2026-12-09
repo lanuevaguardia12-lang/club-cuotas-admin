@@ -29,7 +29,7 @@ export function PlayerFeeAccount({
       <CardContent className="grid gap-4">
         {statement ? (
           <>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="mx-auto grid w-full max-w-xl grid-cols-2 gap-3">
               <AccountMetric
                 label="Total de cuotas"
                 amount={statement.totalChargedCents}
@@ -148,12 +148,12 @@ function AccountMetric({
     <div
       className={
         highlighted
-          ? "border-primary/20 bg-primary/5 rounded-md border p-3"
-          : "border-border rounded-md border p-3"
+          ? "border-primary/20 bg-primary/5 flex aspect-square flex-col justify-between rounded-md border p-3 sm:p-4"
+          : "border-border flex aspect-square flex-col justify-between rounded-md border p-3 sm:p-4"
       }
     >
-      <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="mt-1 text-xl font-semibold tabular-nums">
+      <p className="text-muted-foreground text-xs leading-snug">{label}</p>
+      <p className="text-lg font-semibold break-words tabular-nums sm:text-xl">
         {formatPaymentAmount(amount)}
       </p>
     </div>

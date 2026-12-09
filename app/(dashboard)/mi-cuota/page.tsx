@@ -136,7 +136,7 @@ export default async function MyFeePage({ searchParams }: MyFeePageProps) {
             <p className="text-muted-foreground text-sm">{profile.category}</p>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="mx-auto grid w-full max-w-xl grid-cols-2 gap-3">
               <Metric
                 label="Cuota actual"
                 value={currentMonth?.amount ?? "-"}
@@ -212,8 +212,8 @@ export default async function MyFeePage({ searchParams }: MyFeePageProps) {
         </Card>
       </section>
 
-      <PlayerFundraisingAccount account={profile.fundraisingAccount} />
       <PlayerFeeAccount statement={accountStatement} receipts={[]} />
+      <PlayerFundraisingAccount account={profile.fundraisingAccount} />
 
       <section className="grid gap-4 lg:grid-cols-2">
         <MonthPreviewCard
@@ -617,10 +617,12 @@ function Metric({
           : "text-foreground";
 
   return (
-    <div className="border-border bg-background rounded-md border p-3">
-      <p className="text-muted-foreground text-xs font-medium">{label}</p>
-      <p className={`mt-2 text-xl font-semibold ${toneClass}`}>{value}</p>
-      <p className="text-muted-foreground mt-1 text-xs">{detail}</p>
+    <div className="border-border bg-background flex aspect-square flex-col justify-between rounded-md border p-3 sm:p-4">
+      <p className="text-muted-foreground text-xs leading-snug font-medium">{label}</p>
+      <p className={`text-lg font-semibold break-words sm:text-xl ${toneClass}`}>
+        {value}
+      </p>
+      <p className="text-muted-foreground text-xs leading-snug">{detail}</p>
     </div>
   );
 }
