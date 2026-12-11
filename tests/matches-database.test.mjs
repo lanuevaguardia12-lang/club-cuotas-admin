@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime, trackSheetsClient } from "./runtime.mjs";
 
 function setup() {
   let matches = [],
@@ -9,7 +9,7 @@ function setup() {
     { id: "ana", name: "Ana Pérez", status: "active" },
     { id: "bea", name: "Bea Gómez", status: "active" },
   ];
-  const sheets = createSheetsMock();
+  const sheets = trackSheetsClient();
   const runtime = createRuntime({
     mocks: {
       googleapis: sheets.googleapis,
@@ -47,16 +47,9 @@ function setup() {
       },
     },
   });
-  const { GoogleSheetsService, matchesCodec } = runtime.load(
-    "services/GoogleSheetsService.ts",
-  );
-  const service = new GoogleSheetsService({
-    spreadsheetId: "app",
-    clubSpreadsheetId: "app",
-    matchesSpreadsheetId: "matches",
-    clientEmail: "test@example.com",
-    privateKey: "test",
-  });
+  const { matchesCodec } = runtime.load("services/database/record-codecs.ts");
+  const { ClubOperations } = runtime.load("services/database/club-operations.ts");
+  const service = new ClubOperations();
   const input = {
     date: "2026-10-03",
     rival: "Rival",
@@ -98,10 +91,9 @@ test("native match recording preserves DT attendance, selected players, edits an
   assert.equal(data.matches[0].loadedAt, loadedAt);
   assert.equal(data.matches[0].coachAttended, false);
   assert.deepEqual(data.matches[0].players, ["Ana Pérez", "Jugador histórico"]);
-  assert.equal(x.sheets.calls.writes, 0);
-  assert.equal(x.sheets.calls.reads, 0);
-  assert.ok(x.runtime.expired.includes("google-sheets:fee-calculator"));
-  assert.ok(x.runtime.expired.includes("google-sheets:account-profile"));
+  assert.equal(x.sheets.calls.clients, 0);
+  assert.ok(x.runtime.expired.includes("club:fee-calculator"));
+  assert.ok(x.runtime.expired.includes("club:account-profile"));
 });
 test("native match recording rejects invalid dates, duplicate players, missing players and unknown edit ids", async () => {
   const x = setup();
@@ -170,7 +162,7 @@ test("recording action checks roles before touching attendance data", async () =
   }
 });
 
-test("fixture registration links use the internal form only when matches have migrated", () => {
+test("fixture registration links always use the internal attendance form", () => {
   const x = setup();
   const fixture = {
     dateIso: "2026-10-03",
@@ -184,7 +176,7 @@ test("fixture registration links use the internal form only when matches have mi
   };
   const native = x.runtime
     .load("lib/match-registration-form.ts")
-    .buildMatchRegistrationFormUrl({ match: fixture, playerNames: ["Ana Pérez"] });
+    .buildMatchRegistrationFormUrl(fixture);
   assert.ok(native.startsWith("/match-attendance?"));
   const url = new URL(native, "https://example.test");
   assert.equal(url.searchParams.get("date"), "2026-10-03");
@@ -198,34 +190,19 @@ test("fixture registration links use the internal form only when matches have mi
     },
   })
     .load("lib/match-registration-form.ts")
-    .buildMatchRegistrationFormUrl({ match: fixture, playerNames: ["Ana Pérez"] });
-  assert.equal(new URL(legacy).hostname, "docs.google.com");
+    .buildMatchRegistrationFormUrl(fixture);
+  assert.equal(legacy, native);
 });
 
 test("native fixture links do not recalculate fees or preselect the entire squad when no call-up exists", async () => {
   const x = setup();
   const helper = x.runtime.load("lib/match-registration-form.ts");
-  const data = await helper.getRegistrationPlayerNamesByPeriod(
-    {
-      getPlayersData() {
-        throw new Error("must not fetch");
-      },
-      getFeeCalculatorData() {
-        throw new Error("must not calculate");
-      },
-    },
-    [],
-  );
-  assert.deepEqual(data, { __default: [] });
   const url = new URL(
     helper.buildMatchRegistrationFormUrl({
-      match: {
-        dateIso: "2026-10-03",
-        competitionKind: "cup",
-        localTeam: "La Nueva Guardia",
-        visitorTeam: "Rival",
-      },
-      playerNames: ["Ana Pérez", "Bea Gómez"],
+      dateIso: "2026-10-03",
+      competitionKind: "cup",
+      localTeam: "La Nueva Guardia",
+      visitorTeam: "Rival",
     }),
     "https://example.test",
   );

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { connectDatabase } from "../scripts/db/connection.mjs";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime, trackSheetsClient } from "./runtime.mjs";
 
 test(
   "native cashflow CRUD and protected fundraising work in PostgreSQL without Google; all test movements roll back",
@@ -20,7 +20,7 @@ test(
               return target[key];
             },
           });
-          const sheets = createSheetsMock();
+          const sheets = trackSheetsClient();
           const mocks = {
             googleapis: sheets.googleapis,
             "@/services/database/directory-store": {
@@ -44,13 +44,8 @@ test(
             ...finance,
             financeDatabaseEnabled: () => true,
           };
-          const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-          const service = new GoogleSheetsService({
-            spreadsheetId: "",
-            clubSpreadsheetId: "",
-            clientEmail: "",
-            privateKey: "",
-          });
+          const { ClubOperations } = runtime.load("services/database/club-operations.ts");
+          const service = new ClubOperations();
           const base = {
             id: prefix,
             type: "income",
@@ -152,8 +147,6 @@ test(
             )[0].n,
             2,
           );
-          assert.equal(sheets.calls.reads, 0);
-          assert.equal(sheets.calls.writes, 0);
           assert.equal(sheets.calls.clients, 0);
           throw rollback;
         }),

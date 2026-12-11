@@ -1,3 +1,4 @@
+import { ReceiptLinks } from "@/components/player-payment/receipt-links";
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -92,12 +93,10 @@ async function PaymentHistory({
                   {receipt.quotas.map((q) => paymentPeriodLabel(q.period)).join(" · ")}
                 </p>
               </div>
-              <a
-                href={`/api/payment-receipts/${receipt.id}`}
-                className="text-primary inline-flex min-h-11 items-center text-sm font-medium"
-              >
-                Ver comprobante
-              </a>
+              <ReceiptLinks
+                url={`/api/payment-receipts/${receipt.id}`}
+                hasSecond={Boolean(receipt.secondReceipt)}
+              />
             </li>
           ))}
       </ul>

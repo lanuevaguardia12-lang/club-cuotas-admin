@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/log-server-error";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   try {
     return NextResponse.json({ ok: true, ...(await refreshLeagueFixtureCache()) });
   } catch (error) {
-    console.error("Scheduled league refresh failed", error);
+    logServerError("league.refresh_failed", error);
     return NextResponse.json(
       {
         ok: false,

@@ -21,10 +21,7 @@ import {
   getLeagueFixtureData,
   getLeagueClubMatchesForYear,
 } from "@/lib/league-fixture";
-import {
-  buildMatchRegistrationStatusByMatchKey,
-  getRegistrationPlayerNamesByPeriod,
-} from "@/lib/match-registration-form";
+import { buildMatchRegistrationStatusByMatchKey } from "@/lib/match-registration-form";
 import { findPlayerProfileForUser } from "@/lib/player-profile";
 import { getDataService } from "@/services/data-service";
 import type {
@@ -88,12 +85,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       ]);
     const isFan = user.role === "fan";
     const isCoach = user.role === "coach";
-    const [registrationPlayerNamesByPeriod, teamStatsMatches] = await Promise.all([
-      canRegisterPlayers
-        ? getRegistrationPlayerNamesByPeriod(dataService, fixture.allClubMatches)
-        : {},
-      getTeamStatsMatches(fixture),
-    ]);
+    const teamStatsMatches = await getTeamStatsMatches(fixture);
     const registrationStatusByMatchKey = playerOfMatchData
       ? buildMatchRegistrationStatusByMatchKey(playerOfMatchData.matches)
       : {};
@@ -118,7 +110,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           fixture={fixture}
           paymentAlias={settingsData.settings.paymentAlias}
           playerProfile={playerProfile}
-          registrationPlayerNamesByPeriod={registrationPlayerNamesByPeriod}
           registrationStatusByMatchKey={registrationStatusByMatchKey}
           teamProfiles={teamsData.teams}
           teamStatsMatches={teamStatsMatches}

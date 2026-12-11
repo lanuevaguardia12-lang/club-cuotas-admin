@@ -7,7 +7,7 @@ try {
   if (!runId || !/^[\da-f-]{36}$/i.test(runId))
     throw Object.assign(new Error(), { code: "IMPORT_RUN_REQUIRED" });
   const { matchesCodec, financeImport } = loadTypeScript(
-    "services/GoogleSheetsService.ts",
+    "services/database/record-codecs.ts",
   );
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(827415094)`;

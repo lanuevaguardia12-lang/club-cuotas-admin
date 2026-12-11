@@ -13,7 +13,6 @@ import {
   applyLeagueFixtureScheduleOverrides,
   getLeagueFixtureData,
 } from "@/lib/league-fixture";
-import { getRegistrationPlayerNamesByPeriod } from "@/lib/match-registration-form";
 import { getDataService } from "@/services/data-service";
 
 export const dynamic = "force-dynamic";
@@ -75,9 +74,6 @@ export default async function FixturePage({ searchParams }: FixturePageProps) {
         }))
     : [];
   const coachName = canManageFixture ? await getCurrentCoachName(dataService) : "";
-  const registrationPlayerNamesByPeriod = canRegisterPlayers
-    ? await getRegistrationPlayerNamesByPeriod(dataService, data.allClubMatches)
-    : {};
 
   return (
     <main className="grid gap-6">
@@ -115,7 +111,6 @@ export default async function FixturePage({ searchParams }: FixturePageProps) {
         canUploadMedia={canUploadMedia}
         data={data}
         playerOptions={playerOptions}
-        registrationPlayerNamesByPeriod={registrationPlayerNamesByPeriod}
         selectedRoundKeys={toArray(params.round)}
         selectedTeamNames={toArray(params.team)}
         teamProfiles={teamsData.teams}

@@ -1,10 +1,11 @@
+import { recordRuntime } from "./record-runtime.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime } from "./runtime.mjs";
 
 function setup() {
   const ids = Array.from({ length: 11 }, (_, i) => `player-${i + 1}`);
-  const sheets = createSheetsMock({
+  const rows = {
     Jugadores: [
       ["id", "nombre", "estado"],
       ...ids.map((id) => [id, `Jugador ${id}`, "activo"]),
@@ -25,15 +26,9 @@ function setup() {
       ["fixed-oct", "Cuota fija", "fixed", "2026-10", 20000, 1, 1, true],
       ["fixed-dec", "Cuota fija", "fixed", "2026-12", 20000, 1, 1, true],
     ],
-  });
-  const runtime = createRuntime({ mocks: { googleapis: sheets.googleapis } });
-  const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-  const service = new GoogleSheetsService({
-    spreadsheetId: "test-app",
-    clubSpreadsheetId: "test-club",
-    clientEmail: "test@example.com",
-    privateKey: "TEST-ONLY",
-  });
+  };
+  const database = recordRuntime(rows);
+  const { runtime, service } = database;
   const input = {
     id: "event-1",
     date: "2026-10-05",
@@ -47,7 +42,7 @@ function setup() {
     incomeKind: "fundraising",
     participantPlayerIds: ids.slice(0, 10),
   };
-  return { ids, service, runtime, sheets, input };
+  return { ids, service, runtime, database, input };
 }
 
 test("100000 split among ten selected players persists, applies 50% once and retains the rest across months", async () => {
@@ -101,7 +96,7 @@ test("100000 split among ten selected players persists, applies 50% once and ret
   profile = await service.getPlayerProfile(ids[0], 2026);
   assert.equal(profile.fundraisingAccount.balance, 0);
   assert.equal(profile.fundraisingAccount.totalUsed, 10000);
-  assert.ok(runtime.expired.includes("google-sheets:player-profile"));
+  assert.ok(runtime.expired.includes("club:player-profile"));
 });
 
 test("rounding preserves every cent and replay cannot spend the same credit twice", () => {
@@ -408,17 +403,17 @@ test("editing a cost reduces benefits to the new charge, preserves other benefit
 });
 
 test("cost edits and benefit adjustments fail together and deleting a cost restores its balances", async () => {
-  const { service, sheets, cost, ids } = await setupBenefitCost();
-  const beforeCost = JSON.stringify(sheets.rows.CalculadoraCostos);
-  const beforeJournal = JSON.stringify(sheets.rows.RecaudacionBeneficios);
-  sheets.failBatchWrites(new Error("Atomic write failed"));
+  const { service, database, cost, ids } = await setupBenefitCost();
+  const beforeCost = JSON.stringify(database.records.costs);
+  const beforeJournal = JSON.stringify(database.records.benefits);
+  database.failWrites(new Error("Atomic write failed"));
   await assert.rejects(
     service.upsertFeeCalculatorCost({ ...cost, amount: 2000 }),
     /Atomic write failed/,
   );
-  assert.equal(JSON.stringify(sheets.rows.CalculadoraCostos), beforeCost);
-  assert.equal(JSON.stringify(sheets.rows.RecaudacionBeneficios), beforeJournal);
-  sheets.failBatchWrites(undefined);
+  assert.equal(JSON.stringify(database.records.costs), beforeCost);
+  assert.equal(JSON.stringify(database.records.benefits), beforeJournal);
+  database.failWrites(undefined);
   await service.deleteFeeCalculatorCost(cost.id);
   const data = await service.getFeeCalculatorData("2026-10");
   assert.ok(!data.costs.some((item) => item.id === cost.id));
@@ -528,7 +523,7 @@ test("an attempt with no available balance does not block a benefit after credit
 });
 
 test("a collection can be edited and deleted after all its benefits were reversed, retaining the historic ledger", async () => {
-  const { service, input, sheets } = setup();
+  const { service, input, database } = setup();
   await service.upsertCashFlowTransaction(input);
   await service.applyFundraisingBenefit({
     fundraisingId: input.id,
@@ -547,5 +542,5 @@ test("a collection can be edited and deleted after all its benefits were reverse
   await service.deleteCashFlowTransaction(input.id);
   const after = await service.getFeeCalculatorData("2026-10");
   assert.equal(after.fundraisingSources.length, 0);
-  assert.equal(sheets.rows.RecaudacionBeneficios.length, 3);
+  assert.equal(database.records.benefits.length, 2);
 });

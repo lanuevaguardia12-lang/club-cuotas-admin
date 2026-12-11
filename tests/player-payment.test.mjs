@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime, trackSheetsClient } from "./runtime.mjs";
 
 function setup() {
   const date = "2026-11-24T14:00:00Z";
@@ -42,6 +42,7 @@ function setup() {
       updatedAt: date,
     })),
     refund_policy: [{ id: "rule", fromPercent: 0, toPercent: 100, refundPercent: 0 }],
+    player_expenses: [],
     player_statuses: [],
     cash_flow: [],
     benefits: [],
@@ -62,7 +63,7 @@ function setup() {
   let failFees = false;
   const context = new AsyncLocalStorage();
   let queue = Promise.resolve();
-  const sheets = createSheetsMock();
+  const sheets = trackSheetsClient();
   const runtime = createRuntime({
     now: date,
     mocks: {
@@ -148,14 +149,8 @@ function setup() {
       },
     },
   });
-  const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-  const service = new GoogleSheetsService({
-    spreadsheetId: "app",
-    clubSpreadsheetId: "app",
-    matchesSpreadsheetId: "matches",
-    clientEmail: "test@example.com",
-    privateKey: "test",
-  });
+  const { ClubOperations } = runtime.load("services/database/club-operations.ts");
+  const service = new ClubOperations();
   const user = {
     id: "user-ana",
     playerId: "ana",
@@ -198,7 +193,7 @@ test("debt spans years and excludes paid, future and undefined quotas", async ()
   ]);
   assert.equal(data.totalDebtCents, 10800000);
   assert.ok(data.undefinedPeriods.includes("2026-07"));
-  assert.equal(x.sheets.calls.reads, 0);
+  assert.equal(x.sheets.calls.clients, 0);
   await assert.rejects(x.service.getPlayerPaymentData({ ...x.user, role: "fan" }));
 });
 test("a payment quote reads each source once and observes changes on the next request", async () => {
@@ -245,7 +240,7 @@ test("paying October and November stores one receipt, pays both months, leaves o
   assert.ok(
     fees.every((f) => f.playerId === "ana" && f.status === "paid" && f.amount === 50000),
   );
-  assert.equal(x.sheets.calls.writes, 0);
+  assert.equal(x.sheets.calls.clients, 0);
 });
 test("stale amounts, duplicate months and a second request for paid months cannot alter balances", async () => {
   const x = setup();

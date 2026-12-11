@@ -1,5 +1,6 @@
 "use server";
 
+import { logServerError } from "@/lib/log-server-error";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -92,7 +93,7 @@ export async function updateFixtureMatchSchedule(
       typeof parsed.data.visitorScore === "number";
     const baseMatch = resultWasLoaded
       ? await findFixtureMatch(dataService, parsed.data.matchId).catch((error) => {
-          console.error("No se pudo encontrar el partido para notificar al DT", error);
+          logServerError("fixture.match_lookup_failed", error);
           return undefined;
         })
       : undefined;
@@ -114,7 +115,7 @@ export async function updateFixtureMatchSchedule(
         actor: userToAuditActor(user),
         match: applySubmittedFixtureResult(baseMatch, parsed.data),
       }).catch((error) => {
-        console.error("No se pudo notificar al DT para registrar jugadores", error);
+        logServerError("fixture.coach_notification_failed", error);
       });
     }
 

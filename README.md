@@ -87,7 +87,7 @@ public/
 services/
   auth/
   DatabaseService.ts
-  GoogleSheetsService.ts
+  database/club-operations.ts
   IDataService.ts
   data-service.ts
 types/
@@ -343,7 +343,7 @@ Flujo:
 Archivos principales:
 
 - `services/IDataService.ts`
-- `services/GoogleSheetsService.ts`
+- `services/database/club-operations.ts`
 - `services/DatabaseService.ts`
 - `services/data-service.ts`
 - `types/dashboard.ts`
@@ -446,7 +446,7 @@ Hoja `Logs`:
 
 | id      | timestamp            | level   | source              | message                  | context |
 | ------- | -------------------- | ------- | ------------------- | ------------------------ | ------- |
-| LOG-001 | 2026-07-16T12:00:00Z | warning | GoogleSheetsService | Rango premium sin datos. | {}      |
+| LOG-001 | 2026-07-16T12:00:00Z | warning | ClubOperations | Rango premium sin datos. | {}      |
 
 Hoja `Notificaciones`:
 
@@ -1314,15 +1314,6 @@ El proyecto incluye configuracion productiva en `next.config.ts`:
 - Headers de seguridad basicos.
 - Cache largo para iconos y favicons.
 
-El dashboard y Cash Flow mantienen la obtencion de datos en server components,
-pero cargan los componentes pesados con `next/dynamic`:
-
-- `components/dashboard/dashboard-content.tsx`
-- `components/cash-flow/cash-flow-content.tsx`
-
-Esto separa los bundles de `Recharts` y `TanStack Table` del render inicial y
-mantiene placeholders estables para evitar saltos visuales.
-
 ### SEO tecnico
 
 Archivos principales:
@@ -1646,11 +1637,12 @@ importes todavía sin definir; estos últimos se muestran por separado.
 
 Desde Inicio y Mi cuota, Registrar pago abre esta pantalla interna. El jugador
 selecciona uno o varios meses, ve el total, puede copiar el alias del club y adjunta
-un único PDF/JPG/PNG/WebP de hasta 4 MB. Los importes se recalculan en el servidor
+hasta dos comprobantes PDF/JPG/PNG/WebP de hasta 4 MB en total. Si el primero
+cubre solo una parte, puede agregar el segundo conservando su selección. Los importes se recalculan en el servidor
 al confirmar y se rechaza una selección si cambió desde que se mostró en pantalla.
 No se recibe del navegador ningún identificador de jugador.
 
-El comprobante se guarda en el bucket privado `club-payment-receipts`, y la operación
+Cada comprobante se guarda en el bucket privado `club-payment-receipts`, y la operación
 en `club_finance.payment_receipts` / `payment_receipt_items`. La operación completa
 marca todas las cuotas elegidas como pagadas y conserva sus importes en el mismo
 commit, sin modificar costos, cuota base ni beneficios. El identificador de solicitud
@@ -1661,9 +1653,9 @@ Ante un resultado de commit incierto se verifica el registro antes de borrar nad
 Las descargas pasan por `/api/payment-receipts/[id]`, que permite al titular y a los
 roles con `payments:manage` (administrador/tesorero) obtener el archivo. Se sirven
 como adjuntos privados sin caché. El jugador ve sus últimos comprobantes en su
-pantalla de pago; administración los encuentra en Pagos. Las pruebas de formato,
-tamaño, pertenencia y concurrencia no interpretan el monto del PDF: la lectura del
-monto del comprobante sigue siendo una etapa posterior.
+pantalla de pago y administración los encuentra en Pagos. El servidor lee el importe
+de cada transferencia y marca las cuotas como pagadas cuando la suma alcanza el total
+seleccionado. El excedente no genera saldo a favor.
 
 Configurar `SUPABASE_URL` y `SUPABASE_SECRET_KEY` solo en el entorno del servidor,
 junto con la conexión PostgreSQL y los orígenes de datos de esta migración. No usar

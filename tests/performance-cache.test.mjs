@@ -1,15 +1,9 @@
+import { recordRuntime } from "./record-runtime.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime } from "./runtime.mjs";
 
-const config = {
-  spreadsheetId: "test-app",
-  matchesSpreadsheetId: "test-matches",
-  clubSpreadsheetId: "test-club",
-  clientEmail: "test@example.com",
-  privateKey: "TEST-ONLY",
-};
 const leagueMock = {
   APP_TEAM_NAME: "La Nueva Guardia",
   LEAGUE_CACHE_TAG: "league-fixture:snapshot",
@@ -17,7 +11,7 @@ const leagueMock = {
   withLeagueSnapshot: (work) => work(),
 };
 function serviceRuntime() {
-  const sheets = createSheetsMock({
+  const rows = {
     Jugadores: [
       ["id", "nombre", "estado", "categoria", "email", "telefono", "foto_perfil"],
       [
@@ -63,19 +57,10 @@ function serviceRuntime() {
     JugadorPartidoVotos: [],
     JugadorPartidoAjustes: [],
     PushSubscriptions: [],
-  });
-  const runtime = createRuntime({
-    mocks: { googleapis: sheets.googleapis, "@/lib/league-fixture": leagueMock },
-  });
-  const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-  return {
-    ...runtime,
-    sheets,
-    service: new GoogleSheetsService(config),
-    GoogleSheetsService,
   };
+  const database = recordRuntime(rows, { "@/lib/league-fixture": leagueMock });
+  return { ...database, expired: database.runtime.expired, database };
 }
-
 test("league slots match all three Argentina schedules and their boundaries", () => {
   const { getLeagueRefreshSlot } = createRuntime().load("lib/league-refresh-schedule.ts");
   for (const [now, expected] of [
@@ -207,40 +192,40 @@ test("league refresh caps upstream concurrency", async () => {
 });
 
 test("season results are shared across users, preserve paid status and refresh after a payment", async () => {
-  const { service, sheets, GoogleSheetsService, expired } = serviceRuntime();
+  const { service, database, ClubOperations, expired } = serviceRuntime();
   const ana = await service.getPlayerProfile("ana", 2026);
   assert.ok(ana);
   assert.equal(ana.months.find((month) => month.period === "2026-10").status, "paid");
-  const reads = sheets.calls.reads;
-  const bea = await new GoogleSheetsService(config).getPlayerProfile("bea", 2026);
+  const reads = database.calls.reads;
+  const bea = await new ClubOperations().getPlayerProfile("bea", 2026);
   assert.equal(bea.months.find((month) => month.period === "2026-10").status, "unpaid");
   assert.deepEqual(await service.getPlayerProfile("ana@example.com", 2026), ana);
   assert.equal(
-    sheets.calls.reads,
+    database.calls.reads,
     reads,
     "another player or alias reuses the same season snapshot",
   );
   assert.ok(!JSON.stringify(ana).includes("base64"));
-  const writes = sheets.calls.writes;
+  const writes = database.calls.writes;
   await service.updatePlayerFeeStatus({
     playerId: "bea",
     period: "2026-10",
     status: "paid",
   });
-  assert.equal(sheets.calls.writes, writes + 1);
+  assert.equal(database.calls.writes, writes + 1);
   const updated = await service.getPlayerProfile("bea", 2026);
   assert.equal(updated.months.find((month) => month.period === "2026-10").status, "paid");
-  assert.ok(sheets.calls.reads > reads);
-  assert.ok(!expired.includes("google-sheets"), "a payment must not expire every cache");
+  assert.ok(database.calls.reads > reads);
+  assert.ok(!expired.includes("club"), "a payment must not expire every cache");
 });
 
 test("account cache is isolated by user and refreshed after editing the profile", async () => {
-  const { service, sheets, GoogleSheetsService } = serviceRuntime();
+  const { service, database, ClubOperations } = serviceRuntime();
   const fan = { id: "fan", username: "fan", role: "fan", name: "Hincha" };
   const first = await service.getAccountProfile(fan);
-  const reads = sheets.calls.reads;
-  assert.deepEqual(await new GoogleSheetsService(config).getAccountProfile(fan), first);
-  assert.equal(sheets.calls.reads, reads);
+  const reads = database.calls.reads;
+  assert.deepEqual(await new ClubOperations().getAccountProfile(fan), first);
+  assert.equal(database.calls.reads, reads);
   assert.equal(
     (
       await service.getAccountProfile({
@@ -265,41 +250,41 @@ test("account cache is isolated by user and refreshed after editing the profile"
 });
 
 test("reading or creating notifications does not invalidate account or quota snapshots", async () => {
-  const { service, sheets } = serviceRuntime();
+  const { service, database } = serviceRuntime();
   const fan = { id: "fan", username: "fan", role: "fan", name: "Hincha" };
   const profile = await service.getAccountProfile(fan);
   const quota = await service.getPlayerProfile("ana", 2026);
-  await service.createNotification({
+  const facade = database.createFacade();
+  await facade.createNotification({
     title: "Aviso",
     message: "Prueba",
     type: "info",
     targetRole: "player",
   });
-  await service.recordAuditEvent({
+  await facade.recordAuditEvent({
     actor: { id: "test", name: "Test", role: "system" },
     action: "notification.read",
     entityType: "notification",
     entityId: "test",
     summary: "Prueba",
   });
-  const reads = sheets.calls.reads;
+  const reads = database.calls.reads;
   assert.deepEqual(await service.getAccountProfile(fan), profile);
   assert.deepEqual(await service.getPlayerProfile("ana", 2026), quota);
-  assert.equal(sheets.calls.reads, reads);
+  assert.equal(database.calls.reads, reads);
 });
 
-test("independent Sheets reads run concurrently and reuse one client", async () => {
-  const { service, sheets } = serviceRuntime();
-  await service.getPremiumData();
-  assert.ok(sheets.calls.maxActive > 1);
-  assert.equal(sheets.calls.clients, 1);
+test("independent storage reads run concurrently", async () => {
+  const { service, database } = serviceRuntime();
+  await service.getFeeCalculatorData("2026-10");
+  assert.ok(database.calls.maxActive > 1);
 });
 
-test("temporary Sheets errors do not freeze an empty financial snapshot", async () => {
-  const { service, sheets } = serviceRuntime();
-  sheets.failReads(new Error("429 Too Many Requests"));
+test("temporary database errors do not freeze an empty financial snapshot", async () => {
+  const { service, database } = serviceRuntime();
+  database.failReads(new Error("429 Too Many Requests"));
   assert.equal(await service.getPlayerProfile("ana", 2026), null);
-  sheets.failReads(undefined);
+  database.failReads(undefined);
   assert.equal((await service.getPlayerProfile("ana", 2026)).id, "ana");
 });
 
@@ -325,28 +310,6 @@ test("a league outage does not prevent cached personal profile work", async () =
   );
   assert.deepEqual(result, profile);
   assert.equal(requests, 1);
-});
-
-test("a cached response does not import or authenticate the Google client", async () => {
-  let imports = 0;
-  const sheets = createSheetsMock({ Configuracion: [["club_name", "Club de prueba"]] });
-  const mocks = {
-    get googleapis() {
-      imports++;
-      return sheets.googleapis;
-    },
-    "@/lib/league-fixture": leagueMock,
-  };
-  const runtime = createRuntime({ mocks });
-  const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-  assert.equal(imports, 0);
-  const first = await new GoogleSheetsService(config).getAppSettings();
-  assert.equal(imports, 1);
-  const reads = sheets.calls.reads;
-  assert.deepEqual(await new GoogleSheetsService(config).getAppSettings(), first);
-  assert.equal(imports, 1);
-  assert.equal(sheets.calls.reads, reads);
-  assert.equal(sheets.calls.clients, 1);
 });
 
 test("an unavailable historical match detail does not block a standings update", async () => {

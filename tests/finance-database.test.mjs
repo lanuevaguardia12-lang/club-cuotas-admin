@@ -1,14 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime, trackSheetsClient } from "./runtime.mjs";
 
-function setup(config = {}) {
+function setup() {
   let records = Object.fromEntries(
     [
       "costs",
       "actuals",
       "player_statuses",
+      "player_expenses",
       "cash_flow",
       "benefits",
       "fees",
@@ -63,11 +64,19 @@ function setup(config = {}) {
       return result;
     },
   };
-  const sheets = createSheetsMock();
+  const sheets = trackSheetsClient();
   const runtime = createRuntime({
     mocks: {
       googleapis: sheets.googleapis,
       "@/services/database/finance-store": finance,
+      "@/services/database/matches-store": {
+        matchesDatabaseEnabled: () => true,
+        MatchesStore: class {
+          async list() {
+            return [];
+          }
+        },
+      },
       "@/services/database/directory-store": {
         directoryDatabaseEnabled: () => true,
         DirectoryStore: class {
@@ -78,15 +87,8 @@ function setup(config = {}) {
       },
     },
   });
-  const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-  const service = new GoogleSheetsService({
-    spreadsheetId: "app",
-    clubSpreadsheetId: "app",
-    matchesSpreadsheetId: "matches",
-    clientEmail: "test@example.com",
-    privateKey: "test",
-    ...config,
-  });
+  const { ClubOperations } = runtime.load("services/database/club-operations.ts");
+  const service = new ClubOperations();
   const cost = (id, type, period, amount) =>
     service.upsertFeeCalculatorCost({
       id,
@@ -171,7 +173,7 @@ test("Supabase path keeps variable costs and benefits outside the fixed refund b
   data = await x.service.getFeeCalculatorData("2026-10");
   assert.ok(data.playerCalculations.every((p) => p.benefitDiscount === 0));
   assert.equal(x.records().benefits.filter((b) => b.reversalOf === benefit.id).length, 1);
-  assert.equal(x.sheets.calls.writes, 0);
+  assert.equal(x.sheets.calls.clients, 0);
 });
 
 test("Supabase cost edits and benefits roll back together; concurrent benefit spending is serialized", async () => {
@@ -209,7 +211,7 @@ test("Supabase cost edits and benefits roll back together; concurrent benefit sp
       (p) => p.benefitDiscount === 0 && p.additionalQuota === 0,
     ),
   );
-  assert.equal(x.sheets.calls.writes, 0);
+  assert.equal(x.sheets.calls.clients, 0);
 });
 
 test("Supabase payment retries are idempotent and approval marks the month paid atomically", async () => {
@@ -237,16 +239,11 @@ test("Supabase payment retries are idempotent and approval marks the month paid 
   x.fail("fees");
   await assert.rejects(x.service.upsertPaymentRecord({ ...input, externalId: "second" }));
   assert.deepEqual(x.records(), before);
-  assert.equal(x.sheets.calls.writes, 0);
+  assert.equal(x.sheets.calls.clients, 0);
 });
 
 test("native cashflow saving, editing and deletion do not require Sheets credentials or a spreadsheet ID", async () => {
-  const x = setup({
-    spreadsheetId: "",
-    clubSpreadsheetId: "",
-    clientEmail: "",
-    privateKey: "",
-  });
+  const x = setup();
   await x.service.upsertCashFlowTransaction(x.income);
   assert.equal(x.records().cash_flow.length, 1);
   assert.equal(x.records().cash_flow[0].fundraisingAllocations.length, 10);
@@ -255,7 +252,27 @@ test("native cashflow saving, editing and deletion do not require Sheets credent
   assert.equal(x.records().cash_flow[0].amount, 50000);
   await x.service.deleteCashFlowTransaction(x.income.id);
   assert.equal(x.records().cash_flow[0].active, false);
-  assert.equal(x.sheets.calls.reads, 0);
-  assert.equal(x.sheets.calls.writes, 0);
   assert.equal(x.sheets.calls.clients, 0);
+});
+
+test("the app service saves a cost and refund policy using only database configuration", async () => {
+  const { recordRuntime } = await import("./record-runtime.mjs");
+  const database = recordRuntime();
+  const service = database.createFacade();
+  await service.upsertFeeCalculatorCost({
+    id: "new-cost",
+    name: "Cuota base",
+    type: "fixed",
+    startPeriod: "2026-11",
+    endPeriod: "2026-11",
+    repeatsMonthly: false,
+    amount: 12000,
+    splitBetween: 1,
+    forecastUnits: 1,
+  });
+  await service.updateFeeRefundPolicy({
+    rules: [{ fromPercent: 0, toPercent: 100, refundPercent: 10 }],
+  });
+  assert.equal(database.records.costs[0].amount, 12000);
+  assert.equal(database.records.refund_policy[0].refundPercent, 10);
 });

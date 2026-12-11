@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { connectDatabase } from "../scripts/db/connection.mjs";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime, trackSheetsClient } from "./runtime.mjs";
 
 test(
   "PostgreSQL financial operations persist atomically, enforce private append-only benefits and roll back",
@@ -33,7 +33,7 @@ test(
               return target[key];
             },
           });
-          const sheets = createSheetsMock();
+          const sheets = trackSheetsClient();
           const runtime = createRuntime({
             mocks: {
               googleapis: sheets.googleapis,
@@ -55,14 +55,8 @@ test(
               },
             },
           });
-          const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-          const service = new GoogleSheetsService({
-            spreadsheetId: "app",
-            clubSpreadsheetId: "app",
-            matchesSpreadsheetId: "matches",
-            clientEmail: "test@example.com",
-            privateKey: "test",
-          });
+          const { ClubOperations } = runtime.load("services/database/club-operations.ts");
+          const service = new ClubOperations();
           const { DirectoryStore: RealDirectoryStore } = runtime.load(
             "services/database/directory-store.ts",
           );
@@ -159,7 +153,7 @@ test(
               )[0].status,
               "pending",
             );
-            assert.equal(sheets.calls.writes, 0);
+            assert.equal(sheets.calls.clients, 0);
           } finally {
             if (before === undefined) delete process.env.FINANCE_DATA_SOURCE;
             else process.env.FINANCE_DATA_SOURCE = before;

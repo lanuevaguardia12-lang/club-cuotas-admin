@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { connectDatabase, reportDatabaseError } from "./connection.mjs";
-import { createRuntime, createSheetsMock } from "../../tests/runtime.mjs";
+import { decodeArchive } from "./decode-archive.mjs";
+import { createRuntime } from "../../tests/runtime.mjs";
 const sql = connectDatabase({ migration: true });
 let phase = "load";
 try {
@@ -33,6 +34,7 @@ try {
     "fees",
     "payments",
     "refund_policy",
+    "player_expenses",
   ])
     records[kind] = (
       await sql`select data from ${sql(`club_finance.${kind}`)} order by sequence`
@@ -40,38 +42,43 @@ try {
   const verifyMatches = process.argv.includes("--matches");
   const storedMatches = verifyMatches
     ? (
-        await sql`select m.data,jsonb_agg(a.player_name order by a.position) as players from club_matches.matches m join club_matches.attendances a on a.match_id=m.id group by m.id,m.data,m.sequence order by m.data->>'date',m.sequence`
+        await sql`select m.data,coalesce(jsonb_agg(a.player_name order by a.position) filter (where a.match_id is not null),'[]') as players from club_matches.matches m left join club_matches.attendances a on a.match_id=m.id group by m.id,m.data,m.sequence order by m.data->>'date',m.sequence`
       ).map((row) => ({ ...row.data, players: row.players }))
     : [];
   const players = (await sql`select data from club_directory.players order by id`).map(
     (r) => r.data,
   );
-  const appConfig = {
-    spreadsheetId: "app",
-    clubSpreadsheetId: "app",
-    matchesSpreadsheetId: "matches",
-    clientEmail: "test@example.com",
-    privateKey: "test",
+  const codecs = createRuntime().load("services/database/record-codecs.ts");
+  const archived = decodeArchive(sourceRows, codecs);
+  const migrated = {
+    ...archived,
+    ...records,
+    players,
+    matches: verifyMatches ? storedMatches : archived.matches,
   };
-  function service(enabled) {
-    const sheets = createSheetsMock(sourceRows);
+  function service(snapshot) {
     const runtime = createRuntime({
       mocks: {
-        googleapis: sheets.googleapis,
         "@/services/database/matches-store": {
-          matchesDatabaseEnabled: () => verifyMatches && enabled,
           MatchesStore: class {
             async list() {
-              return structuredClone(storedMatches);
+              return snapshot.matches;
+            }
+          },
+        },
+        "@/services/database/payment-quote-store": {
+          PaymentQuoteStore: class {
+            async read() {
+              return snapshot;
             }
           },
         },
         "@/services/database/finance-store": {
-          financeDatabaseEnabled: () => enabled,
           inFinanceTransaction: () => false,
+          financeDatabaseEnabled: () => true,
           FinanceStore: class {
             async list(kind) {
-              return structuredClone(records[kind]);
+              return snapshot[kind];
             }
             async source(title) {
               return sourceRows[title] ?? [];
@@ -79,20 +86,19 @@ try {
           },
         },
         "@/services/database/directory-store": {
-          directoryDatabaseEnabled: () => enabled,
           DirectoryStore: class {
-            async list() {
-              return structuredClone(players);
+            async list(kind) {
+              return snapshot[kind];
             }
           },
         },
       },
     });
-    const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-    return new GoogleSheetsService(appConfig);
+    const { ClubOperations } = runtime.load("services/database/club-operations.ts");
+    return new ClubOperations();
   }
-  const before = service(false),
-    after = service(true);
+  const before = service(archived),
+    after = service(migrated);
   if (verifyMatches) {
     phase = "matches-and-summaries";
     const oldMatches = await before.readPlayerOfMatchMatches(),
@@ -101,9 +107,7 @@ try {
       JSON.parse(JSON.stringify(newMatches)),
       JSON.parse(JSON.stringify(oldMatches)),
     );
-    const { matchesCodec, financeImport } = createRuntime().load(
-      "services/GoogleSheetsService.ts",
-    );
+    const { matchesCodec, financeImport } = codecs;
     const playerRecords = financeImport.mapRowsToPlayers(sourceRows.Jugadores);
     const oldCanonical = matchesCodec.canonicalize(oldMatches, playerRecords),
       newCanonical = matchesCodec.canonicalize(newMatches, playerRecords);

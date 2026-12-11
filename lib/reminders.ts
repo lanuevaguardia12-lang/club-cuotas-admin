@@ -1,5 +1,3 @@
-export const REMINDER_TEMPLATE_STORAGE_KEY = "club-cuotas-reminder-template";
-
 export const PLAYER_PAYMENT_PAGE_URL = `${(process.env.NEXT_PUBLIC_APP_URL || "https://club-cuotas-admin.vercel.app").replace(/\/+$/, "")}/pagar-cuota`;
 
 export function normalizePaymentReminderLinks(template: string) {

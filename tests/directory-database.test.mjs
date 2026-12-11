@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime, trackSheetsClient } from "./runtime.mjs";
 import { connectDatabase } from "../scripts/db/connection.mjs";
 
 test("migrated directories use Supabase for CRUD, linked profiles and auth; Sheets stays untouched", async () => {
@@ -28,7 +28,7 @@ test("migrated directories use Supabase for CRUD, linked profiles and auth; Shee
       records.players = records.players.filter((p) => p.id !== id);
     }
   }
-  const sheets = createSheetsMock();
+  const sheets = trackSheetsClient();
   const runtime = createRuntime({
     mocks: {
       googleapis: sheets.googleapis,
@@ -38,12 +38,8 @@ test("migrated directories use Supabase for CRUD, linked profiles and auth; Shee
       },
     },
   });
-  const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-  const service = new GoogleSheetsService({
-    spreadsheetId: "app",
-    clientEmail: "test@example.com",
-    privateKey: "test",
-  });
+  const { ClubOperations } = runtime.load("services/database/club-operations.ts");
+  const service = new ClubOperations();
   await service.upsertPlayer({
     name: "Ana Pérez",
     id: "ana",
@@ -122,8 +118,7 @@ test("migrated directories use Supabase for CRUD, linked profiles and auth; Shee
   await service.replacePlayers([{ name: "Bea" }, { name: "Bea" }]);
   result = await service.getPlayersData();
   assert.equal(new Set(result.players.map((p) => p.id)).size, 2);
-  assert.equal(sheets.calls.reads, 0);
-  assert.equal(sheets.calls.writes, 0);
+  assert.equal(sheets.calls.clients, 0);
 });
 
 test(

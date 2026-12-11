@@ -1,5 +1,5 @@
 export type DataServiceErrorCode =
-  "CONFIGURATION_ERROR" | "GOOGLE_SHEETS_ERROR" | "UNSUPPORTED_DATA_SOURCE";
+  "CONFIGURATION_ERROR" | "DATABASE_ERROR" | "UNSUPPORTED_DATA_SOURCE";
 
 export class DataServiceError extends Error {
   constructor(

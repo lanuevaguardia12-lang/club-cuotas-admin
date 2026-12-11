@@ -13,7 +13,7 @@ export type UpdateAppSettingsInput = AppSettings;
 export interface AppSettingsData {
   settings: AppSettings;
   source: {
-    provider: "google-sheets" | "postgresql";
+    provider: "postgresql";
     status: "ready" | "empty" | "error";
     message: string;
     cachedAt: string;

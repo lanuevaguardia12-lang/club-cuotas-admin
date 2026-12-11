@@ -3,8 +3,6 @@ import { APP_TEAM_NAME, getLeagueFixtureData } from "@/lib/league-fixture";
 import type { LeagueFixtureMatch } from "@/types/fixture";
 import type { PlayerOfMatchMatch } from "@/types/player-of-match";
 
-export const MATCH_REGISTRATION_DEFAULT_PLAYERS_KEY = "__default";
-
 export interface MatchRegistrationStatus {
   playersCount: number;
   registered: boolean;
@@ -18,16 +16,7 @@ export async function getAttendanceFixtureRival(fixtureId: string, date?: string
   return match ? getMatchRival(match) : null;
 }
 
-interface BuildMatchRegistrationFormUrlInput {
-  match: LeagueFixtureMatch;
-  playerNames: string[];
-}
-
-export function buildMatchRegistrationFormUrl({
-  match,
-  playerNames,
-}: BuildMatchRegistrationFormUrlInput) {
-  void playerNames;
+export function buildMatchRegistrationFormUrl(match: LeagueFixtureMatch) {
   const params = new URLSearchParams({
     date: match.dateIso ?? "",
     rival: getMatchRival(match),
@@ -40,35 +29,6 @@ export function buildMatchRegistrationFormUrl({
     for (const name of called) params.append("player", name);
   }
   return `/match-attendance?${params.toString()}`;
-}
-
-export function getMatchRegistrationPeriod(match: LeagueFixtureMatch) {
-  return match.dateIso?.slice(0, 7) ?? MATCH_REGISTRATION_DEFAULT_PLAYERS_KEY;
-}
-
-export function getMatchRegistrationPlayerNames(
-  match: LeagueFixtureMatch,
-  playerNamesByPeriod: Record<string, string[]>,
-) {
-  const convokedPlayerNames = match.convokedPlayerNames?.filter(Boolean) ?? [];
-
-  if (convokedPlayerNames.length > 0) {
-    return convokedPlayerNames;
-  }
-
-  return (
-    playerNamesByPeriod[getMatchRegistrationPeriod(match)] ??
-    playerNamesByPeriod[MATCH_REGISTRATION_DEFAULT_PLAYERS_KEY] ??
-    []
-  );
-}
-
-export async function getRegistrationPlayerNamesByPeriod(
-  _dataService: unknown,
-  matches: LeagueFixtureMatch[],
-) {
-  void matches;
-  return { [MATCH_REGISTRATION_DEFAULT_PLAYERS_KEY]: [] };
 }
 
 export function buildMatchRegistrationStatusByMatchKey(matches: PlayerOfMatchMatch[]) {

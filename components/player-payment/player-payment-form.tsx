@@ -1,11 +1,12 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FileCheck2, LoaderCircle, Upload, Wallet } from "lucide-react";
+import { CheckCircle2, LoaderCircle, Wallet } from "lucide-react";
+import { ReceiptLinks } from "@/components/player-payment/receipt-links";
+import { TransferReceiptPicker } from "@/components/player-payment/transfer-receipt-picker";
 import { Button } from "@/components/ui/button";
 import {
   formatPaymentAmount,
-  MAX_RECEIPT_BYTES,
   paymentDebtDescription,
   paymentPeriodLabel,
 } from "@/lib/player-payment";
@@ -29,26 +30,21 @@ export function PlayerPaymentForm({
   const [paymentMethod, setPaymentMethod] = useState<"transferencia" | "efectivo">(
     "transferencia",
   );
-  const [file, setFile] = useState<File | null>(null),
+  const [files, setFiles] = useState<File[]>([]),
     [error, setError] = useState(""),
     [pending, setPending] = useState(false);
   const [saved, setSaved] = useState<{
     totalCents: number;
     receiptUrl: string;
+    hasSecondReceipt: boolean;
     periods: string[];
   } | null>(null);
   const requestId = useRef<string | null>(null);
   const quotas = data.quotas.filter((q) => selected.includes(q.period));
   const total = quotas.reduce((sum, q) => sum + q.amountCents, 0);
-  function changeFile(next: File | null) {
+  function changeFiles(next: File[]) {
     setError("");
-    if (next && next.size > MAX_RECEIPT_BYTES) {
-      setFile(null);
-      if (input.current) input.current.value = "";
-      setError("El comprobante debe pesar hasta 4 MB.");
-      return;
-    }
-    setFile(next);
+    setFiles(next);
     requestId.current = null;
   }
   async function createCashReceipt() {
@@ -96,7 +92,8 @@ export function PlayerPaymentForm({
     context.fillText(formatPaymentAmount(total), 130, 625);
     const blob = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(
-        (value) => value ? resolve(value) : reject(new Error("No se pudo generar el recibo.")),
+        (value) =>
+          value ? resolve(value) : reject(new Error("No se pudo generar el recibo.")),
         "image/png",
       ),
     );
@@ -106,7 +103,7 @@ export function PlayerPaymentForm({
     event.preventDefault();
     if (pending) return;
     setError("");
-    if (!quotas.length || (paymentMethod === "transferencia" && !file)) {
+    if (!quotas.length || (paymentMethod === "transferencia" && !files.length)) {
       setError(
         paymentMethod === "transferencia"
           ? "Seleccioná las cuotas y cargá el comprobante."
@@ -119,11 +116,12 @@ export function PlayerPaymentForm({
     const form = new FormData();
     form.set(
       "payload",
-      JSON.stringify({ id: requestId.current, expectedQuotas: quotas }),
+      JSON.stringify({ id: requestId.current, expectedQuotas: quotas, paymentMethod }),
     );
     try {
-      const receipt = paymentMethod === "efectivo" ? await createCashReceipt() : file!;
-      form.set("receipt", receipt);
+      const attachments =
+        paymentMethod === "efectivo" ? [await createCashReceipt()] : files;
+      for (const receipt of attachments) form.append("receipt", receipt);
       const response = await fetch("/api/player-payments", {
         method: "POST",
         body: form,
@@ -160,18 +158,13 @@ export function PlayerPaymentForm({
         <p className="text-muted-foreground text-sm">
           Las cuotas seleccionadas ya figuran como pagadas y se descontaron de tu deuda.
         </p>
-        <a
-          href={saved.receiptUrl}
-          className="text-primary inline-flex min-h-11 items-center font-medium"
-        >
-          Ver comprobante
-        </a>
+        <ReceiptLinks url={saved.receiptUrl} hasSecond={saved.hasSecondReceipt} />
         <Button
           type="button"
           onClick={() => {
             setSaved(null);
             setSelected([]);
-            setFile(null);
+            setFiles([]);
             requestId.current = null;
             router.refresh();
           }}
@@ -304,36 +297,12 @@ export function PlayerPaymentForm({
               </section>
             ) : null}
             {paymentMethod === "transferencia" ? (
-              <section className="bg-card border-border min-w-0 rounded-2xl border p-4 sm:p-6">
-                <h2 className="font-semibold">Cargá tu comprobante</h2>
-                <p id="receipt-help" className="text-muted-foreground mt-1 text-sm">
-                  Un comprobante para las cuotas seleccionadas. PDF, JPG, PNG o WebP,
-                  hasta 4 MB.
-                </p>
-                <input
-                  ref={input}
-                  type="file"
-                  aria-label="Archivo del comprobante"
-                  accept="application/pdf,image/jpeg,image/png,image/webp"
-                  className="sr-only"
-                  id="payment-receipt"
-                  aria-describedby="receipt-help"
-                  onChange={(event) => changeFile(event.target.files?.[0] ?? null)}
-                />
-                <label
-                  htmlFor="payment-receipt"
-                  className="border-primary/40 bg-primary/5 text-primary mt-4 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-3 text-center text-sm font-medium"
-                >
-                  <Upload className="size-5 shrink-0" />
-                  {file ? "Cambiar comprobante" : "Cargar comprobante"}
-                </label>
-                {file ? (
-                  <p className="text-muted-foreground mt-3 flex min-w-0 items-start gap-2 text-sm">
-                    <FileCheck2 className="mt-0.5 size-4 shrink-0" />
-                    <span className="min-w-0 break-all">{file.name}</span>
-                  </p>
-                ) : null}
-              </section>
+              <TransferReceiptPicker
+                files={files}
+                input={input}
+                onChange={changeFiles}
+                onError={setError}
+              />
             ) : (
               <p className="text-muted-foreground rounded-xl border border-dashed p-4 text-sm">
                 Al confirmar, se generará una imagen con el recibo de pago en efectivo,
@@ -359,9 +328,9 @@ export function PlayerPaymentForm({
             </div>
             <Button
               className="min-h-12 w-full text-base"
-              type={paymentMethod === "efectivo" || file ? "submit" : "button"}
+              type={paymentMethod === "efectivo" || files.length ? "submit" : "button"}
               onClick={
-                paymentMethod === "efectivo" || file
+                paymentMethod === "efectivo" || files.length
                   ? undefined
                   : () => input.current?.click()
               }
@@ -374,8 +343,8 @@ export function PlayerPaymentForm({
                 </>
               ) : paymentMethod === "efectivo" ? (
                 "Confirmar pago en efectivo"
-              ) : file ? (
-                "Confirmar pago y comprobante"
+              ) : files.length ? (
+                "Confirmar pago"
               ) : (
                 "Cargar comprobante"
               )}

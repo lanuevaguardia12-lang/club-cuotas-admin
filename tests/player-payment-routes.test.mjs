@@ -8,8 +8,11 @@ const id = randomUUID(),
     { period: "2026-11", amountCents: 5000000 },
   ];
 function setup({
+  transferText = () => "Transferencia enviada\n$ 100.000",
   role = "player",
   uploadFails = false,
+  failUploadAt,
+  payableQuotas = quotas,
   commitUncertain = false,
   quoteFails = false,
 } = {}) {
@@ -18,6 +21,7 @@ function setup({
   const user = role ? { id: "user-ana", role, playerId: "ana", name: "Ana" } : null;
   const runtime = createRuntime({
     mocks: {
+      "@/services/payment-verification/read-receipt.mjs": { readReceipt: transferText },
       "@/lib/auth/session": { getCurrentUser: async () => user },
       "@/services/database/payment-receipts-store": {
         PaymentReceiptsStore: class {
@@ -29,7 +33,7 @@ function setup({
       "@/services/storage/payment-receipts": {
         async uploadPaymentReceipt() {
           calls.uploads++;
-          if (uploadFails)
+          if (uploadFails || calls.uploads === failUploadAt)
             throw new Error("No se pudo guardar el comprobante. Intentá nuevamente.");
         },
         async removePaymentReceipt() {
@@ -46,7 +50,7 @@ function setup({
             return {
               playerId: "ana",
               playerName: "Ana Pérez",
-              quotas,
+              quotas: payableQuotas,
               totalDebtCents: 10000000,
               undefinedPeriods: [],
             };
@@ -62,7 +66,7 @@ function setup({
               userId: actor.id,
               playerId: "ana",
               playerName: "Ana Pérez",
-              totalCents: 10000000,
+              totalCents: input.expectedQuotas.reduce((sum, q) => sum + q.amountCents, 0),
               createdAt: "2026-11-24",
               quotas: input.expectedQuotas,
               ...input.receipt,
@@ -79,13 +83,19 @@ function setup({
   const download = runtime.load("app/api/payment-receipts/[id]/route.ts");
   function request({
     origin = "https://club.test",
-    expectedQuotas = quotas,
+    expectedQuotas = payableQuotas,
     bytes = "%PDF-1.4\nreceipt",
     mime = "application/pdf",
+    attachments = [bytes],
+    paymentMethod = "transferencia",
   } = {}) {
     const form = new FormData();
-    form.set("payload", JSON.stringify({ id, expectedQuotas, playerId: "victim" }));
-    form.set("receipt", new File([bytes], "comprobante.pdf", { type: mime }));
+    form.set(
+      "payload",
+      JSON.stringify({ id, expectedQuotas, paymentMethod, playerId: "victim" }),
+    );
+    for (const content of attachments)
+      form.append("receipt", new File([content], "comprobante.pdf", { type: mime }));
     return new Request("https://club.test/api/player-payments", {
       method: "POST",
       headers: { Origin: origin },
@@ -186,5 +196,90 @@ test("owners and payment administrators can download private receipts with no-ca
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     assert.match(response.headers.get("content-disposition"), /^attachment;/);
     assert.equal(x.calls.downloads, 1);
+  }
+});
+
+const firstProof = "%PDF-1.4 A",
+  secondProof = "%PDF-1.4 B";
+function splitPayment(totalPesos, options = {}) {
+  return setup({
+    transferText: () => "Transferiste\n$ 5.000",
+    payableQuotas: [{ period: "2026-10", amountCents: totalPesos * 100 }],
+    ...options,
+  });
+}
+
+test("un primer comprobante parcial se conserva y el segundo completa el pago", async () => {
+  const x = splitPayment(10000);
+  const first = await x.route.POST(x.request({ bytes: firstProof }));
+  assert.equal(first.status, 400);
+  assert.match((await first.json()).error, /agregar un segundo comprobante/);
+  assert.equal(x.calls.uploads, 0);
+  const submitted = await x.route.POST(
+    x.request({ attachments: [firstProof, secondProof] }),
+  );
+  assert.equal(submitted.status, 200);
+  const data = await submitted.json();
+  assert.equal(data.totalCents, 1000000);
+  assert.equal(data.hasSecondReceipt, true);
+  const record = x.records.get(id);
+  assert.notEqual(record.objectPath, record.secondReceipt.objectPath);
+  const download = await x.download.GET(
+    new Request("https://club.test" + data.receiptUrl + "?file=2"),
+    { params: Promise.resolve({ id }) },
+  );
+  assert.equal(download.status, 200);
+  assert.equal(
+    (await x.route.POST(x.request({ attachments: [secondProof, firstProof] }))).status,
+    200,
+  );
+  assert.equal((await x.route.POST(x.request({ bytes: firstProof }))).status, 400);
+  assert.equal(x.calls.uploads, 2);
+  assert.equal(x.calls.registers, 1);
+});
+
+test("dos transferencias de $5.000 para una cuota de $5.000 abonan solo esa cuota", async () => {
+  const x = splitPayment(5000);
+  assert.equal(
+    (await x.route.POST(x.request({ attachments: [firstProof, secondProof] }))).status,
+    200,
+  );
+  assert.equal(x.records.get(id).transferAmountCents, 1000000);
+  assert.equal(x.records.get(id).totalCents, 500000);
+});
+
+test("dos insuficientes, un duplicado y tres archivos se rechazan antes de guardar", async () => {
+  const x = splitPayment(15000);
+  for (const [attachments, expected] of [
+    [[firstProof, secondProof], /suma de los dos/],
+    [[firstProof, firstProof], /ya está adjunto/],
+    [[firstProof, secondProof, "%PDF-1.4 C"], /uno o dos/],
+  ]) {
+    const response = await x.route.POST(x.request({ attachments }));
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, expected);
+  }
+  assert.equal(x.calls.registers, 0);
+  assert.equal(x.calls.uploads, 0);
+});
+
+test("un fallo en la segunda carga limpia ambos destinos sin registrar el pago", async () => {
+  const x = splitPayment(10000, { failUploadAt: 2 });
+  assert.equal(
+    (await x.route.POST(x.request({ attachments: [firstProof, secondProof] }))).status,
+    400,
+  );
+  assert.equal(x.calls.removes, 2);
+  assert.equal(x.calls.registers, 0);
+});
+test("un importe ambiguo o ilegible no registra pagos", async () => {
+  for (const text of [
+    "Transferiste",
+    "Transferiste\n$ 10.000\n$ 120.000",
+    "Transferencia pendiente\n$ 120.000",
+  ]) {
+    const x = setup({ transferText: () => text });
+    assert.equal((await x.route.POST(x.request())).status, 400);
+    assert.equal(x.calls.registers, 0);
   }
 });

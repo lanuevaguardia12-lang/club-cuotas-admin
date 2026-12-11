@@ -4,7 +4,8 @@ export async function limitedPaymentForm(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("multipart/form-data"))
     throw new Error("Adjuntá el comprobante con el formulario.");
   const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > limit) throw new Error("El comprobante debe pesar hasta 4 MB.");
+  if (length > limit)
+    throw new Error("Los comprobantes deben pesar hasta 4 MB en total.");
   if (!request.body) throw new Error("Falta el comprobante.");
   const reader = request.body.getReader();
   let size = 0;
@@ -16,7 +17,7 @@ export async function limitedPaymentForm(request: Request) {
       size += value.byteLength;
       if (size > limit) {
         await reader.cancel();
-        throw new Error("El comprobante debe pesar hasta 4 MB.");
+        throw new Error("Los comprobantes deben pesar hasta 4 MB en total.");
       }
       chunks.push(value);
     }

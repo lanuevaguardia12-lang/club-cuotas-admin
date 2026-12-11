@@ -1,22 +1,20 @@
+import { prepareReceipts } from "@/services/payment-verification/prepare-receipts";
+import { validateTransfer } from "@/services/payment-verification/validate-transfer";
 import { createHash, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/auth/session";
 import { limitedPaymentForm } from "@/lib/payment-upload";
 import {
   assertReceiptReplay,
-  MAX_RECEIPT_BYTES,
   playerPaymentSchema,
-  receiptExtension,
   RECEIPT_BUCKET,
   selectPaymentQuotas,
 } from "@/lib/player-payment";
 import { getDataService } from "@/services/data-service";
 import { PaymentReceiptsStore } from "@/services/database/payment-receipts-store";
-import {
-  uploadPaymentReceipt,
-  removePaymentReceipt,
-} from "@/services/storage/payment-receipts";
-import type { PaymentReceiptRecord } from "@/types/player-payment";
+import { cleanUncommittedFiles } from "@/services/storage/clean-uncommitted-receipts";
+import { uploadPaymentReceipt } from "@/services/storage/payment-receipts";
+import type { PaymentReceiptRecord, ReceiptFile } from "@/types/player-payment";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 function success(record: PaymentReceiptRecord) {
@@ -25,6 +23,7 @@ function success(record: PaymentReceiptRecord) {
       id: record.id,
       totalCents: record.totalCents,
       periods: record.quotas.map((q) => q.period),
+      hasSecondReceipt: Boolean(record.secondReceipt),
       receiptUrl: `/api/payment-receipts/${record.id}`,
     },
     { headers: { "Cache-Control": "private, no-store" } },
@@ -36,7 +35,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "No autorizado." }, { status: 403 });
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return Response.json({ error: "Origen inválido." }, { status: 403 });
-  let path: string | undefined, id: string | undefined, sha256: string | undefined;
+  const attemptedPaths: string[] = [];
+  let id: string | undefined,
+    sha256: string | undefined,
+    secondSha256: string | undefined;
   let expectedQuotas: PaymentReceiptRecord["quotas"] = [];
   try {
     const form = await limitedPaymentForm(request);
@@ -50,48 +52,44 @@ export async function POST(request: Request) {
       );
     id = payload.data.id;
     expectedQuotas = payload.data.expectedQuotas;
-    const file = form.get("receipt");
-    if (!(file instanceof File) || file.size === 0 || file.size > MAX_RECEIPT_BYTES)
-      return Response.json(
-        { error: "Cargá un comprobante de hasta 4 MB." },
-        { status: 400 },
-      );
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const { mime, extension } = receiptExtension(bytes, file.type);
-    sha256 = createHash("sha256").update(bytes).digest("hex");
+    const { paymentMethod } = payload.data;
+    const files = await prepareReceipts(form, paymentMethod);
+    sha256 = files[0].sha256;
+    secondSha256 = files[1]?.sha256;
     const receipts = new PaymentReceiptsStore();
     const existing = await receipts.find(id);
     if (existing) {
-      assertReceiptReplay(existing, user.id, { expectedQuotas, sha256 });
+      assertReceiptReplay(existing, user.id, { expectedQuotas, sha256, secondSha256 });
       return success(existing);
     }
     const dataService = getDataService();
     const debt = await dataService.getPlayerPaymentData(user);
-    selectPaymentQuotas(debt, expectedQuotas);
+    const { total } = selectPaymentQuotas(debt, expectedQuotas);
+    const transferAmountCents =
+      paymentMethod === "transferencia"
+        ? await validateTransfer(files, total)
+        : undefined;
     const folder = createHash("sha256").update(debt.playerId).digest("hex").slice(0, 32);
-    path = `${folder}/${randomUUID()}.${extension}`;
-    await uploadPaymentReceipt(path, bytes, mime);
+    const uploaded: ReceiptFile[] = [];
+    for (const file of files) {
+      const { bytes, extension, ...metadata } = file;
+      const objectPath = `${folder}/${randomUUID()}.${extension}`;
+      attemptedPaths.push(objectPath);
+      await uploadPaymentReceipt(objectPath, bytes, metadata.mimeType);
+      uploaded.push({ ...metadata, objectPath });
+    }
     const record = await dataService.registerPlayerPayment(user, {
       id,
       expectedQuotas,
       receipt: {
+        paymentMethod,
+        transferAmountCents,
         bucket: RECEIPT_BUCKET,
-        objectPath: path,
-        fileName:
-          file.name.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 150) ||
-          `comprobante.${extension}`,
-        mimeType: mime,
-        fileSize: file.size,
-        sha256,
+        ...uploaded[0],
+        secondReceipt: uploaded[1],
       },
     });
-    if (record.objectPath !== path) {
-      try {
-        await removePaymentReceipt(path);
-      } catch {
-        /* A private orphan can be cleaned up later; the payment is already committed. */
-      }
-    }
+    await cleanUncommittedFiles(attemptedPaths, record);
     for (const page of [
       "/",
       "/mi-cuota",
@@ -103,28 +101,32 @@ export async function POST(request: Request) {
       revalidatePath(page);
     return success(record);
   } catch (error) {
-    if (path && id && sha256) {
+    if (attemptedPaths.length && id && sha256) {
       try {
         const committed = await new PaymentReceiptsStore().find(id);
+        await cleanUncommittedFiles(attemptedPaths, committed);
         if (committed) {
-          assertReceiptReplay(committed, user.id, { expectedQuotas, sha256 });
-          if (committed.objectPath !== path) {
-            try {
-              await removePaymentReceipt(path);
-            } catch {
-              /* Cleanup must not turn a committed payment into an error. */
-            }
-          }
+          assertReceiptReplay(committed, user.id, {
+            expectedQuotas,
+            sha256,
+            secondSha256,
+          });
           return success(committed);
         }
-        await removePaymentReceipt(path);
       } catch {
-        /* Do not delete a potentially committed receipt if confirmation is unavailable. */
+        /* Preserve files if the database cannot confirm which ones were committed. */
       }
     }
     const safe =
       error instanceof Error &&
       [
+        "Cargá un",
+        "El recibo de efectivo",
+        "Los comprobantes deben",
+        "La suma de los dos",
+        "El importe no coincide",
+        "No pudimos leer el importe",
+        "Este comprobante ya",
         "Las cuotas cambiaron",
         "El comprobante debe",
         "Esta solicitud de pago",

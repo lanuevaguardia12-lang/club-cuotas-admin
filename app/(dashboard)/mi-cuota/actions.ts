@@ -28,9 +28,9 @@ export async function refreshMyFeeFromFormsAction(): Promise<RefreshMyFeeFromFor
 
   try {
     unstable_expireTag(
-      "google-sheets:dashboard",
-      "google-sheets:player-profile",
-      "google-sheets:fee-calculator",
+      "club:dashboard",
+      "club:player-profile",
+      "club:fee-calculator",
     );
     revalidatePath("/");
     revalidatePath("/mi-cuota");

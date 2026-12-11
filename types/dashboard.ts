@@ -1,6 +1,6 @@
 import type { FundraisingAccount, FundraisingAllocation } from "@/types/fundraising";
 
-export type DataSourceProvider = "google-sheets" | "postgresql" | "liga-country-sur";
+export type DataSourceProvider = "postgresql" | "liga-country-sur";
 export type DataSourceStatus = "ready" | "empty" | "error";
 
 export interface DashboardMetric {

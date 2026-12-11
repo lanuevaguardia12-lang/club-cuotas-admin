@@ -1,3 +1,4 @@
+import { ReceiptLinks } from "@/components/player-payment/receipt-links";
 import { PaymentReceiptsStore } from "@/services/database/payment-receipts-store";
 import { financeDatabaseEnabled } from "@/services/database/finance-store";
 import { formatPaymentAmount, paymentPeriodLabel } from "@/lib/player-payment";
@@ -90,12 +91,10 @@ export default async function PaymentsPage() {
                   {formatPaymentAmount(receipt.totalCents)}
                 </p>
               </div>
-              <a
-                href={`/api/payment-receipts/${receipt.id}`}
-                className="text-primary inline-flex min-h-11 items-center text-sm font-medium"
-              >
-                Ver comprobante
-              </a>
+              <ReceiptLinks
+                url={`/api/payment-receipts/${receipt.id}`}
+                hasSecond={Boolean(receipt.secondReceipt)}
+              />
             </div>
           ))}
           {!receipts.length ? (

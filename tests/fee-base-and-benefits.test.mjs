@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime } from "./runtime.mjs";
 
 const costHeaders = [
   "id",
@@ -14,30 +14,33 @@ const costHeaders = [
   "activo",
 ];
 const actualHeaders = ["id", "costo_id", "periodo", "cantidad_real", "monto_real"];
+const { ClubOperations } = createRuntime().load("services/database/club-operations.ts");
+
 function createService({ costs = [], actuals = [], statuses = [] } = {}) {
-  const sheets = createSheetsMock({
-    Jugadores: [
-      ["id", "nombre", "estado"],
-      ["ana", "Ana Perez", "activo"],
-      ["bea", "Bea Gomez", "activo"],
-    ],
-    CalculadoraCostos: [costHeaders, ...costs],
-    CalculadoraReales: [actualHeaders, ...actuals],
-    CalculadoraJugadores: [["jugador_id", "jugador", "periodo", "estado"], ...statuses],
-    "Politica devoluciones": [
+  const service = new ClubOperations();
+  // Exercise the production calculator with in-memory inputs, independent of storage.
+  service.readPlayerDirectoryRows = async () => [
+    ["id", "nombre", "estado"],
+    ["ana", "Ana Perez", "activo"],
+    ["bea", "Bea Gomez", "activo"],
+  ];
+  service.readFeeCalculatorRows = async () => ({
+    costsRows: [costHeaders, ...costs],
+    actualsRows: [actualHeaders, ...actuals],
+    playerStatusRows: [["jugador_id", "jugador", "periodo", "estado"], ...statuses],
+    refundPolicyRows: [
       ["desde", "hasta", "devolucion"],
       [0, 100, 50],
     ],
+    matchRows: [],
+    expenseRows: [],
   });
-  const runtime = createRuntime({ mocks: { googleapis: sheets.googleapis } });
-  const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-  return new GoogleSheetsService({
-    spreadsheetId: "test-app",
-    clubSpreadsheetId: "test-club",
-    matchesSpreadsheetId: "test-matches",
-    clientEmail: "test@example.com",
-    privateKey: "TEST-ONLY",
+  service.readFundraisingLedger = async () => ({
+    applications: [],
+    events: [],
+    sources: [],
   });
+  return service;
 }
 function cost(id, type, period, amount, assigned = "") {
   return [id, id, type, period, amount, 1, 1, assigned, true];

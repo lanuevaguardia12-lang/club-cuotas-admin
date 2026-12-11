@@ -5,6 +5,7 @@ import type {
   PlayerPaymentData,
 } from "@/types/player-payment";
 export const RECEIPT_BUCKET = "club-payment-receipts";
+export const MAX_TRANSFER_RECEIPTS = 2;
 export const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
 export const RECEIPT_MIME_TYPES = [
   "application/pdf",
@@ -14,6 +15,7 @@ export const RECEIPT_MIME_TYPES = [
 ] as const;
 export const playerPaymentSchema = z.object({
   id: z.uuid(),
+  paymentMethod: z.enum(["transferencia", "efectivo"]).default("transferencia"),
   expectedQuotas: z
     .array(
       z.object({
@@ -28,13 +30,18 @@ export const playerPaymentSchema = z.object({
       "No repitas cuotas.",
     ),
 });
-export const paymentReceiptSchema = z.object({
-  bucket: z.literal(RECEIPT_BUCKET),
+const receiptFileSchema = z.object({
   objectPath: z.string().regex(/^[a-f0-9]{32}\/[a-f0-9-]{36}\.(pdf|jpg|png|webp)$/),
   fileName: z.string().min(1).max(150),
   mimeType: z.enum(RECEIPT_MIME_TYPES),
   fileSize: z.number().int().positive().max(MAX_RECEIPT_BYTES),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export const paymentReceiptSchema = receiptFileSchema.extend({
+  paymentMethod: z.enum(["transferencia", "efectivo"]).optional(),
+  transferAmountCents: z.number().int().safe().positive().optional(),
+  bucket: z.literal(RECEIPT_BUCKET),
+  secondReceipt: receiptFileSchema.optional(),
 });
 export function moneyCents(amount: number) {
   const value = Math.round((amount + Number.EPSILON) * 100);
@@ -60,13 +67,14 @@ export function selectPaymentQuotas(data: PlayerPaymentData, expected: PayableQu
 export function assertReceiptReplay(
   record: PaymentReceiptRecord,
   userId: string,
-  input: { expectedQuotas: PayableQuota[]; sha256: string },
+  input: { expectedQuotas: PayableQuota[]; sha256: string; secondSha256?: string },
 ) {
   const sort = (items: PayableQuota[]) =>
     [...items].sort((a, b) => a.period.localeCompare(b.period));
   if (
     record.userId !== userId ||
-    record.sha256 !== input.sha256 ||
+    [record.sha256, record.secondReceipt?.sha256].sort().join(",") !==
+      [input.sha256, input.secondSha256].sort().join(",") ||
     JSON.stringify(sort(record.quotas)) !== JSON.stringify(sort(input.expectedQuotas))
   )
     throw new Error("Esta solicitud de pago ya fue utilizada con otros datos.");

@@ -410,12 +410,12 @@ export async function sendOpenPlayerOfMatchNotifications({
 
 export function expirePlayerOfMatchCache(registrationChanged = false) {
   try {
-    unstable_expireTag("google-sheets:player-of-match");
+    unstable_expireTag("club:player-of-match");
     if (registrationChanged) {
       unstable_expireTag(
-        "google-sheets:account-statistics",
-        "google-sheets:fee-calculator",
-        "google-sheets:player-profile",
+        "club:account-statistics",
+        "club:fee-calculator",
+        "club:player-profile",
       );
     }
   } catch {

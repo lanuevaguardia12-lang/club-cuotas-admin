@@ -1,6 +1,7 @@
+import { recordRuntime } from "./record-runtime.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime } from "./runtime.mjs";
 
 const actor = { id: "admin", name: "Admin", role: "admin" };
 const input = {
@@ -263,15 +264,9 @@ test("notification history and read actions keep manual notices private even for
   assert.deepEqual(read, ["admin"]);
 });
 
-test("bulk creation uses one append and delivery updates preserve message, recipient and read status", async () => {
-  const sheets = createSheetsMock({ Notificaciones: [] });
-  const runtime = createRuntime({ mocks: { googleapis: sheets.googleapis } });
-  const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-  const service = new GoogleSheetsService({
-    spreadsheetId: "app",
-    clientEmail: "test@example.com",
-    privateKey: "TEST",
-  });
+test("bulk creation persists both notifications and delivery updates preserve message, recipient and read status", async () => {
+  const database = recordRuntime();
+  const service = database.createFacade();
   await service.createNotifications([
     {
       title: "=Aviso",
@@ -286,22 +281,17 @@ test("bulk creation uses one append and delivery updates preserve message, recip
       referenceId: "manual:one:bea",
     },
   ]);
-  assert.equal(sheets.rows.Notificaciones.length, 3);
-  assert.equal(sheets.calls.writes, 2, "one header write and one bulk append");
-  const headers = sheets.rows.Notificaciones[0];
-  const before = structuredClone(sheets.rows.Notificaciones[1]);
+  assert.equal(database.records.notifications.length, 2);
+  const before = structuredClone(database.records.notifications[0]);
   await service.updateNotificationDeliveries([
     { referenceId: "manual:one:ana", deliveryStatus: "sent", deliveryAttempts: 2 },
   ]);
-  const after = sheets.rows.Notificaciones[1];
-  for (const field of ["title", "message", "target_user_id", "status"])
-    assert.equal(after[headers.indexOf(field)], before[headers.indexOf(field)]);
-  assert.equal(after[headers.indexOf("delivery_status")], "sent");
-  assert.equal(after[headers.indexOf("delivery_attempts")], "2");
-  assert.equal(
-    sheets.rows.Notificaciones[2][headers.indexOf("delivery_status")],
-    "created",
-  );
+  const [after, other] = database.records.notifications;
+  for (const field of ["title", "message", "targetUserId", "status"])
+    assert.equal(after[field], before[field]);
+  assert.equal(after.deliveryStatus, "sent");
+  assert.equal(after.deliveryAttempts, 2);
+  assert.equal(other.deliveryStatus, "created");
 });
 
 test("failed or unconfigured push keeps the targeted inbox unread and reports the delivery failure", async () => {

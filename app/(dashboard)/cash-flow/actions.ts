@@ -1,6 +1,6 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { logServerError } from "@/lib/log-server-error";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -67,17 +67,7 @@ function mutationFailure(
   error: unknown,
 ): CashFlowMutationResult {
   if (error instanceof CashFlowInputError) return { ok: false, message: error.message };
-  const reference = randomUUID().slice(0, 8);
-  const code =
-    error &&
-    typeof error === "object" &&
-    "code" in error &&
-    typeof error.code === "string" &&
-    /^[A-Z0-9_]{1,40}$/.test(error.code)
-      ? error.code
-      : "UNEXPECTED";
-  // Do not log credentials, SQL, personal details or the submitted movement.
-  console.error("cash-flow.mutation_failed", { operation, reference, code });
+  const reference = logServerError(`cash-flow.${operation}_failed`, error);
   return {
     ok: false,
     message: `${operation === "save" ? CASH_FLOW_SAVE_UNCONFIRMED : CASH_FLOW_DELETE_UNCONFIRMED} Referencia: ${reference}.`,

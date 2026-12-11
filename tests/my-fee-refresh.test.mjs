@@ -28,9 +28,9 @@ test("refreshing a player's fee invalidates both Home and Mi cuota using the sha
   const result = await refreshMyFeeFromFormsAction();
   assert.equal(result.ok, true);
   assert.deepEqual(paths, ["/", "/mi-cuota"]);
-  assert.ok(tags.includes("google-sheets:player-profile"));
-  assert.ok(tags.includes("google-sheets:fee-calculator"));
-  assert.ok(!tags.includes("google-sheets"), "manual refresh must not clear every cache");
+  assert.ok(tags.includes("club:player-profile"));
+  assert.ok(tags.includes("club:fee-calculator"));
+  assert.ok(!tags.includes("club"), "manual refresh must not clear every cache");
 });
 
 test("fee refresh does not invalidate data for visitors or other roles", async () => {

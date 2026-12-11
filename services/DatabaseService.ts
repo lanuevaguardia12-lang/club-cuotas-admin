@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from "@/lib/app-settings";
 import { DataServiceError } from "@/services/data-service-error";
-import { GoogleSheetsService } from "@/services/GoogleSheetsService";
+import { ClubOperations } from "@/services/database/club-operations";
 import { AppRecordStore } from "@/services/database/app-record-store";
 import { financeDatabaseEnabled, FinanceStore } from "@/services/database/finance-store";
 import type { IDataService } from "@/services/IDataService";
@@ -35,12 +35,9 @@ import type {
   UpsertPaymentRecordInput,
 } from "@/types/premium";
 
-/** PostgreSQL-backed app service. GoogleSheetsService is used only as a set of
- * existing domain calculations whose PostgreSQL branches are selected by the
- * three mandatory source flags; app operations without those branches are
- * implemented directly against private database stores below. */
+/** Club data and operations backed by PostgreSQL. */
 export class DatabaseService implements IDataService {
-  private readonly engine = new GoogleSheetsService();
+  private readonly engine = new ClubOperations();
   private readonly records = new AppRecordStore();
 
   constructor() {
@@ -313,7 +310,7 @@ export class DatabaseService implements IDataService {
     const [audit, logs, notifications, reminders, payments] = await Promise.all([
       this.records.list<AuditEvent>("audit"),
       this.records.list<AppLogEntry>("logs"),
-      this.getNotifications({ fresh: true }),
+      this.getNotifications(),
       this.getReminderJobs(),
       financeDatabaseEnabled() ? new FinanceStore().list<PaymentRecord>("payments") : [],
     ]);
@@ -348,7 +345,7 @@ export class DatabaseService implements IDataService {
     };
   }
 
-  getNotifications(_options?: { fresh?: boolean }) {
+  getNotifications() {
     return this.records.list<AppNotification>("notifications");
   }
 
@@ -398,7 +395,7 @@ export class DatabaseService implements IDataService {
     updates: NotificationDeliveryUpdate[],
   ): Promise<void> {
     const byReference = new Map(updates.map((update) => [update.referenceId, update]));
-    const notifications = await this.getNotifications({ fresh: true });
+    const notifications = await this.getNotifications();
     for (const notification of notifications) {
       const update = notification.referenceId
         ? byReference.get(notification.referenceId)
@@ -421,7 +418,7 @@ export class DatabaseService implements IDataService {
     const ids = new Set(notificationIds);
     if (!ids.size) return;
     const now = new Date().toISOString();
-    const notifications = await this.getNotifications({ fresh: true });
+    const notifications = await this.getNotifications();
     for (const item of notifications) {
       if (ids.has(item.id))
         await this.records.save("notifications", item.id, {

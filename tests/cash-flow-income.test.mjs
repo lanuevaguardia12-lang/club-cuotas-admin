@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRuntime, createSheetsMock } from "./runtime.mjs";
+import { createRuntime, trackSheetsClient } from "./runtime.mjs";
 
 function setup({ fail = false, fraction = false } = {}) {
   const date = "2026-11-01T00:00:00Z";
@@ -54,6 +54,7 @@ function setup({ fail = false, fraction = false } = {}) {
       cost("shirts", "custom", "2026-11", 6000, ["ana"]),
     ],
     actuals: [],
+    player_expenses: [],
     player_statuses: [
       { playerId: "caro", playerName: "caro", period: "2026-11", status: "inactive" },
     ],
@@ -88,7 +89,7 @@ function setup({ fail = false, fraction = false } = {}) {
   };
   let snapshots = 0,
     otherReads = 0;
-  const sheets = createSheetsMock();
+  const sheets = trackSheetsClient();
   const runtime = createRuntime({
     now: "2026-11-25T12:00:00Z",
     mocks: {
@@ -136,21 +137,9 @@ function setup({ fail = false, fraction = false } = {}) {
       },
     },
   });
-  const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-  const service = new GoogleSheetsService({
-    spreadsheetId: "",
-    clubSpreadsheetId: "",
-    matchesSpreadsheetId: "",
-    clientEmail: "",
-    privateKey: "",
-  });
-  const calculator = new GoogleSheetsService({
-    spreadsheetId: "app",
-    clubSpreadsheetId: "app",
-    matchesSpreadsheetId: "matches",
-    clientEmail: "unused@local.invalid",
-    privateKey: "unused",
-  });
+  const { ClubOperations } = runtime.load("services/database/club-operations.ts");
+  const service = new ClubOperations();
+  const calculator = new ClubOperations();
   return { service, calculator, sheets, counts: () => ({ snapshots, otherReads }) };
 }
 
@@ -170,7 +159,6 @@ test("November cashflow sums individual final quotas once, with variable charges
     25000,
   );
   assert.deepEqual(x.counts(), { snapshots: 1, otherReads: 0 });
-  assert.equal(x.sheets.calls.reads, 0);
   assert.equal(x.sheets.calls.clients, 0);
   const calc = await x.calculator.getFeeCalculatorData("2026-11");
   assert.equal(calc.playerCalculations.length, 2);

@@ -45,10 +45,7 @@ import {
   resolveFixtureSelection,
 } from "@/lib/fixture-match-filters";
 import { APP_TEAM_NAME } from "@/lib/league-fixture";
-import {
-  buildMatchRegistrationFormUrl,
-  getMatchRegistrationPlayerNames,
-} from "@/lib/match-registration-form";
+import { buildMatchRegistrationFormUrl } from "@/lib/match-registration-form";
 import {
   getTeamCrestDataUrl,
   getTeamCrestFit,
@@ -75,7 +72,6 @@ interface FixtureContentProps {
   coachName?: string;
   data: LeagueFixtureData;
   playerOptions?: FixturePlayerOption[];
-  registrationPlayerNamesByPeriod?: Record<string, string[]>;
   selectedRoundKeys?: string[];
   selectedTeamNames?: string[];
   teamProfiles?: TeamProfile[];
@@ -100,7 +96,6 @@ export function FixtureContent({
   coachName = "",
   data,
   playerOptions = [],
-  registrationPlayerNamesByPeriod = {},
   selectedRoundKeys = [],
   selectedTeamNames = [],
   teamProfiles = [],
@@ -163,7 +158,6 @@ export function FixtureContent({
           coachName={coachName}
           data={data}
           playerOptions={playerOptions}
-          registrationPlayerNamesByPeriod={registrationPlayerNamesByPeriod}
           rounds={data.rounds}
           selectedRoundKeys={selectedRoundKeys}
           selectedTeamNames={selectedTeamNames}
@@ -901,7 +895,6 @@ function FixtureRounds({
   coachName,
   data,
   playerOptions,
-  registrationPlayerNamesByPeriod,
   rounds,
   selectedRoundKeys,
   selectedTeamNames,
@@ -914,7 +907,6 @@ function FixtureRounds({
   coachName: string;
   data: LeagueFixtureData;
   playerOptions: FixturePlayerOption[];
-  registrationPlayerNamesByPeriod: Record<string, string[]>;
   rounds: LeagueFixtureRound[];
   selectedRoundKeys: string[];
   selectedTeamNames: string[];
@@ -1002,7 +994,6 @@ function FixtureRounds({
                         : data.matches
                     }
                     playerOptions={playerOptions}
-                    registrationPlayerNamesByPeriod={registrationPlayerNamesByPeriod}
                     standings={data.standings}
                     teamProfiles={teamProfiles}
                   />
@@ -1041,7 +1032,6 @@ function FullMatchRow({
   match,
   matches,
   playerOptions,
-  registrationPlayerNamesByPeriod,
   standings,
   teamProfiles,
 }: {
@@ -1053,15 +1043,10 @@ function FullMatchRow({
   match: LeagueFixtureMatch;
   matches: LeagueFixtureMatch[];
   playerOptions: FixturePlayerOption[];
-  registrationPlayerNamesByPeriod: Record<string, string[]>;
   standings: LeagueStandingRow[];
   teamProfiles: TeamProfile[];
 }) {
   const canEditSchedule = canManage && match.isClubMatch;
-  const registrationPlayerNames = getMatchRegistrationPlayerNames(
-    match,
-    registrationPlayerNamesByPeriod,
-  );
   const goalLabels = formatRepeatedGoalLabels(match.goals);
 
   return (
@@ -1109,21 +1094,7 @@ function FullMatchRow({
         ) : null}
         {canRegisterPlayers && match.isClubMatch ? (
           <Button asChild size="sm" variant="secondary">
-            <Link
-              href={buildMatchRegistrationFormUrl({
-                match,
-                playerNames: registrationPlayerNames,
-              })}
-              rel="noreferrer"
-              target={
-                buildMatchRegistrationFormUrl({
-                  match,
-                  playerNames: registrationPlayerNames,
-                }).startsWith("/")
-                  ? undefined
-                  : "_blank"
-              }
-            >
+            <Link href={buildMatchRegistrationFormUrl(match)}>
               <ListChecks />
               Cargar jugadores
             </Link>

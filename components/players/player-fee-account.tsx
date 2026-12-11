@@ -1,3 +1,4 @@
+import { ReceiptLinks } from "@/components/player-payment/receipt-links";
 import { ArrowDownLeft, ArrowUpRight, Wallet } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -119,12 +120,10 @@ export function PlayerFeeAccount({
                         .join(" · ")}
                     </p>
                   </div>
-                  <a
-                    href={`/api/payment-receipts/${receipt.id}`}
-                    className="text-primary inline-flex min-h-11 items-center font-medium"
-                  >
-                    Ver comprobante
-                  </a>
+                  <ReceiptLinks
+                    url={`/api/payment-receipts/${receipt.id}`}
+                    hasSecond={Boolean(receipt.secondReceipt)}
+                  />
                 </li>
               ))}
             </ul>

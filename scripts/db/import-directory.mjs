@@ -7,7 +7,7 @@ try {
   const runId = process.argv[2];
   if (!runId || !/^[\da-f-]{36}$/i.test(runId))
     throw Object.assign(new Error(), { code: "IMPORT_RUN_REQUIRED" });
-  const { directoryCodec } = loadTypeScript("services/GoogleSheetsService.ts");
+  const { directoryCodec } = loadTypeScript("services/database/record-codecs.ts");
   await sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(827415093)`;
     const [previous] =

@@ -165,13 +165,6 @@ export async function sendDefinedFeeNotifications({
   return result;
 }
 
-export function getNextPeriod(period: string) {
-  const [year, month] = period.split("-").map(Number);
-  const nextMonth = new Date(Date.UTC(year, month, 1));
-
-  return nextMonth.toISOString().slice(0, 7);
-}
-
 function buildEmptyResult(
   period: string,
   overrides: Partial<SendDefinedFeeNotificationsResult> = {},

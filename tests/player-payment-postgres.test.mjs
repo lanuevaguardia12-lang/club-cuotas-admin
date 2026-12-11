@@ -51,8 +51,8 @@ test(
               }
             },
           };
-          const { GoogleSheetsService } = runtime.load("services/GoogleSheetsService.ts");
-          const service = new GoogleSheetsService();
+          const { ClubOperations } = runtime.load("services/database/club-operations.ts");
+          const service = new ClubOperations();
           let quotas = [
             { period: "2100-10", amountCents: 5000000 },
             { period: "2100-11", amountCents: 5000000 },

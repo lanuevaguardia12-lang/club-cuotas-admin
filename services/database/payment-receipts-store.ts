@@ -36,6 +36,15 @@ export class PaymentReceiptsStore {
     if (!financialTransactionContext.getStore())
       throw new Error("El registro de pago requiere una transacción.");
     const sql = this.sql();
+    if (record.paymentMethod === "transferencia") {
+      const hashes = record.secondReceipt
+        ? [record.sha256, record.secondReceipt.sha256]
+        : [record.sha256];
+      const [used] =
+        await sql`select 1 from club_finance.payment_receipts where data->>'sha256' in ${sql(hashes)} or data->'secondReceipt'->>'sha256' in ${sql(hashes)} limit 1`;
+      if (used)
+        throw new Error("Este comprobante ya fue utilizado. Cargá otro comprobante.");
+    }
     await sql`insert into club_finance.payment_receipts(data) values (${sql.json(record as never)})`;
     await sql`insert into club_finance.payment_receipt_items ${sql(
       record.quotas.map((q) => ({

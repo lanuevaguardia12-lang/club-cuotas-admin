@@ -5,6 +5,21 @@ import { fileURLToPath } from "node:url";
 const projectRoot = dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
+  serverExternalPackages: [
+    "tesseract.js",
+    "@tesseract.js-data/eng",
+    "pdfjs-dist",
+    "@napi-rs/canvas",
+  ],
+  outputFileTracingIncludes: {
+    "/api/player-payments": [
+      "./node_modules/tesseract.js/src/**/*",
+      "./node_modules/tesseract.js-core/tesseract-core*-lstm*",
+      "./node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+      "./node_modules/@napi-rs/canvas-*/**/*",
+    ],
+  },
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,

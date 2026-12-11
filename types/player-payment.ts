@@ -20,7 +20,17 @@ export interface PlayerAccountStatement {
     paidAt: string;
   }>;
 }
-export interface PaymentReceiptRecord {
+export interface ReceiptFile {
+  objectPath: string;
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  sha256: string;
+}
+export interface PaymentReceiptRecord extends ReceiptFile {
+  secondReceipt?: ReceiptFile;
+  paymentMethod?: "transferencia" | "efectivo";
+  transferAmountCents?: number;
   id: string;
   userId: string;
   playerId: string;
@@ -28,11 +38,6 @@ export interface PaymentReceiptRecord {
   totalCents: number;
   createdAt: string;
   bucket: string;
-  objectPath: string;
-  fileName: string;
-  mimeType: string;
-  fileSize: number;
-  sha256: string;
   quotas: PayableQuota[];
 }
 export interface RegisterPlayerPaymentInput {
@@ -40,6 +45,14 @@ export interface RegisterPlayerPaymentInput {
   expectedQuotas: PayableQuota[];
   receipt: Pick<
     PaymentReceiptRecord,
-    "bucket" | "objectPath" | "fileName" | "mimeType" | "fileSize" | "sha256"
+    | "secondReceipt"
+    | "bucket"
+    | "objectPath"
+    | "fileName"
+    | "mimeType"
+    | "fileSize"
+    | "sha256"
+    | "transferAmountCents"
+    | "paymentMethod"
   >;
 }

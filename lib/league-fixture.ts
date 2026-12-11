@@ -1704,7 +1704,7 @@ function formatPersonName(value: string) {
     .toLowerCase()
     .replace(
       /(^|[\s,.'-])([a-záéíóúñ])/g,
-      (match, prefix: string, letter: string) => `${prefix}${letter.toUpperCase()}`,
+      (_match, prefix: string, letter: string) => `${prefix}${letter.toUpperCase()}`,
     );
 }
 

@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/log-server-error";
 import { NextRequest, NextResponse } from "next/server";
 
 import { userToAuditActor } from "@/lib/audit";
@@ -49,11 +50,11 @@ export async function POST(request: NextRequest) {
   try {
     return await runWhatsAppReminderBot(request);
   } catch (error) {
-    console.error("No se pudo correr el bot de recordatorios.", error);
+    const reference = logServerError("whatsapp.reminders_failed", error);
 
     return NextResponse.json(
       {
-        message: getErrorMessage(error, "No se pudo correr el bot de recordatorios."),
+        message: `No se pudo correr el bot de recordatorios. Referencia: ${reference}.`,
       },
       { status: 500 },
     );
@@ -106,16 +107,11 @@ async function runWhatsAppReminderBot(request: NextRequest) {
   const periodLabel = formatReminderPeriodLabel(period);
   const messages: WhatsAppBotPayloadMessage[] = [];
   let skippedNoPhone = 0;
-  let skippedUndefinedFee = pendingPlayers.length - pendingPlayersWithDefinedFee.length;
+  const skippedUndefinedFee = pendingPlayers.length - pendingPlayersWithDefinedFee.length;
 
   for (const player of pendingPlayersWithDefinedFee) {
     const amount = player.feeAmount;
     const fee = player.fee && player.fee !== "-" ? player.fee : formatCurrency(amount);
-
-    if (amount <= 0) {
-      skippedUndefinedFee += 1;
-      continue;
-    }
 
     const phone = sanitizeWhatsAppPhone(player.phone);
 
@@ -444,12 +440,4 @@ function buildSkippedReminderError(reminder: ReminderJob, reason: string) {
   const marker = runId ? buildWhatsAppBotReminderMarker(runId) : "";
 
   return [marker, reason].filter(Boolean).join("; ") || undefined;
-}
-
-function getErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-
-  return fallback;
 }

@@ -33,7 +33,6 @@ import { formatRepeatedGoalLabels } from "@/lib/fixture-goals";
 import { APP_TEAM_NAME } from "@/lib/league-fixture";
 import {
   buildMatchRegistrationFormUrl,
-  getMatchRegistrationPlayerNames,
   getMatchRegistrationStatusKeyForFixture,
   type MatchRegistrationStatus,
 } from "@/lib/match-registration-form";
@@ -62,7 +61,6 @@ interface HomeSummaryProps {
   paymentAlias?: string;
   playerProfile?: PlayerProfile | null;
   playerOptions?: FixturePlayerOption[];
-  registrationPlayerNamesByPeriod?: Record<string, string[]>;
   registrationStatusByMatchKey?: Record<string, MatchRegistrationStatus>;
   teamProfiles?: TeamProfile[];
   teamStatsMatches?: LeagueFixtureMatch[];
@@ -83,7 +81,6 @@ export function HomeSummary({
   paymentAlias = "",
   playerProfile,
   playerOptions = [],
-  registrationPlayerNamesByPeriod = {},
   registrationStatusByMatchKey = {},
   teamProfiles = [],
   teamStatsMatches,
@@ -225,7 +222,6 @@ export function HomeSummary({
                 match={nextMatch}
                 matches={recentFormMatches}
                 playerOptions={playerOptions}
-                registrationPlayerNamesByPeriod={registrationPlayerNamesByPeriod}
                 registrationStatusByMatchKey={registrationStatusByMatchKey}
                 rows={fixture.standings}
                 teamProfiles={teamProfiles}
@@ -257,7 +253,6 @@ export function HomeSummary({
                 canShareAlternateResultFormats={canShareAlternateResultFormats}
                 canUploadMedia={canUploadMedia}
                 match={lastMatch}
-                registrationPlayerNamesByPeriod={registrationPlayerNamesByPeriod}
                 registrationStatusByMatchKey={registrationStatusByMatchKey}
                 rows={fixture.standings}
                 teamProfiles={teamProfiles}
@@ -357,7 +352,6 @@ function HomeMatchCard({
   match,
   matches,
   playerOptions,
-  registrationPlayerNamesByPeriod,
   registrationStatusByMatchKey,
   rows,
   teamProfiles,
@@ -369,7 +363,6 @@ function HomeMatchCard({
   match: LeagueFixtureMatch;
   matches: LeagueFixtureMatch[];
   playerOptions: FixturePlayerOption[];
-  registrationPlayerNamesByPeriod: Record<string, string[]>;
   registrationStatusByMatchKey: Record<string, MatchRegistrationStatus>;
   rows: LeagueFixtureData["standings"];
   teamProfiles: TeamProfile[];
@@ -449,7 +442,6 @@ function HomeMatchCard({
       <MatchRegistrationAction
         canRegisterPlayers={canRegisterPlayers}
         match={match}
-        registrationPlayerNamesByPeriod={registrationPlayerNamesByPeriod}
         registrationStatusByMatchKey={registrationStatusByMatchKey}
       />
       <Button asChild size="sm" variant="outline">
@@ -474,7 +466,6 @@ function HomePlayedMatchCard({
   canShareAlternateResultFormats,
   canUploadMedia,
   match,
-  registrationPlayerNamesByPeriod,
   registrationStatusByMatchKey,
   rows,
   teamProfiles,
@@ -483,7 +474,6 @@ function HomePlayedMatchCard({
   canShareAlternateResultFormats: boolean;
   canUploadMedia: boolean;
   match: LeagueFixtureMatch;
-  registrationPlayerNamesByPeriod: Record<string, string[]>;
   registrationStatusByMatchKey: Record<string, MatchRegistrationStatus>;
   rows: LeagueFixtureData["standings"];
   teamProfiles: TeamProfile[];
@@ -545,7 +535,6 @@ function HomePlayedMatchCard({
       <MatchRegistrationAction
         canRegisterPlayers={canRegisterPlayers}
         match={match}
-        registrationPlayerNamesByPeriod={registrationPlayerNamesByPeriod}
         registrationStatusByMatchKey={registrationStatusByMatchKey}
       />
       {canUploadMedia ? (
@@ -568,12 +557,10 @@ function HomePlayedMatchCard({
 function MatchRegistrationAction({
   canRegisterPlayers,
   match,
-  registrationPlayerNamesByPeriod,
   registrationStatusByMatchKey,
 }: {
   canRegisterPlayers: boolean;
   match: LeagueFixtureMatch;
-  registrationPlayerNamesByPeriod: Record<string, string[]>;
   registrationStatusByMatchKey: Record<string, MatchRegistrationStatus>;
 }) {
   if (!canRegisterPlayers || !match.isClubMatch) {
@@ -595,28 +582,9 @@ function MatchRegistrationAction({
     );
   }
 
-  const registrationPlayerNames = getMatchRegistrationPlayerNames(
-    match,
-    registrationPlayerNamesByPeriod,
-  );
-
   return (
     <Button asChild size="sm" variant="secondary">
-      <Link
-        href={buildMatchRegistrationFormUrl({
-          match,
-          playerNames: registrationPlayerNames,
-        })}
-        rel="noreferrer"
-        target={
-          buildMatchRegistrationFormUrl({
-            match,
-            playerNames: registrationPlayerNames,
-          }).startsWith("/")
-            ? undefined
-            : "_blank"
-        }
-      >
+      <Link href={buildMatchRegistrationFormUrl(match)}>
         <ListChecks />
         Cargar jugadores
       </Link>

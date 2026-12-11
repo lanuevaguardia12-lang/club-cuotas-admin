@@ -39,7 +39,6 @@ export const manualNotificationSchema = z
     }
   });
 
-export type ManualNotificationInput = z.infer<typeof manualNotificationSchema>;
 export type NotificationRecipient = Pick<
   AccountUser,
   "userId" | "username" | "name" | "role"
