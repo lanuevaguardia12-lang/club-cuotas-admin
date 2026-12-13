@@ -16,7 +16,7 @@ import { cleanUncommittedFiles } from "@/services/storage/clean-uncommitted-rece
 import { uploadPaymentReceipt } from "@/services/storage/payment-receipts";
 import type { PaymentReceiptRecord, ReceiptFile } from "@/types/player-payment";
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 function success(record: PaymentReceiptRecord) {
   return Response.json(
     {
@@ -126,6 +126,7 @@ export async function POST(request: Request) {
         "La suma de los dos",
         "El importe no coincide",
         "No pudimos leer el importe",
+        "El análisis tardó demasiado",
         "Este comprobante ya",
         "Las cuotas cambiaron",
         "El comprobante debe",

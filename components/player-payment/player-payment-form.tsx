@@ -112,31 +112,41 @@ export function PlayerPaymentForm({
       return;
     }
     setPending(true);
-    requestId.current ??= crypto.randomUUID();
-    const form = new FormData();
-    form.set(
-      "payload",
-      JSON.stringify({ id: requestId.current, expectedQuotas: quotas, paymentMethod }),
-    );
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 130_000);
     try {
+      requestId.current ??= crypto.randomUUID();
+      const form = new FormData();
+      form.set(
+        "payload",
+        JSON.stringify({ id: requestId.current, expectedQuotas: quotas, paymentMethod }),
+      );
       const attachments =
         paymentMethod === "efectivo" ? [await createCashReceipt()] : files;
       for (const receipt of attachments) form.append("receipt", receipt);
       const response = await fetch("/api/player-payments", {
         method: "POST",
         body: form,
+        signal: controller.signal,
       });
+      if (response.status === 504)
+        throw new Error(
+          "La verificación tardó demasiado. Reintentá con los mismos comprobantes.",
+        );
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "No se pudo registrar el pago.");
       setSaved(result);
       router.refresh();
     } catch (error) {
       setError(
-        error instanceof Error
-          ? error.message
-          : "No pudimos registrar el pago. Intentá nuevamente.",
+        controller.signal.aborted
+          ? "Se agotó el tiempo de espera. Reintentá con los mismos comprobantes."
+          : error instanceof Error
+            ? error.message
+            : "No pudimos registrar el pago. Intentá nuevamente.",
       );
     } finally {
+      clearTimeout(timeout);
       setPending(false);
     }
   }
@@ -339,7 +349,9 @@ export function PlayerPaymentForm({
               {pending ? (
                 <>
                   <LoaderCircle className="size-5 animate-spin" />
-                  Registrando pago…
+                  {paymentMethod === "efectivo"
+                    ? "Registrando pago…"
+                    : "Analizando comprobante…"}
                 </>
               ) : paymentMethod === "efectivo" ? (
                 "Confirmar pago en efectivo"
@@ -349,8 +361,10 @@ export function PlayerPaymentForm({
                 "Cargar comprobante"
               )}
             </Button>
-            <p className="text-muted-foreground mt-2 text-center text-xs">
-              Al confirmar, las cuotas seleccionadas se marcarán como pagadas.
+            <p role="status" className="text-muted-foreground mt-2 text-center text-xs">
+              {pending && paymentMethod === "transferencia"
+                ? "Estamos verificando si el importe cubre las cuotas seleccionadas."
+                : "Al confirmar, las cuotas seleccionadas se marcarán como pagadas."}
             </p>
             {error ? (
               <p role="alert" className="text-destructive mt-3 text-sm">
