@@ -120,7 +120,7 @@ interface SheetRecord {
   [key: string]: string;
 }
 
-interface PlayerRecord {
+export interface PlayerRecord {
   id: string;
   name: string;
   category: string;

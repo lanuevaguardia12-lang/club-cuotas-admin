@@ -1,3 +1,6 @@
+import { getProfileCacheIdentity } from "@/services/database/profile-cache-identity";
+import { getCachedAccountProfile } from "@/services/database/get-cached-account-profile";
+import { loadAccountProfile } from "@/services/database/load-account-profile";
 import "server-only";
 import { buildYearPeriods } from "@/lib/fee-calculator/build-year-periods";
 
@@ -50,11 +53,7 @@ import type {
 } from "@/types/fundraising";
 import { unstable_cache } from "next/cache";
 
-import {
-  getLeagueClubMatchesForYear,
-  LEAGUE_CACHE_TAG,
-  withLeagueSnapshot,
-} from "@/lib/league-fixture";
+import { getLeagueClubMatchesForYear } from "@/lib/league-fixture";
 import { normalizeTeamProfileKey } from "@/lib/team-profiles";
 
 import { DataServiceError } from "@/services/data-service-error";
@@ -124,7 +123,6 @@ import {
   MatchRecord,
   PlayerOfMatchOverrideRecord,
   AccountProfileRecord,
-  PlayerAttendanceSnapshotRecord,
   FeeCalculatorPlayerStatusRecord,
   DashboardRecords,
   DEFAULT_CACHE_TTL_SECONDS,
@@ -140,10 +138,7 @@ import {
   mapRowsToPlayers,
   mapRowsToPlayerDirectoryItems,
   mapRowsToTeamProfiles,
-  buildAccountProfile,
   buildAccountProfileFromInput,
-  buildPlayerAttendanceSummary,
-  countPlayerOfMatchWins,
   normalizePlayerInput,
   buildPlayerDirectoryWritableRow,
   normalizeTeamProfileInput,
@@ -233,102 +228,17 @@ import {
 } from "@/services/database/record-codecs";
 
 export class ClubOperations {
-  async getAccountProfile(user: AuthUser) {
-    try {
-      const loadProfile = (leagueRevision = "") =>
-        unstable_cache(
-          async (accountUser: AuthUser) => this.buildCachedAccountProfile(accountUser),
-          [
-            "club-account-profile-v4",
-            ...this.getProfileCacheIdentity(),
-            getCurrentPeriod(),
-            leagueRevision,
-          ],
-          {
-            revalidate: false,
-            tags: [
-              "club:account-profile",
-              "club:accounts",
-              "club:players",
-              "club:account-statistics",
-              LEAGUE_CACHE_TAG,
-            ],
-          },
-        )(user);
-      return await (user.role === "player"
-        ? withLeagueSnapshot(loadProfile)
-        : loadProfile());
-    } catch (error) {
-      const serviceError = normalizeDatabaseError(error);
-      return {
-        profile: buildAccountProfile(user),
-        source: {
-          provider: "postgresql" as const,
-          status: "error" as const,
-          message: serviceError.message,
-          cachedAt: new Date().toISOString(),
-          revalidateSeconds: 0,
-        },
-      };
-    }
+  /** Read a user's account profile with the directory and match data sources. */
+  getAccountProfile(user: AuthUser) {
+    return getCachedAccountProfile(user, (accountUser) =>
+      loadAccountProfile(accountUser, {
+        findAccount: this.findAccountProfile.bind(this),
+        findPlayer: this.findPlayerRecordForUser.bind(this),
+        getPlayerOfMatchData: this.getPlayerOfMatchData.bind(this),
+      }),
+    );
   }
 
-  private async buildCachedAccountProfile(user: AuthUser) {
-    const [account, player] = await Promise.all([
-      this.findAccountProfile(user.id, user.username),
-      user.role === "player" ? this.findPlayerRecordForUser(user) : null,
-    ]);
-    const [attendanceMatches, playerOfMatchData] = player
-      ? await Promise.all([
-          this.readPlayerOfMatchMatches(),
-          this.getPlayerOfMatchData(user.id, user.playerId),
-        ])
-      : [[], null];
-    const attendance = player
-      ? buildPlayerAttendanceSummary(
-          player,
-          canonicalizeMatchRecordsPlayers(attendanceMatches, [player]),
-        )
-      : undefined;
-
-    if (player && attendance) {
-      await this.upsertPlayerAttendanceSnapshot({
-        ...attendance,
-        id: `attendance-${attendance.seasonYear}-${player.id}`,
-        playerId: player.id,
-        playerName: player.name,
-        updatedAt: new Date().toISOString(),
-      }).catch(() => undefined);
-    }
-
-    return {
-      profile: buildAccountProfile(
-        user,
-        account,
-        player,
-        attendance,
-        player && playerOfMatchData
-          ? countPlayerOfMatchWins(player, playerOfMatchData.matches)
-          : 0,
-      ),
-      source: {
-        provider: "postgresql" as const,
-        status: "ready" as const,
-        message: "Cuenta obtenida desde PostgreSQL.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-    };
-  }
-
-  private getProfileCacheIdentity() {
-    return [
-      "directory-postgresql-v1",
-      "finance-postgresql-v1",
-      "matches-postgresql-v1",
-      process.env.SUPABASE_URL ?? "postgresql-database",
-    ];
-  }
   async updateAccountProfile(input: UpdateAccountProfileInput): Promise<void> {
     const existing = await this.findAccountProfile(input.userId, input.username);
 
@@ -1878,7 +1788,7 @@ export class ClubOperations {
         },
         [
           "club-player-season-v6",
-          ...this.getProfileCacheIdentity(),
+          ...getProfileCacheIdentity(),
           String(year),
           getCurrentPeriod(),
         ],
@@ -2417,10 +2327,6 @@ export class ClubOperations {
   private async upsertAccountProfile(profile: AccountProfileRecord, createOnly = false) {
     await new DirectoryStore().saveAccount(profile, createOnly);
     return;
-  }
-
-  private async upsertPlayerAttendanceSnapshot(snapshot: PlayerAttendanceSnapshotRecord) {
-    return new MatchesStore().saveSnapshot(snapshot);
   }
 
   private async readPlayerOfMatchMatches(): Promise<MatchRecord[]> {

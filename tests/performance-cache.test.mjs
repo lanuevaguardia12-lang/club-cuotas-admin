@@ -10,7 +10,7 @@ const leagueMock = {
   getLeagueClubMatchesForYear: async () => [],
   withLeagueSnapshot: (work) => work(),
 };
-function serviceRuntime() {
+function serviceRuntime(extraMocks = {}) {
   const rows = {
     Jugadores: [
       ["id", "nombre", "estado", "categoria", "email", "telefono", "foto_perfil"],
@@ -58,7 +58,10 @@ function serviceRuntime() {
     JugadorPartidoAjustes: [],
     PushSubscriptions: [],
   };
-  const database = recordRuntime(rows, { "@/lib/league-fixture": leagueMock });
+  const database = recordRuntime(rows, {
+    "@/lib/league-fixture": leagueMock,
+    ...extraMocks,
+  });
   return { ...database, expired: database.runtime.expired, database };
 }
 test("league slots match all three Argentina schedules and their boundaries", () => {
@@ -247,6 +250,46 @@ test("account cache is isolated by user and refreshed after editing the profile"
   const updated = await service.getAccountProfile(fan);
   assert.equal(updated.profile.name, "Nombre actualizado");
   assert.equal(updated.profile.email, "new@example.com");
+});
+
+test("an unavailable directory returns the session profile and recovers on retry", async () => {
+  const { service, database } = serviceRuntime();
+  const user = { id: "fan", username: "fan", role: "fan", name: "Nombre de sesión" };
+  database.failReads(new Error("offline"));
+  const fallback = await service.getAccountProfile(user);
+  assert.equal(fallback.source.status, "error");
+  assert.equal(fallback.profile.name, user.name);
+  database.failReads(undefined);
+  const restored = await service.getAccountProfile(user);
+  assert.equal(restored.source.status, "ready");
+  assert.equal(restored.profile.email, "fan@example.com");
+});
+
+test("an attendance snapshot write failure is logged and the player receives their profile", async () => {
+  const events = [];
+  const { service } = serviceRuntime({
+    "@/lib/log-server-error": { logServerError: (event) => events.push(event) },
+    "@/services/database/matches-store": {
+      MatchesStore: class {
+        async list() {
+          return [];
+        }
+        async saveSnapshot() {
+          throw new Error("write failed");
+        }
+      },
+    },
+  });
+  const result = await service.getAccountProfile({
+    id: "ana",
+    username: "ana",
+    playerId: "ana",
+    role: "player",
+    name: "Ana Perez",
+  });
+  assert.equal(result.source.status, "ready");
+  assert.equal(result.profile.player.id, "ana");
+  assert.deepEqual(events, ["account.attendance_snapshot_failed"]);
 });
 
 test("reading or creating notifications does not invalidate account or quota snapshots", async () => {
