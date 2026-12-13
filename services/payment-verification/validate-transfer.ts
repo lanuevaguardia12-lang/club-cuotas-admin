@@ -15,7 +15,9 @@ export async function validateTransfer(
     } catch (error) {
       logServerError("player-payment.receipt_read_failed", error);
       if (error instanceof Error && error.message === "OCR timeout")
-        throw new Error("El análisis tardó demasiado. Reintentá con los mismos comprobantes.");
+        throw new Error(
+          "El análisis tardó demasiado. Reintentá con los mismos comprobantes.",
+        );
     }
     if (amount === null)
       throw new Error(

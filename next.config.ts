@@ -14,7 +14,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/player-payments": [
       "./node_modules/tesseract.js/src/**/*",
-      "./node_modules/tesseract.js-core/tesseract-core*-lstm*",
+      // The Node worker chooses the SIMD or baseline binary at runtime.
+      "./node_modules/tesseract.js-core/tesseract-core*.wasm",
       "./node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
       "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
       "./node_modules/@napi-rs/canvas-*/**/*",
