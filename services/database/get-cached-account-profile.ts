@@ -19,7 +19,7 @@ export async function getCachedAccountProfile(
       unstable_cache(
         load,
         [
-          "club-account-profile-v4",
+          "club-account-profile-v5",
           ...getProfileCacheIdentity(),
           getCurrentPeriod(),
           leagueRevision,

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { userToAuditActor } from "@/lib/audit";
 import { hashPassword } from "@/lib/auth/passwords";
 import { getCurrentUser } from "@/lib/auth/session";
+import { PREFERRED_FEET } from "@/lib/preferred-foot";
 import { isPlayerPosition } from "@/lib/player-positions";
 import { createAuthService } from "@/services/auth/auth-service";
 import { getDataService } from "@/services/data-service";
@@ -15,6 +16,7 @@ const MAX_PROFILE_PHOTO_LENGTH = 45000;
 const accountProfileSchema = z.object({
   birthDate: z.string().trim().max(20).optional(),
   dni: z.string().trim().max(20).optional(),
+  preferredFoot: z.enum([...PREFERRED_FEET, ""]).optional(),
   jerseyNumber: z.string().trim().max(4).optional(),
   email: z.string().trim().email("Ingresá un email válido.").optional().or(z.literal("")),
   name: z.string().trim().min(2, "Ingresá tu nombre.").max(120),

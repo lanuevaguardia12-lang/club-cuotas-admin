@@ -1,3 +1,4 @@
+import type { PlayerAttendanceSummary } from "@/types/account";
 import type { LeagueFixtureMatch } from "@/types/fixture";
 import type { PlayerOfMatchData } from "@/types/player-of-match";
 import type { PlayerSportsProfile } from "@/types/players";
@@ -13,6 +14,10 @@ import {
   type PlayerRecord,
 } from "@/services/database/record-codecs";
 
+export type PlayerSportsSummary = PlayerSportsProfile & {
+  attendance?: PlayerAttendanceSummary;
+};
+
 interface SportsSources {
   roster: PlayerRecord[];
   sheetMatches: MatchRecord[];
@@ -25,7 +30,7 @@ interface SportsSources {
 export function buildPlayerSportsProfile(
   playerId: string,
   { roster, sheetMatches, adjustedFixtureMatches, accountProfiles, data }: SportsSources,
-): PlayerSportsProfile {
+): PlayerSportsSummary {
   const player = roster.find((candidate) => candidate.id === playerId);
   if (!player) return {};
 
@@ -41,6 +46,7 @@ export function buildPlayerSportsProfile(
   );
 
   return {
+    attendance,
     jerseyNumber: player.jerseyNumber,
     position: player.position,
     preferredFoot: player.preferredFoot,

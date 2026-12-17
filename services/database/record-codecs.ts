@@ -1,4 +1,5 @@
 import "server-only";
+import type { PlayerSportsProfile } from "@/types/players";
 import { parsePreferredFoot, type PreferredFoot } from "@/lib/preferred-foot";
 
 import { getFeeCalculatorHistoryStartPeriod } from "@/lib/fee-calculator/get-history-start-period";
@@ -753,7 +754,7 @@ export function buildAccountProfile(
   account?: AccountProfileRecord,
   player?: PlayerRecord | null,
   attendance?: PlayerAttendanceSummary,
-  mvpWins = 0,
+  sports?: PlayerSportsProfile,
 ): AccountProfile {
   return {
     userId: user.id,
@@ -764,7 +765,10 @@ export function buildAccountProfile(
     birthDate: account?.birthDate || player?.birthDate || "",
     email: account?.email ?? "",
     phone: account?.phone || player?.phone || "",
-    profilePhotoDataUrl: sanitizeProfilePhotoDataUrl(account?.profilePhotoDataUrl),
+    profilePhotoDataUrl:
+      sanitizeProfilePhotoDataUrl(account?.profilePhotoDataUrl) ||
+      player?.profilePhotoDataUrl ||
+      "",
     player: player
       ? {
           id: player.id,
@@ -772,11 +776,13 @@ export function buildAccountProfile(
           birthDate: player.birthDate,
           category: player.category,
           dni: player.dni,
+          preferredFoot: player.preferredFoot,
           jerseyNumber: player.jerseyNumber,
           position: player.position,
           secondPosition: player.secondPosition,
           status: player.status,
-          mvpWins,
+          mvpWins: sports?.mvps,
+          goals: sports?.goals,
           attendance: attendance ?? createEmptyPlayerAttendanceSummary(),
         }
       : undefined,

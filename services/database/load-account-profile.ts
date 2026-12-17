@@ -1,11 +1,10 @@
 import { logServerError } from "@/lib/log-server-error";
 import type { AuthUser } from "@/types/auth";
-import type { PlayerOfMatchData } from "@/types/player-of-match";
+import type { PlayerSportsSummary } from "@/services/database/build-player-sports-profile";
 import { MatchesStore } from "@/services/database/matches-store";
 import {
   buildAccountProfile,
   buildPlayerAttendanceSummary,
-  countPlayerOfMatchWins,
   canonicalizeMatchRecordsPlayers,
   type AccountProfileRecord,
   type PlayerRecord,
@@ -14,7 +13,7 @@ import {
 interface ProfileSources {
   findAccount(id: string, username: string): Promise<AccountProfileRecord | undefined>;
   findPlayer(user: AuthUser): Promise<PlayerRecord | null>;
-  getPlayerOfMatchData(userId: string, playerId?: string): Promise<PlayerOfMatchData>;
+  getPlayerSportsProfile(playerId: string): Promise<PlayerSportsSummary>;
 }
 
 /** Assemble account details and player statistics for the shared profile cache. */
@@ -23,18 +22,20 @@ export async function loadAccountProfile(user: AuthUser, sources: ProfileSources
     sources.findAccount(user.id, user.username),
     user.role === "player" ? sources.findPlayer(user) : null,
   ]);
-  const [attendanceMatches, playerOfMatchData] = player
-    ? await Promise.all([
-        new MatchesStore().list(),
-        sources.getPlayerOfMatchData(user.id, user.playerId),
-      ])
-    : [[], null];
-  const attendance = player
-    ? buildPlayerAttendanceSummary(
-        player,
-        canonicalizeMatchRecordsPlayers(attendanceMatches, [player]),
-      )
+  const sports = player
+    ? await sources.getPlayerSportsProfile(player.id).catch((error) => {
+        logServerError("player.sports_profile_failed", error);
+        return undefined;
+      })
     : undefined;
+  const attendance =
+    sports?.attendance ??
+    (player
+      ? buildPlayerAttendanceSummary(
+          player,
+          canonicalizeMatchRecordsPlayers(await new MatchesStore().list(), [player]),
+        )
+      : undefined);
 
   if (player && attendance) {
     await new MatchesStore()
@@ -49,15 +50,7 @@ export async function loadAccountProfile(user: AuthUser, sources: ProfileSources
   }
 
   return {
-    profile: buildAccountProfile(
-      user,
-      account,
-      player,
-      attendance,
-      player && playerOfMatchData
-        ? countPlayerOfMatchWins(player, playerOfMatchData.matches)
-        : 0,
-    ),
+    profile: buildAccountProfile(user, account, player, attendance, sports),
     source: {
       provider: "postgresql" as const,
       status: "ready" as const,

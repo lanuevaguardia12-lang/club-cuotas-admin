@@ -1,3 +1,4 @@
+import type { PreferredFoot } from "@/lib/preferred-foot";
 import type { AuthRole } from "@/types/auth";
 import type { DataSourceState } from "@/types/dashboard";
 
@@ -22,12 +23,14 @@ export interface AccountPlayerProfile {
   name: string;
   category: string;
   dni: string;
+  preferredFoot?: PreferredFoot;
   jerseyNumber: string;
   birthDate: string;
   position: string;
   secondPosition: string;
   status: string;
-  mvpWins: number;
+  mvpWins?: number;
+  goals?: number;
   attendance: PlayerAttendanceSummary;
 }
 
@@ -103,6 +106,7 @@ export interface UpdateAccountProfileInput {
   name: string;
   birthDate?: string;
   dni?: string;
+  preferredFoot?: PreferredFoot;
   jerseyNumber?: string;
   email?: string;
   phone?: string;

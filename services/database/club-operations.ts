@@ -235,7 +235,7 @@ export class ClubOperations {
       loadAccountProfile(accountUser, {
         findAccount: this.findAccountProfile.bind(this),
         findPlayer: this.findPlayerRecordForUser.bind(this),
-        getPlayerOfMatchData: this.getPlayerOfMatchData.bind(this),
+        getPlayerSportsProfile: this.getPlayerSportsProfile.bind(this),
       }),
     );
   }
@@ -265,6 +265,7 @@ export class ClubOperations {
           category: existingPlayer.category,
           dni: input.dni,
           email: input.email,
+          preferredFoot: input.preferredFoot,
           jerseyNumber: input.jerseyNumber,
           name: input.name,
           notes: existingPlayer.notes,

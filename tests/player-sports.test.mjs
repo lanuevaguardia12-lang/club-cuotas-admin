@@ -78,3 +78,65 @@ test("attendance streaks, closed MVP votes and club scorers use their own record
   assert.equal(profile.mvps, 1);
   assert.equal(profile.goals, 2);
 });
+
+test("Mi perfil uses the signed-in player's sports card and keeps personal editing separate", async () => {
+  const user = { id: "user-ana", role: "player", playerId: "ana", name: "Ana Pérez" };
+  const profile = {
+    ...user,
+    profilePhotoDataUrl: "data:image/webp;base64,AAAA",
+    player: {
+      ...player,
+      preferredFoot: "Ambos",
+      goals: 2,
+      mvpWins: 1,
+      attendance: {
+        totalMatches: 5,
+        attendedMatches: 4,
+        bestStreak: 3,
+        currentStreak: 1,
+      },
+    },
+  };
+  const PlayerSportsCard = () => null;
+  const AccountContent = () => null;
+  const page = createRuntime({
+    mocks: {
+      "@/lib/auth/session": { getCurrentUser: async () => user },
+      "@/services/data-service": {
+        getDataService: () => ({
+          async getAccountProfile(session) {
+            assert.equal(session, user);
+            return { profile, source: { status: "ready" } };
+          },
+        }),
+      },
+      "@/components/players/sports/player-sports-card": { PlayerSportsCard },
+      "@/components/account/account-content": { AccountContent },
+      "@/components/auth/google-account-provider": { GoogleAccountCard: () => null },
+      "@/components/ui/badge": { Badge: () => null },
+    },
+  }).load("app/(dashboard)/account/page.tsx").default;
+  const summary = await page({ searchParams: Promise.resolve({ playerId: "other" }) });
+  const card = summary.props.children.find((child) => child?.type === PlayerSportsCard);
+  assert.equal(card.props.name, player.name);
+  assert.deepEqual(await card.props.sports, {
+    photo: profile.profilePhotoDataUrl,
+    jerseyNumber: "9",
+    position: "Extremo",
+    preferredFoot: "Ambos",
+    played: 4,
+    goals: 2,
+    mvps: 1,
+    bestStreak: 3,
+    currentStreak: 1,
+  });
+  const edit = await page({ searchParams: Promise.resolve({ section: "personal" }) });
+  assert.equal(
+    edit.props.children.some((child) => child?.type === PlayerSportsCard),
+    false,
+  );
+  assert.equal(
+    edit.props.children.find((child) => child?.type === AccountContent).props.view,
+    "personal",
+  );
+});

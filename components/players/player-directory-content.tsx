@@ -31,6 +31,7 @@ import {
 } from "@/app/(dashboard)/players/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NavigationLink } from "@/components/ui/navigation-link";
 import { LoadingModal } from "@/components/ui/loading-modal";
 import { PLAYER_POSITIONS, isPlayerPosition } from "@/lib/player-positions";
 import type { PlayerDirectoryData, PlayerDirectoryItem } from "@/types/players";
@@ -580,7 +581,9 @@ function PlayersDesktopTable({
             {players.length > 0 ? (
               players.map((player) => (
                 <tr key={player.id} className="border-border border-b last:border-b-0">
-                  <td className="px-4 py-3 font-medium">{player.name}</td>
+                  <td className="px-4 py-3 font-medium">
+                    <PlayerProfileLink player={player} />
+                  </td>
                   <td className="px-4 py-3">{player.phone || "-"}</td>
                   <td className="px-4 py-3">{player.email || "-"}</td>
                   <td className="px-4 py-3">{player.category}</td>
@@ -638,7 +641,9 @@ function PlayersMobileList({
             <CardContent className="grid gap-4 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="truncate font-semibold">{player.name}</h3>
+                  <h3 className="truncate font-semibold">
+                    <PlayerProfileLink player={player} />
+                  </h3>
                   <p className="text-muted-foreground mt-1 text-sm">{player.category}</p>
                   <p className="text-muted-foreground mt-1 text-xs">
                     {[
@@ -678,6 +683,19 @@ function PlayersMobileList({
         </Card>
       )}
     </div>
+  );
+}
+
+function PlayerProfileLink({ player }: { player: PlayerDirectoryItem }) {
+  return (
+    <NavigationLink
+      href={`/players/${encodeURIComponent(player.id)}`}
+      loadingMessage="Cargando ficha del jugador..."
+      prefetch={false}
+      className="text-primary underline-offset-4 hover:underline"
+    >
+      {player.name}
+    </NavigationLink>
   );
 }
 

@@ -8,7 +8,6 @@ import {
   Camera,
   ChevronDown,
   CircleDot,
-  Flame,
   Hash,
   IdCard,
   KeyRound,
@@ -37,12 +36,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DigitalMembershipCard } from "@/components/account/digital-membership-card";
 import { LoadingModal } from "@/components/ui/loading-modal";
 import { StreakFlame } from "@/components/ui/streak-flame";
+import { PREFERRED_FEET } from "@/lib/preferred-foot";
 import { PLAYER_POSITIONS, isPlayerPosition } from "@/lib/player-positions";
 import type { AccountProfile } from "@/types/account";
 
 const profileSchema = z.object({
   birthDate: z.string().trim().max(20).optional(),
   dni: z.string().trim().max(20).optional(),
+  preferredFoot: z.enum([...PREFERRED_FEET, ""]).optional(),
   jerseyNumber: z.string().trim().max(4).optional(),
   email: z.string().trim().email("Ingresá un email válido.").optional().or(z.literal("")),
   name: z.string().trim().min(2, "Ingresá tu nombre.").max(120),
@@ -99,6 +100,7 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
       birthDate: profile.player?.birthDate || profile.birthDate,
       dni: profile.player?.dni ?? "",
       email: profile.email,
+      preferredFoot: profile.player?.preferredFoot ?? "",
       jerseyNumber: profile.player?.jerseyNumber ?? "",
       name: profile.name,
       phone: profile.phone,
@@ -189,92 +191,94 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
     <section className="mx-auto grid w-full max-w-5xl gap-4">
       <LoadingModal open={isLoading} description={loadingMessage || "Guardando..."} />
 
-      <section className="club-card-enter from-primary to-secondary text-primary-foreground overflow-hidden rounded-md bg-linear-to-br">
-        <div className="grid grid-cols-[min(30vw,7rem)_minmax(0,1fr)] gap-3 p-4 sm:gap-4 sm:p-5">
-          {view === "summary" ? (
-            <div className="col-span-2 mb-1 grid grid-cols-[1.3fr_1fr] gap-2 sm:flex sm:gap-3">
-              <DigitalMembershipCard
-                profile={profile}
-                triggerClassName={`${profileActionClassName} text-foreground`}
-              />
-              <Button asChild className={profileActionClassName}>
-                <Link href="/account?section=personal">
-                  <Pencil aria-hidden="true" />
-                  Editar datos
-                </Link>
-              </Button>
-            </div>
-          ) : null}
-          <div
-            className={
-              view === "summary"
-                ? "relative min-h-28"
-                : "relative aspect-square self-center"
-            }
-          >
-            <div className="absolute inset-0 grid place-items-center overflow-hidden rounded-2xl border-2 border-white/70 bg-white/15">
-              {photoDataUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={photoDataUrl}
-                  alt="Foto de perfil"
-                  className="absolute inset-0 size-full object-cover object-top"
-                  onError={() => setPhotoFailed(true)}
-                />
-              ) : (
-                <UserRound className="size-11 text-white/80" />
-              )}
-            </div>
-            {view === "personal" ? (
-              <button
-                type="button"
-                className="bg-background text-foreground absolute -right-2 -bottom-2 grid size-10 place-items-center rounded-full border shadow-sm"
-                onClick={() => fileInputRef.current?.click()}
-                aria-label="Cargar foto"
-              >
-                <Camera className="size-4" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-
-          <div className="flex min-w-0 flex-col">
-            <p className="text-2xl leading-tight font-semibold wrap-anywhere sm:text-3xl">
-              {profile.name}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2 text-sm text-white/80">
-              {player?.dni ? (
-                <span className="inline-flex items-center gap-1">
-                  <IdCard className="size-4" aria-hidden="true" />
-                  DNI {player.dni}
-                </span>
-              ) : null}
-              {birthDate ? (
-                <span className="inline-flex items-center gap-1">
-                  <Cake className="size-4" aria-hidden="true" />
-                  {formatDate(birthDate)}
-                </span>
-              ) : null}
-              {player?.jerseyNumber ? (
-                <span className="inline-flex items-center gap-1">
-                  <Hash className="size-4" aria-hidden="true" />
-                  Camiseta {player.jerseyNumber}
-                </span>
-              ) : null}
-            </div>
-            <div className="mt-auto flex flex-wrap gap-2 pt-3">
-              {positions.length > 0 ? (
-                positions.map((position) => (
-                  <PositionBadge key={position} position={position} />
-                ))
-              ) : (
-                <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white">
-                  {profile.role === "fan" ? "Fan LNG" : "Sin posición cargada"}
-                </span>
-              )}
-            </div>
-          </div>
+      {view === "summary" ? (
+        <div className="grid grid-cols-[1.3fr_1fr] gap-2 sm:flex sm:gap-3">
+          <DigitalMembershipCard
+            profile={profile}
+            triggerClassName={`${profileActionClassName} text-foreground`}
+          />
+          <Button asChild className={profileActionClassName}>
+            <Link href="/account?section=personal">
+              <Pencil aria-hidden="true" />
+              Editar datos
+            </Link>
+          </Button>
         </div>
-      </section>
+      ) : null}
+      {view === "personal" || !player ? (
+        <section className="club-card-enter from-primary to-secondary text-primary-foreground overflow-hidden rounded-md bg-linear-to-br">
+          <div className="grid grid-cols-[min(30vw,7rem)_minmax(0,1fr)] gap-3 p-4 sm:gap-4 sm:p-5">
+            <div
+              className={
+                view === "summary"
+                  ? "relative min-h-28"
+                  : "relative aspect-square self-center"
+              }
+            >
+              <div className="absolute inset-0 grid place-items-center overflow-hidden rounded-2xl border-2 border-white/70 bg-white/15">
+                {photoDataUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={photoDataUrl}
+                    alt="Foto de perfil"
+                    className="absolute inset-0 size-full object-cover object-top"
+                    onError={() => setPhotoFailed(true)}
+                  />
+                ) : (
+                  <UserRound className="size-11 text-white/80" />
+                )}
+              </div>
+              {view === "personal" ? (
+                <button
+                  type="button"
+                  className="bg-background text-foreground absolute -right-2 -bottom-2 grid size-10 place-items-center rounded-full border shadow-sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Cargar foto"
+                >
+                  <Camera className="size-4" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+
+            <div className="flex min-w-0 flex-col">
+              <p className="text-2xl leading-tight font-semibold wrap-anywhere sm:text-3xl">
+                {profile.name}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2 text-sm text-white/80">
+                {player?.dni ? (
+                  <span className="inline-flex items-center gap-1">
+                    <IdCard className="size-4" aria-hidden="true" />
+                    DNI {player.dni}
+                  </span>
+                ) : null}
+                {birthDate ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Cake className="size-4" aria-hidden="true" />
+                    {formatDate(birthDate)}
+                  </span>
+                ) : null}
+                {player?.jerseyNumber ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Hash className="size-4" aria-hidden="true" />
+                    Camiseta {player.jerseyNumber}
+                  </span>
+                ) : null}
+              </div>
+              <div className="mt-auto flex flex-wrap gap-2 pt-3">
+                {positions.length > 0 ? (
+                  positions.map((position) => (
+                    <PositionBadge key={position} position={position} />
+                  ))
+                ) : (
+                  <span className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white">
+                    {profile.role === "fan" ? "Fan LNG" : "Sin posición cargada"}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {view === "personal" ? (
         <input
@@ -295,61 +299,42 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <div className="border-accent bg-accent/15 grid gap-3 rounded-md border p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
-              <div className="bg-accent text-accent-foreground grid size-12 place-items-center rounded-md">
-                <StreakFlame
-                  active={(attendance?.currentStreak ?? 0) > 0}
-                  className="size-6"
-                />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold">Racha activa</p>
-                <p className="mt-1 text-base font-semibold">
-                  {attendance && attendance.currentStreak > 0
-                    ? `Llevás ${attendance.currentStreak} partidos consecutivos yendo a jugar`
-                    : "Todavía no empezaste una racha"}
-                </p>
-                {attendance?.lastAttendanceRival ? (
-                  <p className="text-muted-foreground mt-1 text-sm">
-                    Última asistencia: vs {attendance.lastAttendanceRival}
-                  </p>
-                ) : null}
-                <p className="text-muted-foreground mt-1 text-sm">
-                  Mejor racha histórica: {attendance?.bestStreak ?? 0} partidos.
-                </p>
-              </div>
-              <div
-                key={attendance?.currentStreak ?? 0}
-                className="club-animate-pop-in bg-primary text-primary-foreground grid size-14 place-items-center rounded-md text-2xl font-semibold"
-              >
-                {attendance?.currentStreak ?? 0}
-              </div>
-            </div>
-
+            {attendance?.lastAttendanceRival ? (
+              <p className="flex items-center gap-2 text-sm">
+                <StreakFlame active={attendance.currentStreak > 0} className="size-5" />
+                Última asistencia: vs {attendance.lastAttendanceRival}
+              </p>
+            ) : null}
+            {player.dni || birthDate ? (
+              <p className="text-muted-foreground flex flex-wrap gap-3 text-sm">
+                {player.dni ? <span>DNI {player.dni}</span> : null}
+                {birthDate ? <span>Nacimiento {formatDate(birthDate)}</span> : null}
+              </p>
+            ) : null}
             <div className="mx-auto grid w-full max-w-2xl grid-cols-2 gap-3">
-              <MetricCard
-                icon={Trophy}
-                label="MVP ganados"
-                value={String(player.mvpWins)}
-                detail="Votaciones cerradas"
-              />
-              <MetricCard
-                icon={Flame}
-                label="Mejor racha"
-                value={String(attendance?.bestStreak ?? 0)}
-                detail="Récord histórico"
-              />
               <MetricCard
                 icon={Percent}
                 label="Asistencia"
-                value={formatPercent(attendance?.attendanceRate ?? 0)}
-                detail={`${attendance?.attendedMatches ?? 0}/${attendance?.totalMatches ?? 0} partidos`}
+                value={
+                  attendance?.totalMatches
+                    ? formatPercent(attendance.attendanceRate)
+                    : "—"
+                }
+                detail={
+                  attendance?.totalMatches
+                    ? `${attendance.attendedMatches}/${attendance.totalMatches} partidos`
+                    : "Sin registros"
+                }
               />
               <MetricCard
                 icon={CircleDot}
                 label="Temporada"
-                value={String(attendance?.seasonYear ?? 2026)}
-                detail={`Desde ${formatDate(attendance?.seasonStartDate ?? "2026-08-11")}`}
+                value={String(attendance?.seasonYear ?? "—")}
+                detail={
+                  attendance?.seasonStartDate
+                    ? `Desde ${formatDate(attendance.seasonStartDate)}`
+                    : "—"
+                }
               />
             </div>
           </CardContent>
@@ -415,6 +400,22 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
                               maxLength={4}
                               className={inputClassName}
                             />
+                          </Field>
+                          <Field
+                            label="Pie hábil"
+                            error={profileErrors.preferredFoot?.message}
+                          >
+                            <select
+                              {...registerProfile("preferredFoot")}
+                              className={inputClassName}
+                            >
+                              <option value="">Sin especificar</option>
+                              {PREFERRED_FEET.map((foot) => (
+                                <option key={foot} value={foot}>
+                                  {foot}
+                                </option>
+                              ))}
+                            </select>
                           </Field>
                           <Field label="Posición" error={profileErrors.position?.message}>
                             <select
@@ -576,7 +577,7 @@ function MetricCard({
   value: string;
 }) {
   return (
-    <div className="bg-muted/40 grid aspect-square content-between gap-2 rounded-md border p-3 sm:p-4">
+    <div className="bg-muted/40 grid content-between gap-2 rounded-md border p-3 sm:p-4">
       <div className="text-muted-foreground flex min-w-0 items-start gap-2 text-xs font-medium">
         <Icon className="size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0">{label}</span>
