@@ -19,7 +19,7 @@ export function AppShell({ children, settings, user }: AppShellProps) {
     <AppSettingsProvider initialSettings={settings}>
       <GoogleAccountProvider userId={user.id} enabled={googleAuthEnabled()}>
         <NavigationLoadingProvider delayMs={300}>
-          <div className="bg-background min-h-dvh overflow-x-clip">
+          <div data-club-shell className="bg-background min-h-dvh overflow-x-clip">
             <Sidebar
               user={user}
               className="border-border bg-card fixed inset-y-0 left-0 z-40 hidden w-72 border-r lg:flex"

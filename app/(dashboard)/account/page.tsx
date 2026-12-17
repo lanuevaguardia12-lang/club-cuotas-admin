@@ -31,9 +31,10 @@ export default async function AccountPage({
     !isPersonalSection && user.role === "player" ? data.profile.player : undefined;
 
   return (
-    <main className="grid gap-6">
+    <main className={player ? "grid min-w-0 gap-4" : "grid gap-6"}>
       {player ? (
         <PlayerSportsCard
+          personal
           name={player.name}
           sports={Promise.resolve({
             jerseyNumber: player.jerseyNumber,

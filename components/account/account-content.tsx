@@ -13,12 +13,11 @@ import {
   KeyRound,
   Mail,
   Pencil,
-  Percent,
   Phone,
   Save,
   Shield,
   Target,
-  Trophy,
+  CalendarDays,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -35,7 +34,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DigitalMembershipCard } from "@/components/account/digital-membership-card";
 import { LoadingModal } from "@/components/ui/loading-modal";
-import { StreakFlame } from "@/components/ui/streak-flame";
 import { PREFERRED_FEET } from "@/lib/preferred-foot";
 import { PLAYER_POSITIONS, isPlayerPosition } from "@/lib/player-positions";
 import type { AccountProfile } from "@/types/account";
@@ -192,12 +190,22 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
       <LoadingModal open={isLoading} description={loadingMessage || "Guardando..."} />
 
       {view === "summary" ? (
-        <div className="grid grid-cols-[1.3fr_1fr] gap-2 sm:flex sm:gap-3">
+        <div
+          className={
+            player
+              ? "grid grid-cols-[1.2fr_1fr] gap-3 [&_a]:h-11 [&_a]:rounded-xl [&_button]:h-11 [&_button]:rounded-xl"
+              : "grid grid-cols-[1.3fr_1fr] gap-2 sm:flex sm:gap-3"
+          }
+        >
           <DigitalMembershipCard
             profile={profile}
-            triggerClassName={`${profileActionClassName} text-foreground`}
+            triggerClassName={`${profileActionClassName} ${player ? "border-transparent bg-[#073779] text-white hover:bg-[#12488f] hover:text-white" : "text-foreground"}`}
           />
-          <Button asChild className={profileActionClassName}>
+          <Button
+            asChild
+            variant={player ? "outline" : "default"}
+            className={profileActionClassName}
+          >
             <Link href="/account?section=personal">
               <Pencil aria-hidden="true" />
               Editar datos
@@ -291,52 +299,38 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
       ) : null}
 
       {view === "summary" && player ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Trophy className="text-primary size-5" />
-              Resumen del jugador
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3">
-            {attendance?.lastAttendanceRival ? (
-              <p className="flex items-center gap-2 text-sm">
-                <StreakFlame active={attendance.currentStreak > 0} className="size-5" />
-                Última asistencia: vs {attendance.lastAttendanceRival}
+        <Card className="rounded-2xl">
+          <CardContent className="grid gap-3 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-sm font-semibold">
+                <CalendarDays className="text-primary size-4" aria-hidden="true" />
+                Asistencia {attendance?.seasonYear}
+              </h2>
+              <strong className="text-primary">
+                {attendance?.totalMatches
+                  ? formatPercent(attendance.attendanceRate)
+                  : "—"}
+              </strong>
+            </div>
+            <div className="text-muted-foreground grid gap-1 text-sm">
+              <p>
+                {attendance?.totalMatches
+                  ? `${attendance.attendedMatches} de ${attendance.totalMatches} partidos`
+                  : "Sin registros"}
+                {attendance?.seasonStartDate
+                  ? ` desde el ${formatDate(attendance.seasonStartDate)}`
+                  : ""}
               </p>
-            ) : null}
+              {attendance?.lastAttendanceRival ? (
+                <p>Última asistencia vs. {attendance.lastAttendanceRival}</p>
+              ) : null}
+            </div>
             {player.dni || birthDate ? (
-              <p className="text-muted-foreground flex flex-wrap gap-3 text-sm">
+              <p className="text-muted-foreground flex flex-wrap gap-3 border-t pt-3 text-sm">
                 {player.dni ? <span>DNI {player.dni}</span> : null}
                 {birthDate ? <span>Nacimiento {formatDate(birthDate)}</span> : null}
               </p>
             ) : null}
-            <div className="mx-auto grid w-full max-w-2xl grid-cols-2 gap-3">
-              <MetricCard
-                icon={Percent}
-                label="Asistencia"
-                value={
-                  attendance?.totalMatches
-                    ? formatPercent(attendance.attendanceRate)
-                    : "—"
-                }
-                detail={
-                  attendance?.totalMatches
-                    ? `${attendance.attendedMatches}/${attendance.totalMatches} partidos`
-                    : "Sin registros"
-                }
-              />
-              <MetricCard
-                icon={CircleDot}
-                label="Temporada"
-                value={String(attendance?.seasonYear ?? "—")}
-                detail={
-                  attendance?.seasonStartDate
-                    ? `Desde ${formatDate(attendance.seasonStartDate)}`
-                    : "—"
-                }
-              />
-            </div>
           </CardContent>
         </Card>
       ) : null}
@@ -562,29 +556,6 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
         </>
       ) : null}
     </section>
-  );
-}
-
-function MetricCard({
-  detail,
-  icon: Icon,
-  label,
-  value,
-}: {
-  detail: string;
-  icon: LucideIcon;
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="bg-muted/40 grid content-between gap-2 rounded-md border p-3 sm:p-4">
-      <div className="text-muted-foreground flex min-w-0 items-start gap-2 text-xs font-medium">
-        <Icon className="size-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0">{label}</span>
-      </div>
-      <p className="text-2xl leading-none font-semibold sm:text-3xl">{value}</p>
-      <p className="text-muted-foreground text-xs leading-snug">{detail}</p>
-    </div>
   );
 }
 
