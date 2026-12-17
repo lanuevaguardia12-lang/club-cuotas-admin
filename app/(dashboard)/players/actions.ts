@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { PREFERRED_FEET } from "@/lib/preferred-foot";
 
 import { userToAuditActor } from "@/lib/audit";
 import { assertPermission } from "@/lib/auth/roles";
@@ -21,6 +22,7 @@ const playerSchema = z.object({
   email: z.string().trim().email("Ingresá un email válido.").optional().or(z.literal("")),
   category: z.string().trim().max(80).optional(),
   dni: z.string().trim().max(20).optional(),
+  preferredFoot: z.enum([...PREFERRED_FEET, ""]).optional(),
   jerseyNumber: z.string().trim().max(4).optional(),
   profilePhotoDataUrl: z
     .string()
@@ -79,6 +81,7 @@ export async function savePlayer(input: unknown) {
   }
 
   revalidatePath("/players");
+  revalidatePath("/players/[playerId]", "page");
   revalidatePath("/account");
   revalidatePath("/squad");
   revalidatePath("/player-of-match");

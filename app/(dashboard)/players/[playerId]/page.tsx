@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { PlayerSportsCard } from "@/components/players/sports/player-sports-card";
+import { logServerError } from "@/lib/log-server-error";
 import { assertPermission, hasPermission } from "@/lib/auth/roles";
 import { getCurrentUser } from "@/lib/auth/session";
 import { notFound } from "next/navigation";
@@ -80,6 +83,10 @@ export default async function PlayerPage({ params, searchParams }: PlayerPagePro
   const encodedPlayerId = encodeURIComponent(profile.id);
   const currentPeriod = getCurrentPeriod();
   const currentMonth = profile.months.find((month) => month.period === currentPeriod);
+  const sports = service.getPlayerSportsProfile(profile.id).catch((error) => {
+    logServerError("player.sports_profile_failed", error);
+    return {};
+  });
   const [accountStatement, paymentReceipts] = await Promise.all([
     service.getPlayerAccountStatement(profile.id).catch(() => null),
     hasPermission(user, "payments:manage")
@@ -97,13 +104,13 @@ export default async function PlayerPage({ params, searchParams }: PlayerPagePro
           </NavigationLink>
         </Button>
 
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <Suspense fallback={<p role="status">Cargando ficha deportiva…</p>}>
+          <PlayerSportsCard name={profile.name} sports={sports} />
+        </Suspense>
+
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="text-muted-foreground text-sm font-medium">Ficha de jugador</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-              {profile.name}
-            </h1>
-            <div className="text-muted-foreground mt-3 flex flex-wrap items-center gap-3 text-sm">
+            <div className="text-muted-foreground flex flex-wrap items-center gap-3 text-sm">
               <span>{profile.category}</span>
               <span className="bg-border h-4 w-px" aria-hidden="true" />
               <span className="inline-flex items-center gap-1.5">

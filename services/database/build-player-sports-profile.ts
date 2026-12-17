@@ -1,0 +1,54 @@
+import type { LeagueFixtureMatch } from "@/types/fixture";
+import type { PlayerOfMatchData } from "@/types/player-of-match";
+import type { PlayerSportsProfile } from "@/types/players";
+import { countPlayerGoals } from "@/services/database/count-player-goals";
+import {
+  buildPlayerAttendanceSummary,
+  buildPlayerPhotoMap,
+  canonicalizeMatchRecordsPlayers,
+  countPlayerOfMatchWins,
+  normalizeClubPlayerName,
+  type AccountProfileRecord,
+  type MatchRecord,
+  type PlayerRecord,
+} from "@/services/database/record-codecs";
+
+interface SportsSources {
+  roster: PlayerRecord[];
+  sheetMatches: MatchRecord[];
+  adjustedFixtureMatches: LeagueFixtureMatch[];
+  accountProfiles: AccountProfileRecord[];
+  data: Pick<PlayerOfMatchData, "matches">;
+}
+
+/** Use registered attendance for streaks, independently of the selected fee year. */
+export function buildPlayerSportsProfile(
+  playerId: string,
+  { roster, sheetMatches, adjustedFixtureMatches, accountProfiles, data }: SportsSources,
+): PlayerSportsProfile {
+  const player = roster.find((candidate) => candidate.id === playerId);
+  if (!player) return {};
+
+  const attendance = buildPlayerAttendanceSummary(
+    player,
+    canonicalizeMatchRecordsPlayers(sheetMatches, roster),
+  );
+  const photos = buildPlayerPhotoMap([player.name], accountProfiles, [player]);
+  const decided = data.matches.filter(
+    (match) =>
+      match.votingStatus === "closed" &&
+      match.results.some((result) => result.points > 0),
+  );
+
+  return {
+    jerseyNumber: player.jerseyNumber,
+    position: player.position,
+    preferredFoot: player.preferredFoot,
+    photo: photos.get(normalizeClubPlayerName(player.name)),
+    played: attendance.totalMatches ? attendance.attendedMatches : undefined,
+    bestStreak: attendance.totalMatches ? attendance.bestStreak : undefined,
+    currentStreak: attendance.totalMatches ? attendance.currentStreak : undefined,
+    mvps: decided.length ? countPlayerOfMatchWins(player, decided) : undefined,
+    goals: countPlayerGoals(player, roster, adjustedFixtureMatches),
+  };
+}

@@ -1,0 +1,217 @@
+@font-face {
+  font-family: "Club Anton";
+  src: url("./anton.woff2") format("woff2");
+  font-display: swap;
+}
+.card {
+  --display: "Club Anton", Impact, sans-serif;
+  --line: 1px solid #ffffff2b;
+  color: white;
+  overflow: hidden;
+  border-radius: 16px;
+  padding-bottom: clamp(14px, 2vw, 28px);
+  background: linear-gradient(155deg, #051931, #113b75 40%, #041b38);
+}
+.stage {
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  height: clamp(216px, min(82vw, 41svh), 420px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 62% 88%, #3182c6, #0b438a 47%, transparent 85%),
+    linear-gradient(115deg, #051b43, #0b376d);
+}
+.stage span {
+  position: absolute;
+  top: 9%;
+  transform: skew(-8deg) scaleX(1.16);
+  letter-spacing: 0.012em;
+  text-transform: uppercase;
+  background: linear-gradient(#d0e8ff4a 5%, #7caef20a 95%);
+  background-clip: text;
+  color: transparent;
+  font: 400 1rem/1 var(--display);
+  user-select: none;
+  z-index: -1;
+}
+.stage img {
+  position: absolute;
+  width: 100%;
+  object-fit: contain;
+}
+.portrait {
+  bottom: 0;
+  height: 96%;
+  mask-image: radial-gradient(ellipse 49% 71% at 50% 54%, black 70%, transparent 100%);
+}
+.crest {
+  top: 26%;
+  height: 56%;
+  filter: drop-shadow(0 12px 22px #041b3870);
+}
+.board {
+  position: relative;
+  max-width: 1020px;
+  text-align: center;
+  background: linear-gradient(130deg, #071a36, #020f25);
+  box-shadow: 0 14px 45px #00102636;
+  padding: 22px 10px 0;
+  width: 94%;
+  margin: -16px auto 0;
+}
+.board::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(100deg, #0986da 0 49.8%, #61d4ff 50%);
+}
+.board h1 {
+  font: 400 clamp(36px, 11.5vw, 56px)/1.14 var(--display);
+  text-transform: uppercase;
+  word-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  margin-bottom: clamp(16px, 2.3svh, 26px);
+}
+.board dl {
+  --space: clamp(14px, 2.2svh, 22px);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-top: var(--line);
+}
+.board dl > div {
+  grid-column: span 2;
+  margin-block: var(--space);
+  padding-inline: 3px;
+}
+.board dl > div + div {
+  border-left: var(--line);
+}
+.board dt {
+  color: #c0d8f4;
+  font-size: clamp(10px, 2.8vw, 13px);
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.board dd {
+  display: grid;
+  place-items: center;
+  color: #ffd35b;
+  margin-top: 9px;
+  font: 400 clamp(32px, 9vw, 48px)/1.1 var(--display);
+}
+.board .facts > .trait {
+  grid-column: span 3;
+}
+.trait dd {
+  gap: 7px;
+  color: white;
+  line-height: 1.2;
+  font-family: inherit;
+  font-size: clamp(13px, 3.55vw, 16px);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.trait svg {
+  width: auto;
+  height: clamp(40px, min(12.5vw, 7svh), 64px);
+  color: #61d4ff;
+}
+.awards dd {
+  font-size: clamp(25px, 6vw, 36px);
+}
+@media (max-width: 730px), (max-height: 510px) {
+  .board .facts > div:nth-child(4) {
+    border-left: 0;
+  }
+  .facts::after {
+    content: "";
+    grid-area: 2 / 1 / 3 / -1;
+    border-top: var(--line);
+    pointer-events: none;
+  }
+  .board .facts > .trait {
+    grid-row: 2;
+  }
+  .board .facts > .trait:nth-child(4) {
+    grid-column: 1 / 4;
+  }
+  .board .facts > .trait:last-child {
+    grid-column: 4 / 7;
+  }
+  .awards dt {
+    min-height: 2.6em;
+    display: grid;
+    place-items: center;
+  }
+}
+@media (min-width: 731px) and (min-height: 511px) {
+  .stage {
+    height: clamp(285px, 44svh, 580px);
+  }
+  .board {
+    width: 90%;
+    padding: clamp(22px, 2.2vw, 34px) 3% 0;
+    margin-top: -24px;
+  }
+  .board h1 {
+    font-size: clamp(40px, 4.4vw, 68px);
+  }
+  .board .facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 1.5fr 1.15fr;
+  }
+  .board .facts > div,
+  .board .facts > .trait {
+    grid-column: auto;
+  }
+  .board dt {
+    font-size: clamp(11px, 1vw, 14px);
+  }
+  .facts > div:not(.trait) dd {
+    height: calc(clamp(46px, 5vw, 62px) + 27px);
+    font-size: clamp(42px, 4.6vw, 62px);
+  }
+  .trait svg {
+    height: clamp(46px, 5vw, 62px);
+  }
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  .card {
+    display: grid;
+    grid-template-columns: 40% 60%;
+    padding: 0;
+  }
+  .stage {
+    height: 100%;
+  }
+  .board {
+    margin: 0;
+    width: 100%;
+    padding: 12px 6px 0;
+  }
+  .board h1 {
+    font-size: clamp(24px, 4.4vw, 38px);
+    margin-bottom: 10px;
+  }
+  .board dl {
+    --space: 8px;
+  }
+  .board dt {
+    font-size: 10px;
+  }
+  .board dd {
+    margin-top: 4px;
+  }
+  .board .trait dd {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .awards dd {
+    font-size: 23px;
+  }
+}

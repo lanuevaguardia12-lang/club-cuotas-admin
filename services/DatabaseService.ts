@@ -258,6 +258,10 @@ export class DatabaseService implements IDataService {
     return this.engine.getExportData(dataset);
   }
 
+  getPlayerSportsProfile(playerId: string) {
+    return this.engine.getPlayerSportsProfile(playerId);
+  }
+
   getPlayerProfile(playerId: string, year?: number) {
     return this.engine.getPlayerProfile(playerId, year);
   }

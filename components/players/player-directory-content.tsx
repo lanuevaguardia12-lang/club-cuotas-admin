@@ -1,5 +1,7 @@
 "use client";
 
+import { resizeProfilePhoto } from "@/lib/resize-profile-photo";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Camera,
@@ -20,6 +22,7 @@ import { useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
+import { PREFERRED_FEET } from "@/lib/preferred-foot";
 
 import {
   deletePlayer,
@@ -48,6 +51,7 @@ const playerSchema = z.object({
   email: z.string().trim().email("Ingresá un email válido.").optional().or(z.literal("")),
   category: z.string().trim().max(80).optional(),
   dni: z.string().trim().max(20).optional(),
+  preferredFoot: z.enum([...PREFERRED_FEET, ""]).optional(),
   jerseyNumber: z.string().trim().max(4).optional(),
   profilePhotoDataUrl: z
     .string()
@@ -156,6 +160,7 @@ export function PlayerDirectoryContent({
       email: player.email,
       category: player.category,
       dni: player.dni,
+      preferredFoot: player.preferredFoot ?? "",
       jerseyNumber: player.jerseyNumber,
       profilePhotoDataUrl: getPlayerPhotoUrl(player, playerProfilePhotos),
       birthDate: player.birthDate,
@@ -181,7 +186,7 @@ export function PlayerDirectoryContent({
     setLoadingMessage("Procesando foto...");
 
     try {
-      const dataUrl = await resizeImage(file);
+      const dataUrl = await resizeProfilePhoto(file);
       setValue("profilePhotoDataUrl", dataUrl, { shouldDirty: true });
     } catch {
       setMessage("No se pudo cargar la foto.");
@@ -417,6 +422,21 @@ export function PlayerDirectoryContent({
                   type="date"
                   className="border-input bg-background focus:ring-ring h-10 rounded-md border px-3 text-sm outline-none focus:ring-2"
                 />
+              </Field>
+
+              <Field label="Pie hábil" error={errors.preferredFoot?.message}>
+                <select
+                  {...register("preferredFoot")}
+                  disabled={!canWrite}
+                  className="border-input bg-background focus:ring-ring h-10 rounded-md border px-3 text-sm outline-none focus:ring-2"
+                >
+                  <option value="">Sin especificar</option>
+                  {PREFERRED_FEET.map((foot) => (
+                    <option key={foot} value={foot}>
+                      {foot}
+                    </option>
+                  ))}
+                </select>
               </Field>
 
               <Field label="Posición" error={errors.position?.message}>
@@ -772,6 +792,7 @@ function getDefaultValues(): PlayerFormValues {
     email: "",
     category: "Plantel",
     dni: "",
+    preferredFoot: "",
     jerseyNumber: "",
     profilePhotoDataUrl: "",
     birthDate: "",
@@ -800,46 +821,4 @@ function normalize(value: string) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .trim();
-}
-
-async function resizeImage(file: File) {
-  const dataUrl = await readFileAsDataUrl(file);
-  const image = await loadImage(dataUrl);
-  const canvas = document.createElement("canvas");
-  const size = 256;
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-
-  if (!context) {
-    throw new Error("Canvas no disponible.");
-  }
-
-  const scale = Math.max(size / image.width, size / image.height);
-  const width = image.width * scale;
-  const height = image.height * scale;
-  const x = (size - width) / 2;
-  const y = (size - height) / 2;
-
-  context.drawImage(image, x, y, width, height);
-
-  return canvas.toDataURL("image/jpeg", 0.78);
-}
-
-function readFileAsDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
-function loadImage(src: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = reject;
-    image.src = src;
-  });
 }

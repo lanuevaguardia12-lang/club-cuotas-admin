@@ -1,4 +1,5 @@
 import "server-only";
+import { parsePreferredFoot, type PreferredFoot } from "@/lib/preferred-foot";
 
 import { getFeeCalculatorHistoryStartPeriod } from "@/lib/fee-calculator/get-history-start-period";
 import { findRefundPercent } from "@/lib/fee-calculator/find-refund-percent";
@@ -125,6 +126,7 @@ export interface PlayerRecord {
   name: string;
   category: string;
   dni: string;
+  preferredFoot?: PreferredFoot;
   jerseyNumber: string;
   profilePhotoDataUrl: string;
   birthDate: string;
@@ -301,6 +303,7 @@ export const playerDirectoryHeaders = [
   "email",
   "categoria",
   "dni",
+  "pie_habil",
   "numero_camiseta",
   "foto_perfil",
   "fecha_nacimiento",
@@ -413,6 +416,7 @@ export function mapRowsToPlayers(rows: unknown[][]): PlayerRecord[] {
       category:
         pick(record, ["categoria", "category", "division", "equipo"]) || "Sin categoria",
       dni: pick(record, ["dni", "documento", "document_number", "numero_documento"]),
+      preferredFoot: parsePreferredFoot(pick(record, ["pie_habil"])),
       jerseyNumber: pick(record, [
         "numero_camiseta",
         "camiseta",
@@ -519,6 +523,7 @@ export function mapRowsToPlayerDirectoryItems(rows: unknown[][]): PlayerDirector
         category:
           pick(record, ["categoria", "category", "division", "equipo"]) || "Plantel",
         dni: pick(record, ["dni", "documento", "document_number", "numero_documento"]),
+        preferredFoot: parsePreferredFoot(pick(record, ["pie_habil"])),
         jerseyNumber: pick(record, [
           "numero_camiseta",
           "camiseta",
@@ -559,7 +564,7 @@ export function mapRowsToPlayerDirectoryItems(rows: unknown[][]): PlayerDirector
         updatedAt,
       } satisfies PlayerDirectoryItem;
     })
-    .filter((player): player is PlayerDirectoryItem => Boolean(player))
+    .filter((player) => player !== null)
     .sort((left, right) => left.name.localeCompare(right.name, "es"));
 }
 
@@ -963,6 +968,7 @@ export function normalizePlayerInput(
     email: input.email?.trim() ?? existing?.email ?? "",
     category: input.category?.trim() || existing?.category || "Plantel",
     dni: input.dni?.trim() ?? existing?.dni ?? "",
+    preferredFoot: input.preferredFoot ?? existing?.preferredFoot ?? "",
     jerseyNumber: input.jerseyNumber?.trim() ?? existing?.jerseyNumber ?? "",
     profilePhotoDataUrl:
       input.profilePhotoDataUrl === undefined
@@ -1013,6 +1019,7 @@ export function buildPlayerDirectoryWritableRow(
     documento: player.dni,
     document_number: player.dni,
     numero_documento: player.dni,
+    pie_habil: player.preferredFoot ?? "",
     numero_camiseta: player.jerseyNumber,
     camiseta: player.jerseyNumber,
     dorsal: player.jerseyNumber,
@@ -2401,7 +2408,7 @@ function buildPlayerOfMatchPhotoMap(
   );
 }
 
-function buildPlayerPhotoMap(
+export function buildPlayerPhotoMap(
   playerNames: string[],
   accountProfiles: AccountProfileRecord[],
   players: PlayerRecord[] = [],
@@ -2603,7 +2610,7 @@ export function canonicalizeMatchRecordsPlayers(
   });
 }
 
-function createMatchPlayerNameResolver(playerRecords: PlayerRecord[]) {
+export function createMatchPlayerNameResolver(playerRecords: PlayerRecord[]) {
   const candidatesByKey = buildMatchPlayerCandidatesByKey(playerRecords);
 
   return (value: string) => {

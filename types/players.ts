@@ -1,3 +1,4 @@
+import type { PreferredFoot } from "@/lib/preferred-foot";
 import type { DataSourceState } from "@/types/dashboard";
 
 export type PlayerDirectoryStatus = "active" | "inactive";
@@ -9,6 +10,7 @@ export interface PlayerDirectoryItem {
   email: string;
   category: string;
   dni: string;
+  preferredFoot?: PreferredFoot;
   jerseyNumber: string;
   profilePhotoDataUrl: string;
   birthDate: string;
@@ -38,6 +40,7 @@ export interface UpsertPlayerInput {
   email?: string;
   category?: string;
   dni?: string;
+  preferredFoot?: PreferredFoot;
   jerseyNumber?: string;
   profilePhotoDataUrl?: string;
   birthDate?: string;
@@ -45,4 +48,16 @@ export interface UpsertPlayerInput {
   secondPosition?: string;
   notes?: string;
   status?: PlayerDirectoryStatus;
+}
+
+export interface PlayerSportsProfile {
+  jerseyNumber?: string;
+  position?: string;
+  preferredFoot?: PreferredFoot;
+  photo?: string;
+  played?: number;
+  goals?: number;
+  mvps?: number;
+  bestStreak?: number;
+  currentStreak?: number;
 }

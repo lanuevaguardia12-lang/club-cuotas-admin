@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 type ServerEvent =
+  | "player.sports_profile_failed"
   | "account.attendance_snapshot_failed"
   | "cash-flow.save_failed"
   | "cash-flow.delete_failed"

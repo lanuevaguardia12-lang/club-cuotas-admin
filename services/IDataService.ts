@@ -60,7 +60,11 @@ import type {
   SubmitPlayerOfMatchVoteInput,
   UpdatePlayerOfMatchMatchInput,
 } from "@/types/player-of-match";
-import type { PlayerDirectoryData, UpsertPlayerInput } from "@/types/players";
+import type {
+  PlayerDirectoryData,
+  PlayerSportsProfile,
+  UpsertPlayerInput,
+} from "@/types/players";
 import type { AppSettingsData, UpdateAppSettingsInput } from "@/types/settings";
 import type { TeamsData, UpsertTeamProfileInput } from "@/types/teams";
 import type {
@@ -124,6 +128,7 @@ export interface IDataService {
   ): Promise<void>;
   updateFeeRefundPolicy(input: UpdateFeeRefundPolicyInput): Promise<void>;
   getExportData(dataset: ExportDataset): Promise<ExportData>;
+  getPlayerSportsProfile(playerId: string): Promise<PlayerSportsProfile>;
   getPlayerProfile(playerId: string, year?: number): Promise<PlayerProfile | null>;
   getPlayerAccountStatement(playerId: string): Promise<PlayerAccountStatement>;
   updatePlayerFeeStatus(input: UpdatePlayerFeeStatusInput): Promise<void>;

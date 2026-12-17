@@ -1,3 +1,4 @@
+import { buildPlayerSportsProfile } from "@/services/database/build-player-sports-profile";
 import { getProfileCacheIdentity } from "@/services/database/profile-cache-identity";
 import { getCachedAccountProfile } from "@/services/database/get-cached-account-profile";
 import { loadAccountProfile } from "@/services/database/load-account-profile";
@@ -1955,6 +1956,87 @@ export class ClubOperations {
     return;
   }
 
+  async getPlayerSportsProfile(playerId: string) {
+    const sources = await this.loadMatchData(new Date().toISOString(), "");
+    return buildPlayerSportsProfile(playerId, sources);
+  }
+
+  private async loadMatchData(
+    cachedAt: string,
+    voterUserId: string,
+    voterPlayerId?: string,
+  ) {
+    const [
+      sheetMatches,
+      fixtureMatches,
+      votes,
+      accountProfiles,
+      playerRows,
+      overrides,
+      fixtureOverrides,
+    ] = await Promise.all([
+      this.readPlayerOfMatchMatches(),
+      getLeagueClubMatchesForYear().catch(() => []),
+      this.readPlayerOfMatchVotes(),
+      this.readAccountProfiles().catch(() => []),
+      this.readPlayerDirectoryRows().catch(() => []),
+      this.readPlayerOfMatchOverrides(),
+      this.getFixtureMatchScheduleOverrides(),
+    ]);
+    const adjustedFixtureMatches = applyFixtureMatchScheduleOverrides(
+      fixtureMatches,
+      fixtureOverrides,
+    );
+    const roster = mapRowsToPlayers(playerRows);
+    const players = roster.filter((player) => !isDroppedPlayer(player));
+    const matches = canonicalizeMatchRecordsPlayers(
+      applyPlayerOfMatchOverrides(
+        mergePlayerOfMatchMatches(sheetMatches, adjustedFixtureMatches),
+        overrides,
+      ),
+      players,
+    );
+    const currentProfile = accountProfiles.find(
+      (profile) => profile.userId === voterUserId,
+    );
+    const currentPlayerLookupKeys = buildPlayerLookupKeys(
+      voterPlayerId,
+      voterUserId,
+      currentProfile?.name,
+      currentProfile?.username,
+    );
+    const currentPlayer = players.find((player) =>
+      playerMatchesLookup(player, currentPlayerLookupKeys),
+    );
+    const voterLookupKeys = buildPlayerLookupKeys(
+      voterUserId,
+      voterPlayerId,
+      currentProfile?.name,
+      currentProfile?.username,
+      currentPlayer?.id,
+      currentPlayer?.name,
+      currentPlayer?.email,
+      currentPlayer?.phone,
+    );
+    const voterVotes = votes.filter((vote) =>
+      isPlayerOfMatchVoteFromVoter(vote, voterLookupKeys),
+    );
+
+    const data = buildPlayerOfMatchData({
+      accountProfiles,
+      cachedAt,
+      currentPlayerId: voterPlayerId,
+      currentUserId: voterUserId,
+      matches,
+      players,
+      revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
+      status: matches.length === 0 ? "empty" : "ready",
+      votes,
+      voterVotes,
+    });
+    return { data, roster, sheetMatches, adjustedFixtureMatches, accountProfiles };
+  }
+
   async getPlayerOfMatchData(
     voterUserId: string,
     voterPlayerId?: string,
@@ -1962,75 +2044,8 @@ export class ClubOperations {
     const cachedAt = new Date().toISOString();
 
     try {
-      const [
-        sheetMatches,
-        fixtureMatches,
-        votes,
-        accountProfiles,
-        playerRows,
-        overrides,
-        fixtureOverrides,
-      ] = await Promise.all([
-        this.readPlayerOfMatchMatches(),
-        getLeagueClubMatchesForYear().catch(() => []),
-        this.readPlayerOfMatchVotes(),
-        this.readAccountProfiles().catch(() => []),
-        this.readPlayerDirectoryRows().catch(() => []),
-        this.readPlayerOfMatchOverrides(),
-        this.getFixtureMatchScheduleOverrides(),
-      ]);
-      const adjustedFixtureMatches = applyFixtureMatchScheduleOverrides(
-        fixtureMatches,
-        fixtureOverrides,
-      );
-      const players = mapRowsToPlayers(playerRows).filter(
-        (player) => !isDroppedPlayer(player),
-      );
-      const matches = canonicalizeMatchRecordsPlayers(
-        applyPlayerOfMatchOverrides(
-          mergePlayerOfMatchMatches(sheetMatches, adjustedFixtureMatches),
-          overrides,
-        ),
-        players,
-      );
-      const currentProfile = accountProfiles.find(
-        (profile) => profile.userId === voterUserId,
-      );
-      const currentPlayerLookupKeys = buildPlayerLookupKeys(
-        voterPlayerId,
-        voterUserId,
-        currentProfile?.name,
-        currentProfile?.username,
-      );
-      const currentPlayer = players.find((player) =>
-        playerMatchesLookup(player, currentPlayerLookupKeys),
-      );
-      const voterLookupKeys = buildPlayerLookupKeys(
-        voterUserId,
-        voterPlayerId,
-        currentProfile?.name,
-        currentProfile?.username,
-        currentPlayer?.id,
-        currentPlayer?.name,
-        currentPlayer?.email,
-        currentPlayer?.phone,
-      );
-      const voterVotes = votes.filter((vote) =>
-        isPlayerOfMatchVoteFromVoter(vote, voterLookupKeys),
-      );
-
-      return buildPlayerOfMatchData({
-        accountProfiles,
-        cachedAt,
-        currentPlayerId: voterPlayerId,
-        currentUserId: voterUserId,
-        matches,
-        players,
-        revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
-        status: matches.length === 0 ? "empty" : "ready",
-        votes,
-        voterVotes,
-      });
+      const { data } = await this.loadMatchData(cachedAt, voterUserId, voterPlayerId);
+      return data;
     } catch (error) {
       const serviceError = normalizeDatabaseError(error);
 
