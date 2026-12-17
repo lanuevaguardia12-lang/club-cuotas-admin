@@ -11,8 +11,7 @@ import {
   Sheet,
   SheetClose,
   SheetContent,
-  SheetDescription,
-  SheetTitle,
+  SheetHeading,
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { roleLabels } from "@/lib/auth/roles";
@@ -86,12 +85,9 @@ export function ProfileMenu({ user }: ProfileMenuProps) {
         </Button>
       </SheetTrigger>
       <SheetContent side="right" className="flex w-[min(88vw,360px)] flex-col gap-0 p-0">
-        <div className="border-border border-b px-5 py-6 pr-14">
-          <SheetTitle>Mi cuenta</SheetTitle>
-          <SheetDescription className="mt-1">
-            {user.name} · {roleLabels[user.role]}
-          </SheetDescription>
-        </div>
+        <SheetHeading title="Mi cuenta">
+          {user.name} · {roleLabels[user.role]}
+        </SheetHeading>
 
         <nav aria-label="Opciones de cuenta" className="grid gap-1 p-3">
           <SheetClose asChild>

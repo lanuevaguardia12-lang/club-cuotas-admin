@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import {
   CalendarDays,
   CircleDot,
@@ -90,17 +91,11 @@ export default async function ShirtTrackingPage() {
 
   return (
     <main className="grid gap-6">
-      <header>
-        <p className="text-muted-foreground text-sm font-medium">Operativo</p>
-        <h1 className="mt-2 flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-          <Shirt className="text-primary size-7" aria-hidden="true" />
-          Seguimiento de camisetas
-        </h1>
-        <p className="text-muted-foreground mt-2 max-w-3xl text-sm">
-          Rotación de camiseta y pelotas según la lista madre de jugadores y los
-          convocados del próximo partido.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow="Plantel"
+        title="Seguimiento de camisetas"
+        description="Rotación de camisetas y pelotas según el plantel y la próxima convocatoria."
+      />
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard

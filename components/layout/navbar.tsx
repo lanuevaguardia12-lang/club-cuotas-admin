@@ -1,6 +1,7 @@
 "use client";
 
-import { Menu, Search } from "lucide-react";
+import { Menu } from "lucide-react";
+import { getVisibleNavigationItems } from "@/utils/navigation";
 import { useState } from "react";
 
 import { BrandMark } from "@/components/brand/brand-mark";
@@ -19,13 +20,13 @@ interface NavbarProps {
 
 export function Navbar({ user }: NavbarProps) {
   const { settings } = useAppSettings();
-  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="border-border bg-card/95 sticky top-0 z-30 border-b backdrop-blur">
-      <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
-        {user.role === "admin" ? (
-          <Sheet open={adminMenuOpen} onOpenChange={setAdminMenuOpen}>
+    <header className="club-topbar sticky top-0 z-30">
+      <div className="flex h-16 items-center gap-2 px-3 min-[375px]:gap-3 min-[375px]:px-4 sm:px-6 lg:px-8">
+        {getVisibleNavigationItems(user).length > 5 ? (
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
               <Button
                 type="button"
@@ -42,7 +43,7 @@ export function Navbar({ user }: NavbarProps) {
               <Sidebar
                 user={user}
                 className="h-full"
-                onNavigate={() => setAdminMenuOpen(false)}
+                onNavigate={() => setMenuOpen(false)}
               />
             </SheetContent>
           </Sheet>
@@ -53,15 +54,16 @@ export function Navbar({ user }: NavbarProps) {
             className="size-9 rounded-full"
             alt={`Escudo de ${settings.clubName}`}
           />
-          <span className="truncate text-sm font-semibold">{settings.clubName}</span>
+          <span className="truncate text-xs font-semibold min-[360px]:text-sm">
+            {settings.clubName}
+          </span>
         </div>
 
-        <div className="border-input bg-background text-muted-foreground hidden min-w-0 flex-1 items-center gap-2 rounded-md border px-3 py-2 text-sm md:flex">
-          <Search className="size-4" aria-hidden="true" />
-          <span>Buscar...</span>
-        </div>
+        <span className="hidden text-sm font-semibold text-white/80 lg:block">
+          {user.name}
+        </span>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1 min-[375px]:gap-2">
           <ThemeToggle />
           <NotificationBell user={user} hydrateDelayMs={1200} />
           <ProfileMenu user={user} />

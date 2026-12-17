@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { AlertTriangle, CheckCircle2, Clock3, Send, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -60,19 +61,13 @@ export default async function FeeTrackingPage({ searchParams }: FeeTrackingPageP
 
   return (
     <main className="grid gap-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-muted-foreground text-sm font-medium">Cuotas</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-            Seguimiento de cuotas
-          </h1>
-          <p className="text-muted-foreground mt-2 max-w-3xl text-sm">
-            Estado del mes, notificaciones de cuota vencida y bot de WhatsApp para
-            jugadores pendientes.
-          </p>
-        </div>
+      <SectionHeader
+        eyebrow="Finanzas"
+        title="Seguimiento de cuotas"
+        description="Revisá las cuotas del mes y enviá recordatorios a quienes tienen pagos pendientes."
+      >
         <DashboardPeriodSelector period={dashboard.period} />
-      </header>
+      </SectionHeader>
 
       {unpaidMonths.length ? (
         <section

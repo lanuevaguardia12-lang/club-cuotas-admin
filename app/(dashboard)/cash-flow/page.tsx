@@ -1,4 +1,5 @@
-import { Database, WalletCards } from "lucide-react";
+import { SectionHeader } from "@/components/layout/section-header";
+import { WalletCards } from "lucide-react";
 
 import { CashFlowContent } from "@/components/cash-flow/cash-flow-content";
 import { assertPermission, hasPermission } from "@/lib/auth/roles";
@@ -29,34 +30,12 @@ export default async function CashFlowPage({
 
   return (
     <main className="grid gap-6">
-      <header className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-sm font-medium">Finanzas</p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-normal sm:text-3xl">
-              Cash Flow
-            </h1>
-            <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-              Ingresos, gastos, balance y saldo calculados desde el servicio central.
-            </p>
-          </div>
-          <div className="border-border bg-card flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <Database className="text-muted-foreground size-4" aria-hidden="true" />
-            <span className="font-medium">{cashFlow.source.provider}</span>
-            <span
-              className={
-                cashFlow.source.status === "ready"
-                  ? "text-primary"
-                  : cashFlow.source.status === "empty"
-                    ? "text-muted-foreground"
-                    : "text-destructive"
-              }
-            >
-              {cashFlow.source.status}
-            </span>
-          </div>
-        </div>
-      </header>
+      <SectionHeader
+        eyebrow="Finanzas"
+        title="Cash Flow"
+        status={cashFlow.source.status}
+        description="Ingresos, gastos, balance y saldo del club."
+      />
 
       <CashFlowContent
         canWrite={hasPermission(user, "cash-flow:write")}

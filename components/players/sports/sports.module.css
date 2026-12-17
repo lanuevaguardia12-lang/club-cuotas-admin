@@ -1,15 +1,5 @@
-@font-face {
-  font-family: "Club Anton";
-  src: url("./anton.woff2") format("woff2");
-  font-display: swap;
-}
-
 .card,
 .personal {
-  --display: "Club Anton", Impact, sans-serif;
-  --navy: #041b3c;
-  --gold: #ffd362;
-  --ice: #72d6ff;
   --gutter: 16px;
   --line: 1px solid #d8ecff38;
   display: grid;
@@ -17,7 +7,7 @@
   color: white;
   border-radius: 20px;
   overflow: hidden;
-  background: var(--navy);
+  background: var(--club-navy);
   isolation: isolate;
 }
 
@@ -30,9 +20,15 @@
   align-items: end;
   min-height: clamp(224px, min(66vw, 32svh), 340px);
   background:
-    linear-gradient(180deg, #041b3c 0%, #03205345 28%, #0252a226 60%, var(--navy) 100%),
+    linear-gradient(
+      180deg,
+      #041b3c 0%,
+      #03205345 28%,
+      #0252a226 60%,
+      var(--club-navy) 100%
+    ),
     radial-gradient(ellipse at 46% 54%, #076dcc85, transparent 64%),
-    url("/brand/estadio.webp") center 43% / cover;
+    var(--club-stadium) center 43% / cover;
   isolation: isolate;
 }
 .surname {
@@ -44,7 +40,7 @@
   background: linear-gradient(#bce3ff65, #90c9ff0a);
   background-clip: text;
   color: transparent;
-  font: 400 1rem/1 var(--display);
+  font: 400 1rem/1 var(--club-display);
   user-select: none;
   pointer-events: none;
   z-index: -2;
@@ -77,7 +73,7 @@
   width: 100%;
   text-align: center;
   padding: 1.4em 12px 0;
-  font: 400 clamp(35px, 10.6vw, 56px)/1.12 var(--display);
+  font: 400 clamp(35px, 10.6vw, 56px)/1.12 var(--club-display);
   overflow-wrap: anywhere;
   word-spacing: 0.03em;
   text-transform: uppercase;
@@ -94,7 +90,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--gold);
+  color: var(--club-gold);
   font-size: clamp(9px, 2.6cqw, 12px);
   font-weight: 800;
   line-height: 1;
@@ -114,7 +110,7 @@
   width: 100%;
 }
 .award strong {
-  font: 400 clamp(19px, 5.7cqw, 28px)/1.08 var(--display);
+  font: 400 clamp(19px, 5.7cqw, 28px)/1.08 var(--club-display);
   margin: 9% 0 1%;
 }
 .stats,
@@ -148,8 +144,8 @@
 }
 .stats dd {
   margin: 0;
-  color: var(--gold);
-  font: 400 clamp(29px, 8vw, 41px)/1.05 var(--display);
+  color: var(--club-gold);
+  font: 400 clamp(29px, 8vw, 41px)/1.05 var(--club-display);
 }
 .streak,
 .traits {
@@ -226,7 +222,7 @@
   margin: 3px 0 0;
 }
 .streakBody strong {
-  font: 400 32px/1.16 var(--display);
+  font: 400 32px/1.16 var(--club-display);
 }
 .track {
   height: 7px;
@@ -281,53 +277,12 @@
   color: #087ecb;
 }
 :global(.dark) .traits svg {
-  color: var(--ice);
+  color: var(--club-ice);
 }
 @media (max-width: 730px), (max-width: 1023px) and (max-height: 510px) {
   .personal {
     margin: -20px -16px -16px;
     border-radius: 0;
-  }
-  :global([data-club-shell]):has(.personal) > div > header {
-    background: #041b3c;
-    border-color: transparent;
-    color: white;
-  }
-  :global([data-club-shell]):has(.personal) > div > header button {
-    border-radius: 50%;
-    border-color: #d8ecff2b;
-    background: #ffffff0a;
-    color: white;
-  }
-  :global([data-club-shell]):has(.personal) > nav {
-    background: #041b3c;
-    border-color: #ffffff1c;
-    color: white;
-  }
-  :global([data-club-shell]):has(.personal) > nav > div {
-    gap: 0;
-    padding-inline: 0;
-    padding-top: 5px;
-  }
-  :global([data-club-shell]):has(.personal) > nav a {
-    flex: 1 0 20%;
-    min-width: 0;
-    padding-inline: 0;
-    color: #becfea;
-  }
-  :global([data-club-shell]):has(.personal) > nav a[aria-current] {
-    color: #72d6ff;
-    background: transparent;
-    position: relative;
-  }
-  :global([data-club-shell]):has(.personal) > nav a[aria-current]::before {
-    content: "";
-    width: 32px;
-    height: 3px;
-    border-radius: 0 0 4px 4px;
-    position: absolute;
-    top: -5px;
-    background: currentColor;
   }
 }
 @media (min-width: 640px) and (max-width: 730px),
@@ -381,7 +336,7 @@
     padding: 0 6px;
   }
   .traits svg {
-    color: var(--ice);
+    color: var(--club-ice);
   }
   .traits dt {
     color: #bed8f5;
@@ -397,16 +352,6 @@
   }
   .stats {
     padding-inline: 0;
-  }
-}
-@media (orientation: landscape) and (max-height: 510px) and (max-width: 1023px) {
-  :global([data-club-shell]):has(.personal) > div > header > div {
-    height: 50px;
-  }
-  :global([data-club-shell]):has(.personal) > nav a {
-    flex-direction: row;
-    gap: 8px;
-    min-height: 40px;
   }
 }
 @media (orientation: landscape) and (max-height: 510px) {

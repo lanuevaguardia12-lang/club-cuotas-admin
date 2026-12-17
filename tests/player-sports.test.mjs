@@ -101,6 +101,7 @@ test("Mi perfil uses the signed-in player's sports card and keeps personal editi
   const AccountContent = () => null;
   const page = createRuntime({
     mocks: {
+      "@/components/layout/section-header": { SectionHeader: () => null },
       "@/lib/auth/session": { getCurrentUser: async () => user },
       "@/services/data-service": {
         getDataService: () => ({

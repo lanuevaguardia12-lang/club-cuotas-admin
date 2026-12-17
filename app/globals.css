@@ -1,12 +1,13 @@
 @import "tailwindcss";
+@import "./club.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #f7f8fb;
-  --foreground: #111827;
+  --foreground: #0c1b34;
   --card: #ffffff;
-  --card-foreground: #111827;
+  --card-foreground: #0c1b34;
   --popover: #ffffff;
   --popover-foreground: #111827;
   --primary: #012f77;
@@ -22,7 +23,7 @@
   --border: #d8dee8;
   --input: #d8dee8;
   --ring: #0094dc;
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 }
 
 .dark {
@@ -74,9 +75,10 @@
   --font-mono: var(--font-geist-mono);
 }
 
-* {
-  box-sizing: border-box;
-  border-color: var(--border);
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 }
 
 html {

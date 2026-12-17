@@ -102,6 +102,7 @@ test("attendance page is available only to the DT and rejects other roles before
     let reads = 0;
     const runtime = createRuntime({
       mocks: {
+        "@/components/layout/section-header": { SectionHeader: () => null },
         "@/lib/auth/session": {
           getCurrentUser: async () => (role ? { id: "user", role } : null),
         },

@@ -12,6 +12,23 @@ const SheetClose = DialogPrimitive.Close;
 const SheetTitle = DialogPrimitive.Title;
 const SheetDescription = DialogPrimitive.Description;
 
+export function SheetHeading({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <header className="club-sheet-heading">
+      <SheetTitle>{title}</SheetTitle>
+      <SheetDescription className="mt-1 text-sm text-sky-100">
+        {children}
+      </SheetDescription>
+    </header>
+  );
+}
+
 const SheetPortal = DialogPrimitive.Portal;
 
 const SheetOverlay = React.forwardRef<
@@ -56,7 +73,7 @@ const SheetContent = React.forwardRef<
       {...props}
     >
       {children}
-      <SheetClose className="focus:ring-ring absolute top-4 right-4 rounded-sm opacity-70 transition-opacity outline-none hover:opacity-100 focus:ring-2">
+      <SheetClose className="focus:ring-ring absolute top-3 right-3 grid size-10 place-items-center rounded-full bg-white/10 text-white outline-none hover:bg-white/20 focus-visible:ring-2">
         <X className="size-4" />
         <span className="sr-only">Cerrar</span>
       </SheetClose>

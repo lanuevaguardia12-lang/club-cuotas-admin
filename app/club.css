@@ -1,0 +1,246 @@
+@font-face {
+  font-family: "Club Anton";
+  src: url("./fonts/anton.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --club-display: "Club Anton", Impact, sans-serif;
+  --club-navy: #041b3c;
+  --club-gold: #ffd362;
+  --club-ice: #72d6ff;
+  --club-stadium: url("/brand/estadio.webp");
+}
+
+.club-pages {
+  --gutter: 16px;
+  --page-top: 20px;
+  padding: var(--page-top) var(--gutter) calc(6.5rem + env(safe-area-inset-bottom));
+}
+
+.club-topbar,
+.club-bottom,
+.club-sidebar {
+  background: var(--club-navy);
+  color: white;
+}
+
+.club-topbar button {
+  border: 1px solid #d8ecff2b;
+  border-radius: 50%;
+  background: #ffffff0a;
+  color: white;
+}
+.club-topbar button:hover {
+  background: #ffffff1c;
+}
+.club-sidebar a,
+.club-bottom a {
+  color: #becfea;
+}
+.club-sidebar a[aria-current],
+.club-bottom a[aria-current] {
+  color: var(--club-ice);
+}
+.club-sidebar a:hover,
+.club-sidebar a[aria-current] {
+  background: #72d6ff14;
+}
+.club-sidebar a[aria-current] {
+  box-shadow: inset 3px 0 var(--club-ice);
+}
+.club-bottom {
+  border-top: 1px solid #ffffff1c;
+  box-shadow: 0 -12px 30px #012f7733;
+}
+.club-bottom > div {
+  padding: 5px 0 calc(env(safe-area-inset-bottom) + 8px);
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.club-bottom a {
+  position: relative;
+  display: flex;
+  flex: 1 0 20%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 2px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.25;
+  scroll-snap-align: start;
+}
+.club-bottom a[aria-current]::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: calc(50% - 16px);
+  width: 32px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: currentColor;
+}
+.club-bottom a:focus-visible,
+.club-sidebar a:focus-visible {
+  outline: 2px solid var(--club-ice);
+  outline-offset: -2px;
+}
+
+.club-heading {
+  min-width: 0;
+  margin: calc(-1 * var(--page-top)) calc(-1 * var(--gutter)) -8px;
+}
+.club-stadium {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  padding: 22px var(--gutter) 44px;
+  background:
+    linear-gradient(180deg, var(--club-navy), transparent 45%, #041b3cde),
+    linear-gradient(95deg, #031b3bf5, #032152a8 60%, #03478a21),
+    var(--club-stadium) center 51% / cover;
+  color: white;
+}
+.club-stadium::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 24px;
+  border-radius: 24px 24px 0 0;
+  background: var(--background);
+}
+.club-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--club-gold);
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+}
+.club-eyebrow::before {
+  content: "";
+  height: 2px;
+  width: 22px;
+  background: currentColor;
+}
+.club-stadium h1,
+.club-login h1 {
+  font: 400 clamp(34px, 10.6vw, 54px)/1.12 var(--club-display);
+  word-spacing: 0.03em;
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  text-shadow: 0 3px 12px #0017357a;
+}
+.club-stadium > p {
+  color: #dcecff;
+  max-width: 60ch;
+  text-wrap: pretty;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.club-tools {
+  margin: 14px var(--gutter) 2px;
+}
+.club-tools > form,
+.club-tools > div {
+  max-width: 100%;
+}
+.club-sheet-heading {
+  padding: 22px 58px 22px 20px;
+  color: white;
+  background:
+    linear-gradient(95deg, var(--club-navy), #03215280),
+    var(--club-stadium) center / cover;
+}
+.club-sheet-heading h2 {
+  font: 400 28px/1.15 var(--club-display);
+  text-transform: uppercase;
+}
+.club-player-tile {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0;
+  background:
+    linear-gradient(0deg, var(--club-navy) 25%, #031b3b42),
+    var(--club-stadium) center / cover;
+  color: white;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.club-player-tile h2,
+.club-player-tile span {
+  font-family: var(--club-display);
+  line-height: 1.18;
+  text-shadow: 0 2px 8px #001735;
+}
+.club-login {
+  color: white;
+  background:
+    linear-gradient(180deg, #041b3cef, #041b3c55 35%, #041b3cf5),
+    var(--club-stadium) center / cover;
+}
+.club-login h1 {
+  font-size: clamp(32px, 8vw, 42px);
+}
+
+@media (min-width: 640px) {
+  .club-pages {
+    --gutter: 24px;
+    --page-top: 24px;
+  }
+}
+@media (min-width: 731px) and (min-height: 511px), (min-width: 1024px) {
+  .club-heading {
+    margin: 0;
+  }
+  .club-stadium {
+    padding: 28px 32px;
+    border-radius: 20px;
+    min-height: 172px;
+    background-position:
+      center,
+      center,
+      center 53%;
+  }
+  .club-stadium::after {
+    display: none;
+  }
+  .club-stadium h1 {
+    font-size: clamp(38px, 4vw, 54px);
+  }
+  .club-tools {
+    margin: 16px 0 0;
+  }
+}
+@media (min-width: 1024px) {
+  .club-pages {
+    --gutter: 32px;
+    padding-bottom: 32px;
+  }
+}
+@media (orientation: landscape) and (max-height: 510px) and (max-width: 1023px) {
+  .club-topbar > div {
+    height: 50px;
+  }
+  .club-bottom a {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .club-stadium {
+    padding-block: 12px 36px;
+    gap: 6px;
+  }
+  .club-stadium h1 {
+    font-size: 32px;
+  }
+}

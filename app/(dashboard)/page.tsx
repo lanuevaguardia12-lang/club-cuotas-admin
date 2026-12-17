@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import {
   AlertTriangle,
   BarChart3,
@@ -91,18 +92,16 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       : {};
 
     return (
-      <main className="grid min-w-0 gap-6 overflow-hidden">
-        <header className="grid min-w-0 gap-2">
-          <p className="text-muted-foreground text-sm font-medium">Home</p>
-          <h1 className="text-2xl font-semibold tracking-normal sm:text-3xl">
-            Hola, {user.name}
-          </h1>
-          <p className="text-muted-foreground max-w-full text-sm break-words sm:max-w-2xl">
-            {isFan || isCoach
-              ? "El proximo partido, el ultimo resultado y la tabla del torneo en una vista rapida."
-              : "Tu cuota, el proximo partido y la tabla del torneo en una vista rapida."}
-          </p>
-        </header>
+      <main className="grid min-w-0 gap-6">
+        <SectionHeader
+          eyebrow="La Nueva Guardia"
+          title={`Hola, ${user.name}`}
+          description={
+            isFan || isCoach
+              ? "Próximo partido, último resultado y posiciones del torneo."
+              : "Tu cuota, el próximo partido y las posiciones del torneo."
+          }
+        />
 
         <HomeSummary
           canRegisterPlayers={canRegisterPlayers}
@@ -129,18 +128,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   return (
     <main className="grid gap-6">
-      <header className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-sm font-medium">Home</p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-normal sm:text-3xl">Home</h1>
-            <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-              Vista rapida del club, competencia e indicadores principales del mes.
-            </p>
-          </div>
-          <DashboardPeriodSelector period={dashboard.period} />
-        </div>
-      </header>
+      <SectionHeader
+        eyebrow="La Nueva Guardia"
+        title="Home"
+        description="Actividad del club e indicadores del mes."
+      >
+        <DashboardPeriodSelector period={dashboard.period} />
+      </SectionHeader>
 
       <HomeSummary
         canManageConvocations={user.role === "admin"}

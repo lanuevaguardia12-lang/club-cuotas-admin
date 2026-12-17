@@ -65,6 +65,7 @@ export const navigationItems: NavigationItem[] = [
   },
   {
     label: "Seguimiento de cuotas",
+    mobileLabel: "Cuotas",
     href: "/seguimiento-cuotas",
     icon: "feeTracking",
     permission: "notifications:manage",
@@ -77,12 +78,14 @@ export const navigationItems: NavigationItem[] = [
   },
   {
     label: "Calculador de cuota",
+    mobileLabel: "Calculador",
     href: "/fee-calculator",
     icon: "feeCalculator",
     permission: "fee-calculator:manage",
   },
   {
     label: "Registros DT",
+    mobileLabel: "DT",
     href: "/coach-records",
     icon: "coachRecords",
     permission: "coach-records:manage",
@@ -101,6 +104,7 @@ export const navigationItems: NavigationItem[] = [
   },
   {
     label: "Notificaciones",
+    mobileLabel: "Avisos",
     href: "/notifications",
     icon: "notifications",
     permission: "notifications:manage",
@@ -124,7 +128,8 @@ export const navigationItems: NavigationItem[] = [
     permission: "exports:read",
   },
   {
-    label: "Configuracion",
+    label: "Configuración",
+    mobileLabel: "Ajustes",
     href: "/settings",
     icon: "settings",
     permission: "settings:write",
@@ -163,4 +168,46 @@ export function getVisibleNavigationItems(user: AuthUser) {
   }
 
   return permittedItems.filter((item) => adminNavigationHrefs.has(item.href));
+}
+
+const mobileOrder = [
+  "/account",
+  "/mi-cuota",
+  "/players",
+  "/squad",
+  "/",
+  "/player-of-match",
+  "/fixture",
+  "/notifications",
+  "/encuestas",
+  "/teams",
+  "/payments",
+  "/cash-flow",
+  "/seguimiento-cuotas",
+  "/seguimiento-camisetas",
+  "/fee-calculator",
+  "/coach-records",
+  "/api-docs",
+  "/users",
+  "/reports",
+  "/settings",
+];
+
+export function orderMobileNavigationItems<T extends { href: string }>(items: T[]) {
+  if (!items.some((item) => item.href === "/")) return items;
+  const rank = (href: string) => {
+    const index = mobileOrder.indexOf(href);
+    return index === -1 ? mobileOrder.length : index;
+  };
+  return [...items].sort((a, b) => rank(a.href) - rank(b.href));
+}
+
+export function isActivePath(pathname: string, href: string) {
+  const section =
+    pathname === "/pagar-cuota"
+      ? "/mi-cuota"
+      : pathname === "/match-attendance"
+        ? "/fixture"
+        : pathname;
+  return section === href || (href !== "/" && section.startsWith(href + "/"));
 }

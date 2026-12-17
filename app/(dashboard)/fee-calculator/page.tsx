@@ -1,4 +1,4 @@
-import { Calculator, Database } from "lucide-react";
+import { SectionHeader } from "@/components/layout/section-header";
 
 import { FeeCalculatorContent } from "@/components/fee-calculator/fee-calculator-content";
 import { assertPermission, hasPermission } from "@/lib/auth/roles";
@@ -24,35 +24,12 @@ export default async function FeeCalculatorPage({
 
   return (
     <main className="grid gap-6">
-      <header className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-sm font-medium">Finanzas</p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-              <Calculator className="text-primary size-7" aria-hidden="true" />
-              Calculador de cuota
-            </h1>
-            <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-              Costos, canchas reales, asistencia y devoluciones calculadas desde partidos.
-            </p>
-          </div>
-          <div className="border-border bg-card flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <Database className="text-muted-foreground size-4" aria-hidden="true" />
-            <span className="font-medium">{data.source.provider}</span>
-            <span
-              className={
-                data.source.status === "ready"
-                  ? "text-primary"
-                  : data.source.status === "empty"
-                    ? "text-muted-foreground"
-                    : "text-destructive"
-              }
-            >
-              {data.source.status}
-            </span>
-          </div>
-        </div>
-      </header>
+      <SectionHeader
+        eyebrow="Finanzas"
+        title="Calculador de cuota"
+        status={data.source.status}
+        description="Costos, canchas, asistencias y devoluciones de cada período."
+      />
 
       <FeeCalculatorContent
         data={data}

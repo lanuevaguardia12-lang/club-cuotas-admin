@@ -1,4 +1,4 @@
-import { ClipboardList } from "lucide-react";
+import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
 
 import { SurveyManager } from "@/components/surveys/survey-manager";
@@ -16,10 +16,7 @@ export default async function SurveysPage() {
 
   return (
     <main className="grid min-w-0 gap-6">
-      <h1 className="flex items-center gap-2 text-2xl font-semibold sm:text-3xl">
-        <ClipboardList className="text-primary size-7" />
-        Encuestas
-      </h1>
+      <SectionHeader eyebrow="Club" title="Encuestas" />
       <SurveyManager
         currentYear={Number(attendanceToday().slice(0, 4))}
         surveys={surveys}

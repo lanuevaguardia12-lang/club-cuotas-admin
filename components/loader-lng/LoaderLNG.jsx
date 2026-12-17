@@ -24,8 +24,6 @@ const INK = "#141821",
   BLUE = "#1f56b0",
   SKY = "#6aaae6",
   FIRE = "#f39a1e";
-const FONT =
-  "var(--font-baloo), 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif";
 const VW = 360,
   VH = 640; // viewBox vertical (mobile)
 const GROUND = 440,
@@ -532,8 +530,8 @@ function buildScene(svg) {
       x: VW / 2,
       y: 508,
       "text-anchor": "middle",
-      "font-family": FONT,
-      "font-weight": 800,
+      "font-family": "var(--club-display)",
+      "font-weight": 400,
       "font-size": 22,
       fill: BLUE,
     },

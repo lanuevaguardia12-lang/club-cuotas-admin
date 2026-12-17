@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { initialMatchAttendance } from "@/lib/match-attendance";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -39,15 +40,15 @@ export default async function MatchAttendancePage({
 
   return (
     <main className="grid gap-6">
-      <header>
-        <Link href="/fixture" className="text-primary text-sm">
-          Volver al fixture
-        </Link>
-        <h1 className="mt-3 text-2xl font-semibold">Partidos y asistencias</h1>
-        <p className="text-muted-foreground mt-2">
-          Confirmá local o visitante y marcá cuáles de los convocados ingresaron a jugar.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow={
+          <Link className="hover:underline" href="/fixture">
+            Volver al fixture
+          </Link>
+        }
+        title="Partidos y asistencias"
+        description="Confirmá la localía y marcá qué jugadores entraron a la cancha."
+      />
       {!initial.rival ? (
         <p role="status" className="text-muted-foreground text-sm">
           Elegí el partido desde el fixture para cargar su rival. También podés editar la

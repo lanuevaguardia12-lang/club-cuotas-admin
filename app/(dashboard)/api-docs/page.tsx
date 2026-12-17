@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
 import { Code2, KeyRound, Link2, Webhook } from "lucide-react";
 
@@ -49,15 +50,11 @@ export default async function ApiDocsPage() {
 
   return (
     <main className="grid gap-6">
-      <header>
-        <p className="text-muted-foreground text-sm font-medium">Premium</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-          API REST y webhooks
-        </h1>
-        <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Contratos preparados para integraciones externas, automatizaciones y pagos.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow="Integraciones"
+        title="API REST y webhooks"
+        description="Contratos para integraciones externas, automatizaciones y pagos."
+      />
 
       <section className="grid gap-4 md:grid-cols-3">
         <InfoCard

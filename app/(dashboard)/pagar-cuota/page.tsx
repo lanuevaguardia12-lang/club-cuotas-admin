@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { ReceiptLinks } from "@/components/player-payment/receipt-links";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -28,7 +29,7 @@ export default async function PlayerPaymentPage({
   } catch {
     return (
       <section className="mx-auto grid max-w-xl gap-3">
-        <h1 className="text-2xl font-semibold">Pagar cuotas</h1>
+        <SectionHeader eyebrow="Mi cuota" title="Pagar cuotas" />
         <p>No pudimos obtener tu deuda en este momento. Intentá nuevamente.</p>
         <Link href="/mi-cuota" className="text-primary">
           Volver a mi cuota
@@ -38,9 +39,15 @@ export default async function PlayerPaymentPage({
   }
   return (
     <main className="mx-auto grid w-full max-w-2xl min-w-0 gap-6">
-      <Link href="/mi-cuota" className="text-muted-foreground w-fit text-sm">
-        ← Volver a mi cuota
-      </Link>
+      <SectionHeader
+        eyebrow={
+          <Link href="/mi-cuota" className="inline-block py-2 hover:underline">
+            ← Volver a mi cuota
+          </Link>
+        }
+        title={data.playerName}
+        description="Pago de cuotas"
+      />
       <PlayerPaymentForm
         data={data}
         initialPeriod={params.period}

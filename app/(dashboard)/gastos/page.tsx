@@ -1,4 +1,4 @@
-import { Receipt } from "lucide-react";
+import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
 
 import { PlayerQuotaExpensesManager } from "@/components/cash-flow/player-quota-expenses-manager";
@@ -35,17 +35,11 @@ export default async function ExpensesPage() {
 
   return (
     <main className="grid gap-6">
-      <header>
-        <p className="text-muted-foreground text-sm font-medium">Finanzas</p>
-        <h1 className="mt-2 flex items-center gap-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-          <Receipt className="text-primary size-7" aria-hidden="true" />
-          Gastos
-        </h1>
-        <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Consultá los gastos cargados y administrá cada movimiento. Los gastos pagados
-          por jugadores se descuentan de su próxima cuota.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow="Finanzas"
+        title="Gastos"
+        description="Los gastos que pagan los jugadores se descuentan de su próxima cuota."
+      />
 
       {playersData.source.status === "error" ? (
         <section className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-4 text-sm">

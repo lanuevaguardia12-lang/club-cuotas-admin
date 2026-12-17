@@ -1,4 +1,5 @@
 "use client";
+
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, LoaderCircle, Wallet } from "lucide-react";
@@ -185,13 +186,6 @@ export function PlayerPaymentForm({
     );
   return (
     <div className="grid min-w-0 gap-5 pb-60 lg:pb-0">
-      <header>
-        <p className="text-muted-foreground text-sm">Hola,</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight break-words sm:text-3xl">
-          {data.playerName}
-        </h1>
-        <p className="text-muted-foreground mt-1 text-sm">Tu cuenta de cuotas</p>
-      </header>
       <section className="bg-primary text-primary-foreground overflow-hidden rounded-2xl p-5 shadow-sm sm:p-7">
         <div className="flex items-center gap-2 text-sm opacity-90">
           <Wallet className="size-4" />

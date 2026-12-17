@@ -25,6 +25,7 @@ export type NavigationIcon =
 
 export interface NavigationItem {
   label: string;
+  mobileLabel?: string;
   href: string;
   icon: NavigationIcon;
   permission: Permission;

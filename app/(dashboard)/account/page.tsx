@@ -1,10 +1,9 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
-import { UserRound } from "lucide-react";
 
 import { PlayerSportsCard } from "@/components/players/sports/player-sports-card";
 import { AccountContent } from "@/components/account/account-content";
 import { GoogleAccountCard } from "@/components/auth/google-account-provider";
-import { Badge } from "@/components/ui/badge";
 import { LOGIN_PATH } from "@/lib/auth/constants";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDataService } from "@/services/data-service";
@@ -55,25 +54,16 @@ export default async function AccountPage({
           })}
         />
       ) : (
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-muted-foreground text-sm font-medium">Perfil</p>
-            <h1 className="mt-2 flex items-center gap-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-              <UserRound className="text-primary size-7" />
-              {isPersonalSection ? "Información personal" : "Mi perfil"}
-            </h1>
-            <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-              {isPersonalSection
-                ? "Consultá y editá tus datos personales, de contacto y acceso."
-                : "Tu ficha futbolera y resumen de jugador."}
-            </p>
-          </div>
-          {isPersonalSection ? null : (
-            <Badge variant={data.source.status === "ready" ? "success" : "secondary"}>
-              {data.source.status}
-            </Badge>
-          )}
-        </header>
+        <SectionHeader
+          eyebrow="Cuenta"
+          title={isPersonalSection ? "Información personal" : "Mi perfil"}
+          status={isPersonalSection ? undefined : data.source.status}
+          description={
+            isPersonalSection
+              ? "Editá tus datos de contacto y acceso."
+              : "Tus datos personales y tu cuenta del club."
+          }
+        />
       )}
 
       {data.source.status === "error" ? (

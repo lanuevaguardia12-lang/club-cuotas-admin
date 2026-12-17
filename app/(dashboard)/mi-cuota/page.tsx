@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
 import {
   BadgeDollarSign,
@@ -118,13 +119,11 @@ export default async function MyFeePage({ searchParams }: MyFeePageProps) {
   return (
     <main className="grid gap-6">
       <MyFeePullToRefresh />
-      <header className="grid gap-2">
-        <p className="text-muted-foreground text-sm font-medium">Jugador</p>
-        <h1 className="text-2xl font-semibold tracking-normal sm:text-3xl">Mi cuota</h1>
-        <p className="text-muted-foreground max-w-2xl text-sm">
-          Estado personal de cuotas, historial anual y avisos push del club.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow="Jugador"
+        title="Mi cuota"
+        description="Consultá tus pagos, el historial anual y los avisos del club."
+      />
 
       <section className="grid gap-4">
         <Card>

@@ -1,5 +1,5 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
-import { UsersRound } from "lucide-react";
 
 import { EmptySection } from "@/components/layout/empty-section";
 import { PlayerDirectoryContent } from "@/components/players/player-directory-content";
@@ -37,19 +37,11 @@ export default async function PlayersPage() {
 
   return (
     <main className="grid gap-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-muted-foreground text-sm font-medium">Plantel</p>
-          <h1 className="mt-2 flex items-center gap-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-            <UsersRound className="text-primary size-7" aria-hidden="true" />
-            Jugadores
-          </h1>
-          <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-            Base editable de jugadores usada por el calculador de cuota y preparada para
-            migrar a PostgreSQL sin cambiar la interfaz.
-          </p>
-        </div>
-      </header>
+      <SectionHeader
+        eyebrow="Plantel"
+        title="Jugadores"
+        description="Consultá y editá los datos de los jugadores del club."
+      />
 
       <PlayerDirectoryContent
         data={data}

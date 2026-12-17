@@ -140,7 +140,7 @@ export function LoginForm({ redirectTo = "/" }: LoginFormProps) {
           </>
         ) : (
           <Button type="button" variant="ghost" onClick={() => setMode("fan-login")}>
-            Iniciar sesion como fan
+            Iniciar sesión como fan
           </Button>
         )}
       </div>

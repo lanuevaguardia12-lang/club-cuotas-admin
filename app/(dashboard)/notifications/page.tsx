@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -136,16 +137,11 @@ export default async function NotificationsPage({
 
   return (
     <main className="grid gap-6">
-      <header>
-        <p className="text-muted-foreground text-sm font-medium">Admin</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-          Notificaciones
-        </h1>
-        <p className="text-muted-foreground mt-2 max-w-3xl text-sm">
-          Estado de envíos por jugador para partidos, cuotas, MVP, registros DT y
-          cumpleaños.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow="Administración"
+        title="Notificaciones"
+        description="Envíos por jugador para partidos, cuotas, MVP, registros del DT y cumpleaños."
+      />
 
       <NotificationComposer
         users={accounts.map(({ userId, username, name, role }) => ({

@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
 import { AlertTriangle, ScrollText, ShieldCheck } from "lucide-react";
 
@@ -31,15 +32,11 @@ export default async function AuditPage() {
 
   return (
     <main className="grid gap-6">
-      <header>
-        <p className="text-muted-foreground text-sm font-medium">Premium</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-          Panel de auditoria
-        </h1>
-        <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Historial de cambios, eventos del sistema, webhooks, API y errores operativos.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow="Administración"
+        title="Panel de auditoría"
+        description="Historial de cambios, eventos del sistema, webhooks, API y errores operativos."
+      />
 
       <section className="grid gap-4 sm:grid-cols-3">
         <MetricCard

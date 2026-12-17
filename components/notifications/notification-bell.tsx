@@ -18,13 +18,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingModal } from "@/components/ui/loading-modal";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeading, SheetTrigger } from "@/components/ui/sheet";
 import { roleLabels } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import type { AuthUser } from "@/types/auth";
@@ -378,15 +372,9 @@ export function NotificationBell({ hydrateDelayMs = 0, user }: NotificationBellP
         </Button>
       </SheetTrigger>
       <SheetContent className="flex w-full flex-col p-0 sm:max-w-md">
-        <div className="border-border border-b px-5 py-4">
-          <SheetTitle className="flex items-center gap-2 text-base">
-            <Bell className="text-primary size-5" />
-            Notificaciones
-          </SheetTitle>
-          <SheetDescription className="text-muted-foreground mt-1 text-sm">
-            Cuotas, recordatorios y votaciones del club.
-          </SheetDescription>
-        </div>
+        <SheetHeading title="Notificaciones">
+          Cuotas, recordatorios y votaciones del club.
+        </SheetHeading>
 
         <div className="grid gap-4 overflow-y-auto px-5 py-4">
           <section className="club-animate-fade-up bg-muted/40 grid gap-3 rounded-md border p-3">

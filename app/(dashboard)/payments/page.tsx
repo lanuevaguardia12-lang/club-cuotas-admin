@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { ReceiptLinks } from "@/components/player-payment/receipt-links";
 import { PaymentReceiptsStore } from "@/services/database/payment-receipts-store";
 import { financeDatabaseEnabled } from "@/services/database/finance-store";
@@ -40,16 +41,11 @@ export default async function PaymentsPage() {
 
   return (
     <main className="grid gap-6">
-      <header>
-        <p className="text-muted-foreground text-sm font-medium">Premium</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-          Integraciones de pago
-        </h1>
-        <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Links de pago, webhooks, conciliacion inicial y seguimiento de Mercado Pago y
-          Stripe.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow="Finanzas"
+        title="Integraciones de pago"
+        description="Enlaces de pago, webhooks y conciliación de Mercado Pago y Stripe."
+      />
 
       <section className="grid gap-4 sm:grid-cols-3">
         <MetricCard

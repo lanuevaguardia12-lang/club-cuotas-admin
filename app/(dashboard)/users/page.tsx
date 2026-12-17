@@ -1,3 +1,4 @@
+import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
 import { ShieldCheck, UserCog, UsersRound } from "lucide-react";
 
@@ -43,16 +44,11 @@ export default async function UsersPage() {
 
   return (
     <main className="grid gap-6">
-      <header>
-        <p className="text-muted-foreground text-sm font-medium">Seguridad</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-normal sm:text-3xl">
-          Usuarios y roles
-        </h1>
-        <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Administrá accesos, cuentas fan y cambios de contraseña sin exponer credenciales
-          en el código.
-        </p>
-      </header>
+      <SectionHeader
+        eyebrow="Administración"
+        title="Usuarios y roles"
+        description="Administrá los accesos, las cuentas de fans y los cambios de contraseña."
+      />
 
       <Card>
         <CardHeader>
