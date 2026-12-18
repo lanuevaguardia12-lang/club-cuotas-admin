@@ -1,3 +1,5 @@
+import type { TeamProfile } from "@/types/teams";
+import type { PlayerDirectoryItem } from "@/types/players";
 import "server-only";
 import postgres from "postgres";
 import { financialTransactionContext } from "@/services/database/transaction-context";
@@ -7,7 +9,12 @@ export function directoryDatabaseEnabled() {
 }
 
 type DirectoryRecord = { id?: string; userId?: string; [key: string]: unknown };
-type Kind = "players" | "teams" | "accounts";
+type DirectoryEntries = {
+  players: PlayerDirectoryItem;
+  teams: TeamProfile;
+  accounts: DirectoryRecord;
+};
+type Kind = keyof DirectoryEntries;
 let database: ReturnType<typeof postgres> | undefined;
 export function directoryDatabase() {
   if (!process.env.DATABASE_URL) throw new Error("Falta DATABASE_URL.");
@@ -31,7 +38,8 @@ export function directoryDatabase() {
 // Each entity has its own private table and indexed identity. JSON retains the
 // canonical application fields without changing their historic date semantics.
 export class DirectoryStore {
-  async list(kind: Kind): Promise<DirectoryRecord[]> {
+  list<K extends Kind>(kind: K): Promise<DirectoryEntries[K][]>;
+  async list(kind: Kind): Promise<DirectoryEntries[Kind][]> {
     const sql = (financialTransactionContext.getStore() ??
       directoryDatabase()) as unknown as ReturnType<typeof postgres>;
 
@@ -45,15 +53,18 @@ export class DirectoryStore {
     }
 
     const rows = await sql`select data from ${sql(`club_directory.${kind}`)} order by id`;
-    return rows.map((r) => r.data as DirectoryRecord);
+    return rows.map((r) => r.data as DirectoryEntries[Kind]);
   }
 
-  async mutate(kind: Kind, build: (records: DirectoryRecord[]) => object) {
+  async mutate<K extends Kind>(
+    kind: K,
+    build: (records: DirectoryEntries[K][]) => object,
+  ) {
     const sql = directoryDatabase();
     await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(827415093)`;
       const rows = await tx`select data from ${tx(`club_directory.${kind}`)} order by id`;
-      const data = build(rows.map((r) => r.data as DirectoryRecord));
+      const data = build(rows.map((r) => r.data as DirectoryEntries[K]));
       const record = data as DirectoryRecord;
       await tx`insert into ${tx(`club_directory.${kind}`)} (data) values (${tx.json(data as never)}) on conflict (id) do update set data=excluded.data`;
       if (!record.id && !record.userId) throw new Error("Identidad requerida.");
@@ -69,7 +80,7 @@ export class DirectoryStore {
     await this.mutate("accounts", () => profile);
   }
 
-  async replacePlayers(players: object[]) {
+  async replacePlayers(players: PlayerDirectoryItem[]) {
     const sql = directoryDatabase();
     await sql.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(827415093)`;

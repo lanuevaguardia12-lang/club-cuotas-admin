@@ -3,17 +3,14 @@ import type { LeagueFixtureMatch } from "@/types/fixture";
 import type { PlayerOfMatchData } from "@/types/player-of-match";
 import type { PlayerSportsProfile } from "@/types/players";
 import { countPlayerGoals } from "@/services/database/count-player-goals";
-import {
-  buildPlayerAttendanceSummary,
-  buildPlayerPhotoMap,
-  canonicalizeMatchRecordsPlayers,
-  countPlayerOfMatchWins,
-  normalizeClubPlayerName,
-  type AccountProfileRecord,
-  type MatchRecord,
-  type PlayerRecord,
-} from "@/services/database/record-codecs";
-
+import { buildPlayerAttendanceSummary } from "@/services/database/player-of-match/attendance-summary";
+import { countPlayerOfMatchWins } from "@/services/database/player-of-match/count-wins";
+import { buildPlayerPhotoMap } from "@/services/database/player-of-match/player-photos";
+import { canonicalizeMatchRecordsPlayers } from "@/services/database/matches/player-names";
+import { normalizeClubPlayerName } from "@/services/database/players/identity";
+import type { PlayerRecord } from "@/types/players";
+import type { MatchRecord } from "@/types/match-attendance";
+import type { AccountProfileRecord } from "@/services/database/record-codecs";
 export type PlayerSportsSummary = PlayerSportsProfile & {
   attendance?: PlayerAttendanceSummary;
 };

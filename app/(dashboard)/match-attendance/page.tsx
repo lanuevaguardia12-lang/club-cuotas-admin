@@ -1,3 +1,4 @@
+import { logServerError } from "@/lib/log-server-error";
 import { SectionHeader } from "@/components/layout/section-header";
 import { initialMatchAttendance } from "@/lib/match-attendance";
 import { redirect } from "next/navigation";
@@ -31,12 +32,17 @@ export default async function MatchAttendancePage({
   const params = await searchParams;
   const data = await getDataService().getMatchAttendanceData();
   const recorded = initialMatchAttendance(params, data);
-  const rival = recorded.id
-    ? recorded.rival
-    : params.fixtureId
-      ? await getAttendanceFixtureRival(params.fixtureId, params.date).catch(() => null)
+  let initial = recorded;
+  if (!recorded.id) {
+    const rival = params.fixtureId
+      ? await getAttendanceFixtureRival(params.fixtureId, params.date).catch((error) => {
+          logServerError("fixture.match_lookup_failed", error);
+          return null;
+        })
       : null;
-  const initial = initialMatchAttendance({ ...params, rival: rival ?? "" }, data);
+    if (recorded.rival !== (rival ?? ""))
+      initial = initialMatchAttendance({ ...params, rival: rival ?? "" }, data);
+  }
 
   return (
     <main className="grid gap-6">

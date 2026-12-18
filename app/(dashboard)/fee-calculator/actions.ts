@@ -1,109 +1,20 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import { revalidateFees } from "@/lib/fee-calculator/revalidate";
+import { logServerError } from "@/lib/log-server-error";
+import {
+  benefitIdSchema,
+  costSchema,
+  benefitSchema,
+  actualSchema,
+  refundPolicySchema,
+  calculatorPlayerStatusSchema,
+} from "@/lib/fee-calculator/action-schemas";
 
 import { userToAuditActor } from "@/lib/audit";
 import { assertPermission } from "@/lib/auth/roles";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getDataService } from "@/services/data-service";
-
-const periodSchema = z.string().regex(/^\d{4}-\d{2}$/);
-const numericSchema = z.preprocess(parseLocalizedNumberInput, z.number());
-
-const benefitSchema = z.object({
-  costId: z.string().trim().min(1).optional(),
-  playerIds: z.array(z.string().trim().min(1)).min(1).optional(),
-  fundraisingId: z.string().trim().min(1),
-  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-  percent: numericSchema.pipe(z.number().positive().max(100)),
-});
-
-const costSchema = z.object({
-  id: z.string().optional(),
-  name: z.string().trim().min(2).max(120),
-  type: z.enum(["fixed", "court", "coach", "custom"]),
-  period: periodSchema,
-  amount: numericSchema.pipe(z.number().min(0)),
-  splitBetween: numericSchema.pipe(z.number().int().min(1)),
-  assignedPlayerIds: z.array(z.string().trim().min(1)).optional(),
-  forecastUnits: numericSchema.pipe(z.number().min(0)),
-  notes: z.string().trim().max(500).optional(),
-});
-
-const actualSchema = z.object({
-  costId: z.string().trim().min(1),
-  period: periodSchema,
-  actualUnits: numericSchema.pipe(z.number().min(0)),
-  actualAmount: numericSchema.pipe(z.number().min(0)).optional(),
-  notes: z.string().trim().max(500).optional(),
-});
-
-const refundPolicySchema = z.object({
-  period: periodSchema.optional(),
-  rules: z
-    .array(
-      z
-        .object({
-          fromPercent: z.coerce.number().min(0).max(100),
-          toPercent: z.coerce.number().min(0).max(100),
-          refundPercent: z.coerce.number().min(0).max(100),
-        })
-        .refine((rule) => rule.toPercent >= rule.fromPercent, {
-          message: "El porcentaje final no puede ser menor al inicial.",
-          path: ["toPercent"],
-        }),
-    )
-    .min(1),
-});
-
-const calculatorPlayerStatusSchema = z.object({
-  playerId: z.string().trim().min(1),
-  playerName: z.string().trim().min(2).max(120),
-  period: periodSchema,
-  status: z.enum(["active", "inactive"]),
-  notes: z.string().trim().max(500).optional(),
-});
-
-function parseLocalizedNumberInput(value: unknown) {
-  if (typeof value === "number") {
-    return value;
-  }
-
-  if (typeof value !== "string") {
-    return value;
-  }
-
-  const normalized = value.trim().replace(/[^\d,.-]/g, "");
-
-  if (!normalized) {
-    return Number.NaN;
-  }
-
-  const hasComma = normalized.includes(",");
-  const hasDot = normalized.includes(".");
-
-  if (hasComma && hasDot) {
-    const lastComma = normalized.lastIndexOf(",");
-    const lastDot = normalized.lastIndexOf(".");
-
-    return Number(
-      lastComma > lastDot
-        ? normalized.replace(/\./g, "").replace(",", ".")
-        : normalized.replace(/,/g, ""),
-    );
-  }
-
-  if (hasComma) {
-    return Number(normalized.replace(",", "."));
-  }
-
-  if (/^\d{1,3}(\.\d{3})+$/.test(normalized)) {
-    return Number(normalized.replace(/\./g, ""));
-  }
-
-  return Number(normalized);
-}
 
 export async function saveFeeCalculatorCost(input: unknown) {
   const user = await getCurrentUser();
@@ -133,15 +44,10 @@ export async function saveFeeCalculatorCost(input: unknown) {
           period: parsed.period,
         },
       })
-      .catch(() => undefined);
+      .catch((error) => logServerError("fee.audit_failed", error));
   }
 
-  revalidatePath("/players/[playerId]", "page");
-  revalidatePath("/fee-calculator");
-  revalidatePath("/cash-flow");
-  revalidatePath("/mi-cuota");
-  revalidatePath("/notifications");
-  revalidatePath("/");
+  revalidateFees("finance");
 
   return { ok: true };
 }
@@ -169,22 +75,17 @@ export async function applyFundraisingBenefit(input: unknown) {
           playerIds: parsed.playerIds ? JSON.stringify(parsed.playerIds) : "all",
         },
       })
-      .catch(() => undefined);
+      .catch((error) => logServerError("fee.audit_failed", error));
   }
 
-  revalidatePath("/players/[playerId]", "page");
-  revalidatePath("/fee-calculator");
-  revalidatePath("/cash-flow");
-  revalidatePath("/mi-cuota");
-  revalidatePath("/notifications");
-  revalidatePath("/");
+  revalidateFees("finance");
   return { ok: true };
 }
 
 export async function deleteFundraisingBenefit(applicationId: string) {
   const user = await getCurrentUser();
   assertPermission(user, "fee-calculator:manage");
-  const id = z.string().trim().min(1).parse(applicationId);
+  const id = benefitIdSchema.parse(applicationId);
   const dataService = getDataService();
   await dataService.deleteFundraisingBenefit(id);
   if (user)
@@ -197,13 +98,8 @@ export async function deleteFundraisingBenefit(applicationId: string) {
         summary: "Beneficio eliminado y saldo reintegrado a los jugadores.",
         metadata: { applicationId: id },
       })
-      .catch(() => undefined);
-  revalidatePath("/players/[playerId]", "page");
-  revalidatePath("/fee-calculator");
-  revalidatePath("/cash-flow");
-  revalidatePath("/mi-cuota");
-  revalidatePath("/notifications");
-  revalidatePath("/");
+      .catch((error) => logServerError("fee.audit_failed", error));
+  revalidateFees("finance");
   return { ok: true };
 }
 
@@ -226,13 +122,10 @@ export async function deleteFeeCalculatorCost(costId: string) {
           costId,
         },
       })
-      .catch(() => undefined);
+      .catch((error) => logServerError("fee.audit_failed", error));
   }
 
-  revalidatePath("/players/[playerId]", "page");
-  revalidatePath("/fee-calculator");
-  revalidatePath("/mi-cuota");
-  revalidatePath("/notifications");
+  revalidateFees("fees");
 
   return { ok: true };
 }
@@ -256,15 +149,10 @@ export async function resetFeeCalculatorCosts() {
           ranges: "CalculadoraCostos, CalculadoraReales",
         },
       })
-      .catch(() => undefined);
+      .catch((error) => logServerError("fee.audit_failed", error));
   }
 
-  revalidatePath("/players/[playerId]", "page");
-  revalidatePath("/fee-calculator");
-  revalidatePath("/mi-cuota");
-  revalidatePath("/notifications");
-  revalidatePath("/");
-  revalidatePath("/cash-flow");
+  revalidateFees("finance");
 
   return { ok: true };
 }
@@ -292,13 +180,10 @@ export async function saveFeeCalculatorActual(input: unknown) {
           actualAmount: parsed.actualAmount ?? null,
         },
       })
-      .catch(() => undefined);
+      .catch((error) => logServerError("fee.audit_failed", error));
   }
 
-  revalidatePath("/players/[playerId]", "page");
-  revalidatePath("/fee-calculator");
-  revalidatePath("/mi-cuota");
-  revalidatePath("/notifications");
+  revalidateFees("fees");
 
   return { ok: true };
 }
@@ -323,13 +208,10 @@ export async function saveFeeRefundPolicy(input: unknown) {
           rules: parsed.rules.length,
         },
       })
-      .catch(() => undefined);
+      .catch((error) => logServerError("fee.audit_failed", error));
   }
 
-  revalidatePath("/players/[playerId]", "page");
-  revalidatePath("/fee-calculator");
-  revalidatePath("/mi-cuota");
-  revalidatePath("/notifications");
+  revalidateFees("fees");
 
   return { ok: true };
 }
@@ -357,15 +239,10 @@ export async function updateFeeCalculatorPlayerStatus(input: unknown) {
           status: parsed.status,
         },
       })
-      .catch(() => undefined);
+      .catch((error) => logServerError("fee.audit_failed", error));
   }
 
-  revalidatePath("/players/[playerId]", "page");
-  revalidatePath("/fee-calculator");
-  revalidatePath("/mi-cuota");
-  revalidatePath("/notifications");
-  revalidatePath("/");
-  revalidatePath("/cash-flow");
+  revalidateFees("finance");
 
   return { ok: true };
 }

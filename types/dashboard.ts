@@ -83,6 +83,11 @@ export interface CashFlowTransaction {
   scenario: CashFlowScenario;
 }
 
+export interface CashFlowTransactionRecord extends CashFlowTransaction {
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface CashFlowMetric {
   id: "income" | "expenses" | "balance" | "cash";
   title: string;

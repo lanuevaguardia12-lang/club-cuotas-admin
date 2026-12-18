@@ -31,3 +31,22 @@ export interface MatchAttendanceData {
   players: PlayerDirectoryItem[];
   source: DataSourceState;
 }
+
+export interface MatchRecord {
+  id: string;
+  legacyIds?: string[];
+  date: string;
+  period: string;
+  rival: string;
+  sourceType?: LeagueCompetitionKind;
+  sourceLabel?: string;
+  resultLabel?: string;
+  canEdit?: boolean;
+  localTeam?: string;
+  visitorTeam?: string;
+  players: string[];
+  participants?: AttendanceMatch["participants"];
+  venue: string;
+  coachAttended: boolean;
+  loadedAt: string;
+}

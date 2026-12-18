@@ -1,3 +1,4 @@
+import type { PlayerDirectoryItem } from "@/types/players";
 import "server-only";
 import type postgres from "postgres";
 import { directoryDatabase } from "@/services/database/directory-store";
@@ -8,7 +9,7 @@ import type { FundraisingBenefitApplication } from "@/types/fundraising";
 
 type RecordData = Record<string, unknown>;
 interface PaymentQuoteSnapshot {
-  players: RecordData[];
+  players: PlayerDirectoryItem[];
   accounts: Pick<AccountProfile, "userId" | "username" | "playerId">[];
   fees: {
     id: string;

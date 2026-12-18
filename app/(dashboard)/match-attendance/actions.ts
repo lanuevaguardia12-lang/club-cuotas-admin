@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 
+import { logServerError } from "@/lib/log-server-error";
 import { userToAuditActor } from "@/lib/audit";
 import { hasPermission } from "@/lib/auth/roles";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -10,7 +11,7 @@ import { getDataService } from "@/services/data-service";
 
 export async function saveMatchAttendance(input: unknown) {
   const user = await getCurrentUser();
-  if (!hasPermission(user, "matches:manage")) return { error: "No autorizado." };
+  if (!user || !hasPermission(user, "matches:manage")) return { error: "No autorizado." };
   const parsed = matchAttendanceSchema.safeParse(input);
   if (!parsed.success)
     return { error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
@@ -19,7 +20,8 @@ export async function saveMatchAttendance(input: unknown) {
   let id: string;
   try {
     id = await getDataService().upsertMatchAttendance(parsed.data);
-  } catch {
+  } catch (error) {
+    logServerError("match.save_failed", error);
     return {
       error:
         "No se pudo guardar. Verificá los jugadores y que el partido no esté cargado con otra ficha.",
@@ -29,9 +31,13 @@ export async function saveMatchAttendance(input: unknown) {
     // Persist the lineup first. The MVP flow reads its matches from PostgreSQL,
     // so notification delivery must start only after the save has committed.
     await sendOpenPlayerOfMatchNotifications({
-      actor: userToAuditActor(user!),
+      actor: userToAuditActor(user),
       trigger: "match-registration",
-    }).catch(() => undefined);
+    });
+  } catch (error) {
+    logServerError("match.notification_failed", error);
+  }
+  try {
     for (const path of [
       "/match-attendance",
       "/fixture",
@@ -44,7 +50,8 @@ export async function saveMatchAttendance(input: unknown) {
     ])
       revalidatePath(path);
     return { ok: true, id };
-  } catch {
+  } catch (error) {
+    logServerError("match.revalidation_failed", error);
     return {
       ok: true,
       id,

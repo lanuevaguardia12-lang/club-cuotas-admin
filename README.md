@@ -444,8 +444,8 @@ Hoja `Auditoria`:
 
 Hoja `Logs`:
 
-| id      | timestamp            | level   | source              | message                  | context |
-| ------- | -------------------- | ------- | ------------------- | ------------------------ | ------- |
+| id      | timestamp            | level   | source         | message                  | context |
+| ------- | -------------------- | ------- | -------------- | ------------------------ | ------- |
 | LOG-001 | 2026-07-16T12:00:00Z | warning | ClubOperations | Rango premium sin datos. | {}      |
 
 Hoja `Notificaciones`:
@@ -574,55 +574,41 @@ Encabezados equivalentes soportados:
 
 ### Calculador de cuota
 
-La pantalla `/fee-calculator` calcula la cuota final por jugador con esta regla:
+La pantalla `/fee-calculator` toma de PostgreSQL el padrón, los estados
+mensuales, los partidos, los costos, los gastos y los beneficios. Calcula la
+cuota de cada jugador activo en tres pasos.
 
 ```text
-cuota final =
-  cuota base del mes actual
-  - devolucion por asistencia del mes anterior sobre la cuota base anterior
+base = máximo(0, base prevista + ajuste de costos base del mes anterior)
+subtotal = máximo(0, base - devolución por asistencia + adicionales con ajustes)
+cuota final = máximo(0, subtotal - gastos a favor - beneficios del mes)
 ```
 
-El calculador toma el padrón desde el ABM `/players` y usa los partidos y
-asistencias guardados en PostgreSQL.
+El estado mensual es independiente de la baja en el padrón. Sin un estado
+específico del mes, el calculador considera al jugador activo. Si estuvo
+inactivo el mes anterior, vuelve sin ajustes, devoluciones ni gastos a favor
+de ese período. Los beneficios del mes actual siguen aplicando.
 
-El estado `activo` o `inactivo` no pertenece al padron global. Se guarda por mes
-en `CalculadoraJugadores!A:Z`, asi un jugador puede no pagar un periodo sin quedar
-dado de baja del listado general. Si un jugador no tiene override en ese mes, se
-considera activo por defecto.
+Cada costo corresponde a un mes. Al repetir la estructura se crea o actualiza
+el costo de cada mes elegido. El importe estimado por persona es
+`monto × cantidad estimada / divisor`. La lista de jugadores asignados limita
+quiénes pagan ese costo y conserva el divisor configurado. Los costos de tipo
+`custom` se suman como adicionales.
 
-El padrón, los partidos, pagos, gastos y parámetros del calculador se guardan en
-PostgreSQL a través de la aplicación.
+El calculador acepta decimales como `1473.684211`. Los gastos personales se
+descuentan a mes vencido. Por ejemplo, un gasto pagado en julio se descuenta
+de la cuota de agosto.
 
-La cuota base del mes actual se arma con los costos vigentes en
-`CalculadoraCostos`. Cada costo calcula `monto * cantidad_estimada` y luego lo
-divide por `dividir_entre`.
+Para ajustar la cuota de agosto se comparan las cantidades estimadas de julio
+con las reales de julio.
 
-Cada costo puede aplicar a `todos_activos` o a una lista de jugadores en
-`jugadores_asignados`. La asignacion no cambia el divisor: el monto por jugador
-siempre es `monto * cantidad_estimada / dividir_entre`, y esa parte se suma solo
-a los jugadores asignados.
+- En cancha (`court`), cada partido como local suma una jornada.
+- Para el director técnico (`coach`), cada partido con asistencia del DT suma
+  tres horas.
 
-Los montos de costos aceptan decimales finos, por ejemplo `1473.684211`.
-
-Los gastos personales cargados en `Gastos nueva guardia` se aplican siempre a mes
-vencido. Si el jugador pago un gasto en julio, el calculador lo descuenta como
-ajuste individual en la cuota de agosto.
-
-Los tipos especiales autocompletan la cantidad real del mes anterior al periodo
-seleccionado. Por ejemplo, al calcular agosto 2026, las canchas reales y horas
-reales se toman desde los partidos de julio 2026, aunque el costo se haya creado
-antes o se repita mensualmente:
-
-- `court`: `monto` es costo por jornada. La cantidad real se cuenta desde
-  `Partidos jugados formulario`, columna `Local / Visitante`, tomando solo
-  partidos `Local`.
-- `coach`: `monto` es costo por hora. La cantidad real se calcula desde
-  `Asistió joaco?`; cada `Si` suma 3 horas.
-
-En `CalculadoraReales` se puede corregir manualmente la cantidad real del mes
-anterior; si existe una correccion manual, tiene prioridad sobre el calculo
-automatico. La diferencia contra lo estimado se suma o resta en la cuota del mes
-siguiente.
+Una corrección manual tiene prioridad sobre el cálculo automático. Un monto
+real explícito de cero también es válido. La diferencia con lo estimado se
+suma o resta en la cuota siguiente.
 
 La diferencia se muestra como concepto calculado en la pantalla, por ejemplo
 `Ajuste cancha real` o `Ajuste horas DT`. Si en julio se pronostico 1 cancha de
@@ -635,11 +621,13 @@ la fila, la app igualmente intenta vincular correcciones manuales por tipo y
 nombre del costo para `court` y `coach`. Esto evita que una correccion quede
 atada al mes en que se creo originalmente el gasto.
 
-La devolucion ya no toma la cuota base desde el Sheet viejo de cuotas. La app
-calcula la cuota con ajustes y devoluciones del mes anterior para cada jugador y
-usa ese valor como base de devolucion del mes siguiente.
+La devolución por asistencia se calcula sobre la base del mes anterior con
+sus ajustes de costos base. Los adicionales, las devoluciones previas, los
+gastos personales y los beneficios quedan fuera de esa base. Cada jugador
+cuenta una sola vez por partido, incluso si su nombre aparece repetido.
 
-La devolucion se calcula con `Politica devoluciones`, editable desde la app:
+La política de devoluciones es editable desde la app. Los valores iniciales
+son los siguientes.
 
 | Desde  | Hasta | Devolucion |
 | ------ | ----- | ---------- |
@@ -647,10 +635,23 @@ La devolucion se calcula con `Politica devoluciones`, editable desde la app:
 | 0.01%  | 50%   | 23%        |
 | 50.01% | 100%  | 0%         |
 
-Los partidos guardados en PostgreSQL alimentan el cálculo mensual por jugador y
-permiten desplegar rivales desde la tabla. En el calculador se muestra un panel de asistencia mensual
-con partidos del mes, partidos asistidos, porcentaje de asistencia y porcentaje
-de devolucion aplicado.
+El panel de asistencia permite consultar partidos, rivales, presencias,
+ausencias, porcentaje de asistencia y devolución aplicada.
+
+#### Dónde modificar el calculador
+
+| Responsabilidad                                       | Archivo o directorio                                                                                                 |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Lectura y coordinación de períodos                    | [build-periods.ts](services/database/fee-calculator/build-periods.ts)                                                |
+| Cálculo de un mes y resumen del plantel               | [build-calculator-data.ts](services/database/fee-calculator/build-calculator-data.ts)                                |
+| Devolución, adicionales y cuota final de cada jugador | [player-calculation.ts](services/database/fee-calculator/player-calculation.ts)                                      |
+| Distribución y descuentos por recaudación             | [fundraising.ts](lib/fundraising.ts) y [benefit-discounts.ts](services/database/fee-calculator/benefit-discounts.ts) |
+| Validaciones, montos y plantillas                     | [lib/fee-calculator](lib/fee-calculator)                                                                             |
+| Formularios y paneles                                 | [components/fee-calculator](components/fee-calculator)                                                               |
+| Permisos, guardado y auditoría                        | [actions.ts](<app/(dashboard)/fee-calculator/actions.ts>)                                                            |
+
+Para probar las reglas con datos en memoria, ejecutá
+`node --test tests/fee-*.test.mjs tests/fundraising-*.test.mjs`.
 
 El usuario con rol `coach` ve el botón `Registrar jugadores` en cada partido.
 Abre el formulario interno de la aplicación, que registra la asistencia en
@@ -713,22 +714,30 @@ Los datasets se preparan asi:
 
 ### Cash Flow
 
-La sección `/cash-flow` consume datos desde `IDataService`. Los movimientos
-manuales se leen y escriben en PostgreSQL.
+La vista de caja proyecta ingresos a partir de las cuotas finales de jugadores
+activos. Suma cada cuota redondeada a centavos. El estado de cobro de cada
+jugador se consulta en el seguimiento de cuotas.
 
-Los ingresos del Cash Flow incluyen la sumatoria de cuotas calculadas para los
-jugadores activos del periodo seleccionado. Esa linea no se carga a mano: sale
-del calculador de cuota. Encima de eso se pueden cargar ingresos y gastos
-adicionales con concepto, fecha, monto, notas y recurrencia mensual entre meses.
+- Los escenarios real y borrador comparten las cuotas y los gastos operativos.
+  Cada uno incluye solo sus propios movimientos manuales.
+- La cancha se imputa al mes del partido y las horas del DT al siguiente.
+  Los adelantos de jugadores se muestran por separado porque ya se descuentan
+  de la cuota.
+- El balance mensual es la diferencia entre ingresos y gastos. El saldo final
+  arrastra el saldo inicial. La vista mensual incluye los últimos doce meses
+  y el período seleccionado. La anual cubre de enero a diciembre del año elegido.
+- Al modificar un costo con beneficios, se revierten sus asignaciones y se vuelve
+  a aplicar como máximo la nueva parte correspondiente a cada jugador. Una
+  recaudación con beneficios vigentes queda protegida contra edición y borrado.
 
-La pantalla muestra:
+[La lectura de caja](services/database/cash-flow/from-snapshot.ts) usa una
+única lectura de PostgreSQL para todos los meses. [El cálculo de cada
+escenario](services/database/cash-flow/scenario.ts) construye los saldos,
+gráficos y desgloses en memoria. [Las escrituras](services/database/cash-flow/mutations.ts)
+se ejecutan dentro de la transacción financiera de `ClubOperations`.
 
-- Ingresos del periodo seleccionado.
-- Gastos del periodo seleccionado.
-- Balance del periodo seleccionado.
-- Saldo acumulado.
-- Grafico mensual de los ultimos 12 meses.
-- Grafico anual de los ultimos 5 años.
+Para probar proyecciones, permisos y repartos en memoria, ejecutá
+`node --test tests/cash-flow-projections.test.mjs tests/cash-flow-income.test.mjs tests/cash-fundraising-actions.test.mjs tests/fundraising-*.test.mjs`.
 
 Tipos soportados:
 

@@ -177,3 +177,19 @@ export interface UpdateFeeCalculatorPlayerStatusInput {
 export interface UpdateFeeRefundPolicyInput {
   rules: FeeRefundPolicyRule[];
 }
+
+export interface PlayerExpenseCredit {
+  playerName: string;
+  period: string;
+  amount: number;
+}
+
+export interface FeeCalculatorPlayerStatusRecord {
+  id: string;
+  playerId: string;
+  playerName: string;
+  period: string;
+  status: PlayerDirectoryStatus;
+  notes: string;
+  updatedAt: string;
+}

@@ -1,4 +1,25 @@
-import { buildPlayerSportsProfile } from "@/services/database/build-player-sports-profile";
+import { buildCashFlowFromSnapshot } from "@/services/database/cash-flow/from-snapshot";
+import { resolveExpenseParties } from "@/services/database/cash-flow/player-expense-parties";
+import { reconcileCostBenefits } from "@/services/database/cash-flow/reconcile-benefits";
+import {
+  saveTransaction,
+  deactivateTransaction,
+} from "@/services/database/cash-flow/mutations";
+import { buildFeePeriods } from "@/services/database/fee-calculator/build-periods";
+import { logServerError } from "@/lib/log-server-error";
+import { getPlayerSportsProfile } from "@/services/database/player-of-match/get-sports-profile";
+import { getPlayerOfMatchData } from "@/services/database/player-of-match/get-voting-data";
+import { submitPlayerOfMatchVote } from "@/services/database/player-of-match/submit-vote";
+import { updatePlayerOfMatchMatch } from "@/services/database/player-of-match/update-friendly";
+import { getTeamsData } from "@/services/database/teams/get-teams-data";
+import { upsertTeamProfile } from "@/services/database/teams/upsert-team-profile";
+import { getMatchAttendanceData } from "@/services/database/matches/get-match-attendance-data";
+import { upsertMatchAttendance } from "@/services/database/matches/upsert-match-attendance";
+import { getPlayersData } from "@/services/database/players/get-players-data";
+import { upsertPlayer } from "@/services/database/players/upsert-player";
+import { replacePlayers } from "@/services/database/players/replace-players";
+import { deletePlayer } from "@/services/database/players/delete-player";
+import { buildPlayerDirectoryRows } from "@/services/database/players/player-rows";
 import { getProfileCacheIdentity } from "@/services/database/profile-cache-identity";
 import { getCachedAccountProfile } from "@/services/database/get-cached-account-profile";
 import { loadAccountProfile } from "@/services/database/load-account-profile";
@@ -9,8 +30,6 @@ import { getDefaultRefundPolicy } from "@/lib/fee-calculator/get-default-refund-
 
 import { PaymentReceiptsStore } from "@/services/database/payment-receipts-store";
 import { PaymentQuoteStore } from "@/services/database/payment-quote-store";
-import { CashFlowInputError } from "@/lib/cash-flow-errors";
-import { getAttendanceFixtureRival } from "@/lib/match-registration-form";
 import {
   moneyCents,
   currentPaymentDate,
@@ -27,12 +46,7 @@ import type {
 } from "@/types/player-payment";
 import { MatchesStore } from "@/services/database/matches-store";
 import { PlayerExpenseStore } from "@/services/database/player-expense-store";
-import { matchAttendanceSchema } from "@/lib/match-attendance";
-import type {
-  MatchAttendanceData,
-  UpsertMatchAttendanceInput,
-  AttendanceMatch,
-} from "@/types/match-attendance";
+import type { UpsertMatchAttendanceInput } from "@/types/match-attendance";
 import {
   FinanceStore,
   financeTransaction,
@@ -41,21 +55,15 @@ import {
 import { DirectoryStore } from "@/services/database/directory-store";
 import {
   buildFundraisingLedger,
-  hasActiveFundraisingBenefits,
   planFundraisingBenefit,
   ALL_FUNDRAISING_SOURCES,
   buildFundraisingAccount,
-  splitFundraisingAmount,
-  roundMoney,
 } from "@/lib/fundraising";
 import type {
   ApplyFundraisingBenefitInput,
   FundraisingBenefitApplication,
 } from "@/types/fundraising";
 import { unstable_cache } from "next/cache";
-
-import { getLeagueClubMatchesForYear } from "@/lib/league-fixture";
-import { normalizeTeamProfileKey } from "@/lib/team-profiles";
 
 import { DataServiceError } from "@/services/data-service-error";
 import { AppRecordStore } from "@/services/database/app-record-store";
@@ -100,29 +108,20 @@ import type {
 } from "@/types/equipment";
 import type { PaymentRecord, UpsertPaymentRecordInput } from "@/types/premium";
 import type {
-  PlayerOfMatchData,
-  PlayerOfMatchVote,
   SubmitPlayerOfMatchVoteInput,
   UpdatePlayerOfMatchMatchInput,
 } from "@/types/player-of-match";
-import type {
-  PlayerDirectoryData,
-  PlayerDirectoryItem,
-  UpsertPlayerInput,
-} from "@/types/players";
-import type { TeamProfile, TeamsData, UpsertTeamProfileInput } from "@/types/teams";
+import type { UpsertPlayerInput } from "@/types/players";
+import type { UpsertTeamProfileInput } from "@/types/teams";
 import type {
   CreatePlayerQuotaExpenseInput,
   PlayerQuotaExpense,
 } from "@/types/player-expenses";
 import {
-  revalidateClubTag,
   FeeRecord,
   FeeCalculatorRows,
   CashFlowTransactionRecord,
   FinanceCalculationInputs,
-  MatchRecord,
-  PlayerOfMatchOverrideRecord,
   AccountProfileRecord,
   FeeCalculatorPlayerStatusRecord,
   DashboardRecords,
@@ -130,40 +129,20 @@ import {
   DEFAULT_PAYMENT_CACHE_TTL_SECONDS,
   HISTORICAL_EXPENSES_TITLE,
   paymentHeaders,
-  teamProfileHeaders,
-  playerDirectoryHeaders,
   feeCalculatorCostHeaders,
   feeCalculatorActualHeaders,
   feeCalculatorPlayerStatusHeaders,
   feeRefundPolicyHeaders,
   mapRowsToPlayers,
   mapRowsToPlayerDirectoryItems,
-  mapRowsToTeamProfiles,
   buildAccountProfileFromInput,
-  normalizePlayerInput,
-  buildPlayerDirectoryWritableRow,
-  normalizeTeamProfileInput,
-  buildTeamProfileWritableRow,
   mapRowsToCashFlowTransactions,
   mapRowsToFeeCalculatorCostRecords,
   mapRowsToFeeCalculatorCosts,
   mapRowsToFeeCalculatorActuals,
-  mapRowsToFeeCalculatorPlayerStatuses,
-  mapRowsToRefundPolicy,
   mapRowsToMatches,
-  mergePlayerOfMatchMatches,
-  isEditablePlayerOfMatchRecord,
-  getPlayerOfMatchRecordIdSet,
-  findPlayerOfMatchRecordById,
-  applyPlayerOfMatchOverrides,
   getFixtureOverrideArrayInput,
   getFixtureOverrideScoreInput,
-  applyFixtureMatchScheduleOverrides,
-  isPlayerOfMatchVoteFromVoter,
-  buildPlayerOfMatchData,
-  isPlayerOfMatchVotingOpen,
-  findMatchPlayerName,
-  canonicalizeMatchRecordsPlayers,
   mapClubExpenseRowsToPlayerCredits,
   buildFeeCalculatorData,
   buildCoachRecordsData,
@@ -174,11 +153,7 @@ import {
   buildIncomeExport,
   buildCashFlowExport,
   buildDashboardData,
-  calculateExpectedFeeIncomeForCashFlow,
-  buildCashFlowData,
   buildFallbackCashFlowData,
-  buildFeeCalculatorOperatingCostCashFlowTransactions,
-  getCashFlowLedgerPeriods,
   addMonthsToPeriod,
   buildFallbackDashboardData,
   buildPlayerFromFees,
@@ -187,27 +162,18 @@ import {
   buildPlayerMonthMatchSummary,
   feePlayerCalculationMatchesLookup,
   feePlayerMatchSummaryMatchesLookup,
-  isDroppedPlayer,
-  normalizeClubPlayerName,
   createClubPlayerId,
   buildPlayerLookupKeys,
   lookupSetsIntersect,
   normalizeFeeCalculatorCostInput,
-  normalizeCashFlowTransactionInput,
   normalizeFeeCalculatorActualInput,
   normalizeFeeRefundPolicyInput,
   buildFeeCalculatorCostWritableRow,
   buildFeeCalculatorActualWritableRow,
   normalizeFeeCalculatorPlayerStatusInput,
   buildFeeCalculatorPlayerStatusWritableRow,
-  uniquePlayerNames,
-  calculatePlayerCostShare,
-  mergeInferredFeeCalculatorActuals,
   isCostActiveForPeriod,
-  getPreviousPeriod,
-  parseClubDateTime,
   getCurrentPeriod,
-  formatClubFormTimestamp,
   normalizeDatabaseError,
   assertValidPeriod,
   getTodayIsoDate,
@@ -215,17 +181,13 @@ import {
   invalidateDashboardCache,
   invalidateAccountCache,
   invalidatePremiumCache,
-  invalidatePlayersCache,
-  invalidateTeamsCache,
   invalidateFeeCalculatorCache,
   invalidateCashFlowCache,
   invalidatePlayerOfMatchCache,
   invalidateFixtureCache,
-  directoryCodec,
   financeCodec,
   matchStorageHeaders,
   buildMatchStorageRow,
-  matchesCodec,
 } from "@/services/database/record-codecs";
 
 export class ClubOperations {
@@ -483,51 +445,13 @@ export class ClubOperations {
 
     try {
       assertValidPeriod(period);
-      const ledgerPeriods = getCashFlowLedgerPeriods(period);
-      const inputs = await this.readFinanceCalculationInputs();
-      const [transactions, feeIncomeByPeriod, operatingCostTransactions] =
-        await Promise.all([
-          inputs?.transactions ?? this.readCashFlowTransactions(),
-          this.readFeeIncomeByPeriod(ledgerPeriods, inputs),
-          this.readFeeCalculatorOperatingCostTransactions(ledgerPeriods, inputs),
-        ]);
-      const realManualTransactions = transactions.filter(
-        (transaction) => transaction.scenario === "real",
-      );
-      const draftManualTransactions = transactions.filter(
-        (transaction) => transaction.scenario === "draft",
-      );
-      const realCashFlowTransactions = [
-        ...realManualTransactions,
-        ...operatingCostTransactions,
-      ];
-      const draftCashFlowTransactions = [
-        ...draftManualTransactions,
-        ...operatingCostTransactions,
-      ];
-      const expectedFeeIncome = feeIncomeByPeriod.get(period) ?? 0;
-
-      return buildCashFlowData({
+      return buildCashFlowFromSnapshot(
         period,
-        transactions: realCashFlowTransactions,
-        draftTransactions: draftCashFlowTransactions,
-        feeIncomeByPeriod,
-        status:
-          realCashFlowTransactions.length === 0 &&
-          draftCashFlowTransactions.length === 0 &&
-          expectedFeeIncome === 0
-            ? "empty"
-            : "ready",
-        message:
-          realCashFlowTransactions.length === 0 &&
-          draftCashFlowTransactions.length === 0 &&
-          expectedFeeIncome === 0
-            ? "PostgreSQL conectado, sin movimientos ni cuotas calculadas."
-            : "Cash Flow obtenido desde Supabase y el calculador de cuota.",
+        await this.readFinanceCalculationInputs(),
         cachedAt,
-        revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
-      });
-    } catch {
+      );
+    } catch (error) {
+      logServerError("cash-flow.read_failed", error);
       return buildFallbackCashFlowData({
         period,
         status: "error",
@@ -543,26 +467,8 @@ export class ClubOperations {
     input: CreatePlayerQuotaExpenseInput,
     actor: { id: string; name: string },
   ): Promise<PlayerQuotaExpense> {
-    const [playerRecords, teamRecords] = await Promise.all([
-      new DirectoryStore().list("players"),
-      new DirectoryStore().list("teams"),
-    ]);
-    const player = playerRecords.find((candidate) => candidate.id === input.playerId);
-    if (!player || player.status !== "active") {
-      throw new CashFlowInputError("Elegí un jugador activo del plantel.");
-    }
-    const rival = input.rivalId
-      ? teamRecords.find((candidate) => candidate.id === input.rivalId)
-      : undefined;
-    if (input.rivalId && !rival) {
-      throw new CashFlowInputError("El rival seleccionado ya no está disponible.");
-    }
-    const expense = await new PlayerExpenseStore().create(
-      input,
-      { id: player.id!, name: String(player.name ?? "") },
-      rival ? { id: rival.id!, name: String(rival.name ?? "") } : undefined,
-      actor,
-    );
+    const { player, rival } = await resolveExpenseParties(input, "create");
+    const expense = await new PlayerExpenseStore().create(input, player, rival, actor);
     invalidateFeeCalculatorCache();
     invalidateDashboardCache();
     invalidateCashFlowCache();
@@ -580,23 +486,12 @@ export class ClubOperations {
     input: CreatePlayerQuotaExpenseInput,
     actor: { id: string; name: string },
   ): Promise<PlayerQuotaExpense> {
-    const [playerRecords, teamRecords] = await Promise.all([
-      new DirectoryStore().list("players"),
-      new DirectoryStore().list("teams"),
-    ]);
-    const player = playerRecords.find((candidate) => candidate.id === input.playerId);
-    if (!player) throw new CashFlowInputError("Elegí un jugador válido del plantel.");
-    const rival = input.rivalId
-      ? teamRecords.find((candidate) => candidate.id === input.rivalId)
-      : undefined;
-    if (input.rivalId && !rival) {
-      throw new CashFlowInputError("El rival seleccionado ya no está disponible.");
-    }
+    const { player, rival } = await resolveExpenseParties(input, "update");
     const expense = await new PlayerExpenseStore().update(
       id,
       input,
-      { id: player.id!, name: String(player.name ?? "") },
-      rival ? { id: rival.id!, name: String(rival.name ?? "") } : undefined,
+      player,
+      rival,
       actor,
     );
     invalidateFeeCalculatorCache();
@@ -727,54 +622,7 @@ export class ClubOperations {
     );
     if (!linked.length) return false;
     const players = mapRowsToPlayers(await this.readPlayerDirectoryRows());
-    const shares = new Map(
-      players.map((player) => [
-        player.id,
-        cost.active && cost.type === "custom"
-          ? roundMoney(
-              calculatePlayerCostShare(
-                cost,
-                [cost],
-                [],
-                cost.startPeriod,
-                "forecast",
-                player,
-              ),
-            )
-          : 0,
-      ]),
-    );
-    const remaining = new Map(shares);
-    const now = new Date().toISOString();
-    const events: FundraisingBenefitApplication[] = linked.map((application) => ({
-      ...application,
-      id: createId("benefit-reversal"),
-      reversalOf: application.id,
-      createdAt: now,
-    }));
-    for (const original of linked) {
-      if (original.period !== cost.startPeriod) continue;
-      const allocations = original.allocations.flatMap((allocation) => {
-        const amount = roundMoney(
-          Math.min(allocation.amount, remaining.get(allocation.playerId) ?? 0),
-        );
-        remaining.set(
-          allocation.playerId,
-          roundMoney((remaining.get(allocation.playerId) ?? 0) - amount),
-        );
-        return amount > 0 ? [{ ...allocation, amount }] : [];
-      });
-      if (allocations.length)
-        events.push({
-          ...original,
-          id: createId("benefit"),
-          createdAt: now,
-          costName: cost.name,
-          costAmounts: Object.fromEntries(shares),
-          allocations,
-        });
-    }
-
+    const events = reconcileCostBenefits(cost, players, linked);
     await new FinanceStore().save("costs", cost);
     await this.appendFundraisingEvents(events);
     return true;
@@ -790,74 +638,12 @@ export class ClubOperations {
       return;
     }
 
-    const transaction = normalizeCashFlowTransactionInput(input);
-
-    const records = await new FinanceStore().list<CashFlowTransactionRecord>("cash_flow");
-    const existingTransaction = records.find((item) => item.id === transaction.id);
-    if (existingTransaction?.id.startsWith("player-expense-")) {
-      throw new CashFlowInputError(
-        "Este gasto se administra desde su registro de jugador y no se puede editar aquí.",
-      );
-    }
-    if (existingTransaction?.incomeKind === "fundraising") {
-      const applications = await this.readFundraisingBenefits();
-      if (hasActiveFundraisingBenefits(applications, existingTransaction.id)) {
-        throw new CashFlowInputError(
-          "Esta recaudación ya tiene beneficios aplicados y no se puede modificar.",
-        );
-      }
-    }
-    if (transaction.incomeKind === "fundraising") {
-      if (
-        transaction.type !== "income" ||
-        transaction.scenario !== "real" ||
-        transaction.repeatsMonthly
-      ) {
-        throw new CashFlowInputError(
-          "La recaudación debe ser un ingreso real de una sola vez.",
-        );
-      }
-      const playersRows = [
-        playerDirectoryHeaders,
-        ...(await new DirectoryStore().list("players")).map((player) =>
-          buildPlayerDirectoryWritableRow(playerDirectoryHeaders, player as never),
-        ),
-      ];
-      const players = mapRowsToPlayers(playersRows);
-      const playerMap = new Map(players.map((player) => [player.id, player]));
-      let allocations;
-      try {
-        allocations = splitFundraisingAmount(
-          transaction.amount,
-          transaction.participantPlayerIds ?? [],
-        );
-      } catch {
-        throw new CashFlowInputError(
-          "Ingresá un monto válido y seleccioná al menos un jugador.",
-        );
-      }
-      transaction.fundraisingAllocations = allocations.map((allocation) => {
-        const player = playerMap.get(allocation.playerId);
-        if (!player)
-          throw new CashFlowInputError(
-            "Uno de los jugadores seleccionados ya no existe en el plantel.",
-          );
-        return { ...allocation, playerName: player.name };
-      });
-      transaction.amount = roundMoney(transaction.amount);
-    }
-
-    await new FinanceStore().save("cash_flow", {
-      ...transaction,
-      id: transaction.id || createId("cash-flow"),
-      active: existingTransaction?.active ?? true,
-      source: "manual",
-      createdAt: existingTransaction?.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    });
-    return;
+    await saveTransaction(
+      input,
+      () => this.readFundraisingBenefits(),
+      () => this.readPlayerDirectoryRows(),
+    );
   }
-
   async deleteCashFlowTransaction(transactionId: string): Promise<void> {
     if (!inFinanceTransaction()) {
       await financeTransaction(() => this.deleteCashFlowTransaction(transactionId));
@@ -868,187 +654,31 @@ export class ClubOperations {
       return;
     }
 
-    const records = await new FinanceStore().list<CashFlowTransactionRecord>("cash_flow");
-    const source = records.find((item) => item.id === transactionId);
-    if (source?.id.startsWith("player-expense-")) {
-      throw new CashFlowInputError(
-        "Este gasto se administra desde su registro de jugador y no se puede eliminar aquí.",
-      );
-    }
-    if (
-      source?.incomeKind === "fundraising" &&
-      hasActiveFundraisingBenefits(await this.readFundraisingBenefits(), transactionId)
-    ) {
-      throw new CashFlowInputError(
-        "Esta recaudación ya tiene beneficios aplicados y no se puede eliminar.",
-      );
-    }
-
-    if (source)
-      await new FinanceStore().save("cash_flow", {
-        ...source,
-        active: false,
-        updatedAt: new Date().toISOString(),
-      });
-    return;
+    await deactivateTransaction(transactionId, () => this.readFundraisingBenefits());
   }
 
-  async getPlayersData(): Promise<PlayerDirectoryData> {
-    const cachedAt = new Date().toISOString();
-
-    try {
-      const rows = await this.readPlayerDirectoryRows();
-      const players = mapRowsToPlayerDirectoryItems(rows);
-
-      return {
-        players,
-        emptyState: {
-          title: players.length === 0 ? "Sin jugadores cargados" : "Base de jugadores",
-          description:
-            players.length === 0
-              ? "Cargá jugadores para que el calculador pueda calcular cuotas aunque todavía no hayan jugado partidos."
-              : "Jugadores administrados desde el ABM de la app.",
-        },
-        source: {
-          provider: "postgresql",
-          status: players.length === 0 ? "empty" : "ready",
-          message:
-            players.length === 0
-              ? "PostgreSQL conectado, sin jugadores cargados."
-              : "Jugadores obtenidos desde Supabase.",
-          cachedAt,
-          revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
-        },
-      };
-    } catch (error) {
-      const serviceError = normalizeDatabaseError(error);
-
-      return {
-        players: [],
-        emptyState: {
-          title: "No se pudieron obtener jugadores",
-          description: serviceError.message,
-        },
-        source: {
-          provider: "postgresql",
-          status: "error",
-          message: serviceError.message,
-          cachedAt,
-          revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
-        },
-      };
-    }
+  getPlayersData() {
+    return getPlayersData(() => this.readPlayerDirectoryRows());
   }
 
-  async upsertPlayer(input: UpsertPlayerInput): Promise<void> {
-    await new DirectoryStore().mutate("players", (records) => {
-      const players = records as unknown as PlayerDirectoryItem[];
-      const existing =
-        players.find((p) => p.id === input.id) ??
-        (!input.id
-          ? players.find((p) => p.name.toLowerCase() === input.name.trim().toLowerCase())
-          : undefined);
-      return normalizePlayerInput(
-        input,
-        new Set(players.map((p) => p.id)),
-        new Date().toISOString(),
-        input.id || existing?.id,
-        existing,
-      );
-    });
-    invalidatePlayersCache();
-    return;
+  upsertPlayer(input: UpsertPlayerInput) {
+    return upsertPlayer(input);
   }
 
-  async replacePlayers(players: UpsertPlayerInput[]): Promise<void> {
-    const ids = new Set<string>();
-    const normalized = players.map((p) => {
-      const player = normalizePlayerInput(
-        { ...p, status: "active" },
-        ids,
-        new Date().toISOString(),
-      );
-      ids.add(player.id);
-      return player;
-    });
-    await new DirectoryStore().replacePlayers(normalized);
-    invalidatePlayersCache();
-    invalidateDashboardCache();
-    invalidateFeeCalculatorCache();
-    invalidateCashFlowCache();
-    return;
+  replacePlayers(players: UpsertPlayerInput[]) {
+    return replacePlayers(players);
   }
 
-  async deletePlayer(playerId: string): Promise<void> {
-    await new DirectoryStore().deletePlayer(playerId);
-    invalidatePlayersCache();
-    return;
+  deletePlayer(playerId: string) {
+    return deletePlayer(playerId);
   }
 
-  async getTeamsData(): Promise<TeamsData> {
-    const cachedAt = new Date().toISOString();
-
-    try {
-      const rows = await this.readTeamProfileRows();
-      const teams = mapRowsToTeamProfiles(rows);
-
-      return {
-        teams,
-        emptyState: {
-          title: teams.length === 0 ? "Sin equipos cargados" : "Equipos",
-          description:
-            teams.length === 0
-              ? "Cargá nombres cortos y escudos para mejorar las placas y cards del fixture."
-              : "Equipos administrados desde la app.",
-        },
-        source: {
-          provider: "postgresql",
-          status: teams.length === 0 ? "empty" : "ready",
-          message:
-            teams.length === 0
-              ? "PostgreSQL conectado, sin equipos cargados."
-              : "Equipos obtenidos desde Supabase.",
-          cachedAt,
-          revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
-        },
-      };
-    } catch (error) {
-      const serviceError = normalizeDatabaseError(error);
-
-      return {
-        teams: [],
-        emptyState: {
-          title: "No se pudieron obtener equipos",
-          description: serviceError.message,
-        },
-        source: {
-          provider: "postgresql",
-          status: "error",
-          message: serviceError.message,
-          cachedAt,
-          revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
-        },
-      };
-    }
+  getTeamsData() {
+    return getTeamsData();
   }
 
-  async upsertTeamProfile(input: UpsertTeamProfileInput): Promise<void> {
-    await new DirectoryStore().mutate("teams", (records) => {
-      const existing = (records as unknown as TeamProfile[]).find(
-        (t) =>
-          t.id === input.id ||
-          (!input.id &&
-            normalizeTeamProfileKey(t.name) === normalizeTeamProfileKey(input.name)),
-      );
-      return normalizeTeamProfileInput(
-        input,
-        new Date().toISOString(),
-        input.id || existing?.id,
-        existing,
-      );
-    });
-    invalidateTeamsCache();
-    return;
+  upsertTeamProfile(input: UpsertTeamProfileInput) {
+    return upsertTeamProfile(input);
   }
 
   async getFeeCalculatorData(period = getCurrentPeriod()): Promise<FeeCalculatorData> {
@@ -1060,6 +690,7 @@ export class ClubOperations {
 
       return data;
     } catch (error) {
+      logServerError("fee.calculation_failed", error);
       const serviceError = normalizeDatabaseError(error);
 
       return buildFeeCalculatorData({
@@ -1234,13 +865,6 @@ export class ClubOperations {
       user?.id ?? "",
       user?.username ?? "",
     );
-    const directoryRows = (
-      kind: "players",
-      records: Record<string, unknown>[],
-    ): unknown[][] => {
-      const codec = directoryCodec[kind];
-      return [codec.headers, ...records.map((r) => codec.row(codec.headers, r as never))];
-    };
     const financeRows = (
       kind: "costs" | "actuals" | "player_statuses" | "refund_policy" | "cash_flow",
     ): unknown[][] => {
@@ -1266,7 +890,7 @@ export class ClubOperations {
       ]),
     ];
     return {
-      playersRows: directoryRows("players", snapshot.players),
+      playersRows: buildPlayerDirectoryRows(snapshot.players),
       account: user
         ? snapshot.accounts.find(
             (profile) =>
@@ -1343,107 +967,12 @@ export class ClubOperations {
     return record;
   }
 
-  async getMatchAttendanceData(): Promise<MatchAttendanceData> {
-    const [matches, directory] = await Promise.all([
-      new MatchesStore().list({ includeParticipants: true }),
-      this.getPlayersData(),
-    ]);
-    if (directory.source.status === "error")
-      throw new Error("No se pudo obtener el plantel.");
-    const playerRecords = mapRowsToPlayers([
-      playerDirectoryHeaders,
-      ...directory.players.map((player) =>
-        buildPlayerDirectoryWritableRow(playerDirectoryHeaders, player),
-      ),
-    ]);
-    const availablePlayers = new Set(directory.players.map(({ id }) => id));
-    return {
-      matches: matches.map((match) => {
-        const recorded =
-          match.participants ??
-          match.players.map((playerName) => ({ playerName, playerId: undefined }));
-        const participants = recorded.map(({ playerName, playerId }) => ({
-          playerName,
-          playerId: playerId ?? matchesCodec.resolvePlayerId(playerName, playerRecords),
-        }));
-        return {
-          ...match,
-          participants,
-          participantPlayerIds: participants
-            .map(({ playerId }) => playerId)
-            .filter((id): id is string => Boolean(id && availablePlayers.has(id))),
-        };
-      }),
-      players: directory.players,
-      source: {
-        provider: "postgresql",
-        status: matches.length ? "ready" : "empty",
-        message: "Partidos y asistencias.",
-        cachedAt: new Date().toISOString(),
-        revalidateSeconds: 0,
-      },
-    };
+  getMatchAttendanceData() {
+    return getMatchAttendanceData(() => this.getPlayersData());
   }
 
-  async upsertMatchAttendance(input: UpsertMatchAttendanceInput): Promise<string> {
-    const parsed = matchAttendanceSchema.parse(input);
-    const [matches, directory] = await Promise.all([
-      new MatchesStore().list(),
-      this.getPlayersData(),
-    ]);
-    if (directory.source.status === "error")
-      throw new Error("No se pudo obtener el plantel.");
-    const existing = parsed.id
-      ? matches.find((match) => match.id === parsed.id)
-      : parsed.fixtureId
-        ? matches.find((match) => match.fixtureId === parsed.fixtureId)
-        : undefined;
-    if (parsed.id && !existing) throw new Error("No se encontró el partido para editar.");
-    const rival =
-      existing?.rival ??
-      (parsed.fixtureId
-        ? await getAttendanceFixtureRival(parsed.fixtureId, parsed.date)
-        : parsed.rival);
-    if (!rival) throw new Error("No se encontró el partido en el fixture.");
-    const participants: { playerId?: string; playerName: string }[] =
-      parsed.playerIds.map((id) => {
-        const player = directory.players.find((player) => player.id === id);
-        if (!player) throw new Error("Uno de los jugadores seleccionados ya no existe.");
-        return { playerId: player.id, playerName: player.name };
-      });
-    const playerRecords = mapRowsToPlayers([
-      playerDirectoryHeaders,
-      ...directory.players.map((player) =>
-        buildPlayerDirectoryWritableRow(playerDirectoryHeaders, player),
-      ),
-    ]);
-    // Keep historical participants absent from the current directory when editing.
-    for (const name of existing?.players ?? []) {
-      if (!matchesCodec.resolvePlayerId(name, playerRecords))
-        participants.push({ playerName: name });
-    }
-    const saved: AttendanceMatch = {
-      fixtureId: existing?.fixtureId ?? parsed.fixtureId,
-      id: existing?.id || createId("match"),
-      date: parsed.date,
-      period: parsed.date.slice(0, 7),
-      rival,
-      sourceType: parsed.sourceType,
-      venue: parsed.venue,
-      coachAttended: parsed.coachAttended,
-      players: participants.map((p) => p.playerName),
-      loadedAt:
-        existing?.loadedAt ||
-        parseClubDateTime(formatClubFormTimestamp(new Date())) ||
-        parsed.date,
-    };
-    await new MatchesStore().save(saved, participants);
-    invalidateFeeCalculatorCache();
-    invalidateDashboardCache();
-    invalidateCashFlowCache();
-    invalidatePlayerOfMatchCache();
-    revalidateClubTag("club:account-profile");
-    return saved.id;
+  upsertMatchAttendance(input: UpsertMatchAttendanceInput) {
+    return upsertMatchAttendance(input, () => this.getPlayersData());
   }
 
   async getCoachRecordsData(period = getCurrentPeriod()): Promise<CoachRecordsData> {
@@ -1496,94 +1025,13 @@ export class ClubOperations {
       financialRows: FeeCalculatorRows;
     },
   ) {
-    const [
-      {
-        costsRows,
-        actualsRows,
-        playerStatusRows,
-        refundPolicyRows,
-        matchRows,
-        expenseRows,
-      },
-      cachedPlayersRows,
-      ledger,
-    ] = await Promise.all([
+    const [financialRows, playersRows, ledger] = await Promise.all([
       providedInputs?.financialRows ?? this.readFeeCalculatorRows(),
       providedInputs?.playersRows ?? this.readPlayerDirectoryRows(),
       providedLedger ? Promise.resolve(providedLedger) : this.readFundraisingLedger(),
     ]);
-    const playersRows = cachedPlayersRows;
-    const players = mapRowsToPlayers(playersRows);
-    const costs = mapRowsToFeeCalculatorCosts(costsRows);
-    const actuals = mapRowsToFeeCalculatorActuals(actualsRows);
-    const playerStatuses = mapRowsToFeeCalculatorPlayerStatuses(playerStatusRows);
-    const refundPolicy = mapRowsToRefundPolicy(refundPolicyRows);
-    const matches = mapRowsToMatches(matchRows, players);
-    const expenseCredits = mapClubExpenseRowsToPlayerCredits(expenseRows);
-    const status = players.length === 0 && costs.length === 0 ? "empty" : "ready";
-    const message =
-      players.length === 0 && costs.length === 0
-        ? "PostgreSQL conectado, sin costos del calculador cargados."
-        : "Calculador de cuota obtenido desde Supabase.";
-
-    return periods.map((period) => ({
-      ...buildFeeCalculatorData({
-        benefitDiscounts: Object.fromEntries(
-          players.map((player) => [
-            player.id,
-            roundMoney(
-              ledger.applications
-                .filter((application) => application.period === period)
-                .reduce(
-                  (total, application) =>
-                    total +
-                    (application.allocations.find(
-                      (allocation) => allocation.playerId === player.id,
-                    )?.amount ?? 0),
-                  0,
-                ),
-            ),
-          ]),
-        ),
-        period,
-        players,
-        costs,
-        actuals,
-        playerStatuses,
-        refundPolicy,
-        matches,
-        expenseCredits,
-        status,
-        message,
-        cachedAt,
-        revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
-      }),
-      benefitCostShares: Object.fromEntries(
-        costs
-          .filter((cost) => cost.type === "custom" && isCostActiveForPeriod(cost, period))
-          .map((cost) => [
-            cost.id,
-            Object.fromEntries(
-              players.map((player) => [
-                player.id,
-                calculatePlayerCostShare(
-                  cost,
-                  costs,
-                  actuals,
-                  period,
-                  "forecast",
-                  player,
-                ),
-              ]),
-            ),
-          ]),
-      ),
-      fundraisingSources: ledger.sources,
-      benefitApplications: ledger.applications,
-      benefitEvents: ledger.events,
-    }));
+    return buildFeePeriods(periods, cachedAt, { financialRows, playersRows, ledger });
   }
-
   private async assertNoCostBenefitsBeforeReset() {
     if ((await this.readFundraisingLedger()).applications.some((item) => item.costId)) {
       throw new Error(
@@ -1957,278 +1405,28 @@ export class ClubOperations {
     return;
   }
 
-  async getPlayerSportsProfile(playerId: string) {
-    const sources = await this.loadMatchData(new Date().toISOString(), "");
-    return buildPlayerSportsProfile(playerId, sources);
-  }
-
-  private async loadMatchData(
-    cachedAt: string,
-    voterUserId: string,
-    voterPlayerId?: string,
-  ) {
-    const [
-      sheetMatches,
-      fixtureMatches,
-      votes,
-      accountProfiles,
-      playerRows,
-      overrides,
-      fixtureOverrides,
-    ] = await Promise.all([
-      this.readPlayerOfMatchMatches(),
-      getLeagueClubMatchesForYear().catch(() => []),
-      this.readPlayerOfMatchVotes(),
-      this.readAccountProfiles().catch(() => []),
-      this.readPlayerDirectoryRows().catch(() => []),
-      this.readPlayerOfMatchOverrides(),
-      this.getFixtureMatchScheduleOverrides(),
-    ]);
-    const adjustedFixtureMatches = applyFixtureMatchScheduleOverrides(
-      fixtureMatches,
-      fixtureOverrides,
-    );
-    const roster = mapRowsToPlayers(playerRows);
-    const players = roster.filter((player) => !isDroppedPlayer(player));
-    const matches = canonicalizeMatchRecordsPlayers(
-      applyPlayerOfMatchOverrides(
-        mergePlayerOfMatchMatches(sheetMatches, adjustedFixtureMatches),
-        overrides,
-      ),
-      players,
-    );
-    const currentProfile = accountProfiles.find(
-      (profile) => profile.userId === voterUserId,
-    );
-    const currentPlayerLookupKeys = buildPlayerLookupKeys(
-      voterPlayerId,
-      voterUserId,
-      currentProfile?.name,
-      currentProfile?.username,
-    );
-    const currentPlayer = players.find((player) =>
-      playerMatchesLookup(player, currentPlayerLookupKeys),
-    );
-    const voterLookupKeys = buildPlayerLookupKeys(
-      voterUserId,
-      voterPlayerId,
-      currentProfile?.name,
-      currentProfile?.username,
-      currentPlayer?.id,
-      currentPlayer?.name,
-      currentPlayer?.email,
-      currentPlayer?.phone,
-    );
-    const voterVotes = votes.filter((vote) =>
-      isPlayerOfMatchVoteFromVoter(vote, voterLookupKeys),
-    );
-
-    const data = buildPlayerOfMatchData({
-      accountProfiles,
-      cachedAt,
-      currentPlayerId: voterPlayerId,
-      currentUserId: voterUserId,
-      matches,
-      players,
-      revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
-      status: matches.length === 0 ? "empty" : "ready",
-      votes,
-      voterVotes,
-    });
-    return { data, roster, sheetMatches, adjustedFixtureMatches, accountProfiles };
-  }
-
-  async getPlayerOfMatchData(
-    voterUserId: string,
-    voterPlayerId?: string,
-  ): Promise<PlayerOfMatchData> {
-    const cachedAt = new Date().toISOString();
-
-    try {
-      const { data } = await this.loadMatchData(cachedAt, voterUserId, voterPlayerId);
-      return data;
-    } catch (error) {
-      const serviceError = normalizeDatabaseError(error);
-
-      return buildPlayerOfMatchData({
-        accountProfiles: [],
-        cachedAt,
-        currentPlayerId: voterPlayerId,
-        currentUserId: voterUserId,
-        matches: [],
-        message: serviceError.message,
-        players: [],
-        revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
-        status: "error",
-        votes: [],
-        voterVotes: [],
-      });
-    }
-  }
-
-  async submitPlayerOfMatchVote(input: SubmitPlayerOfMatchVoteInput): Promise<void> {
-    const [sheetMatches, fixtureMatches, votes, overrides, fixtureOverrides, playerRows] =
-      await Promise.all([
-        this.readPlayerOfMatchMatches(),
-        getLeagueClubMatchesForYear().catch(() => []),
-        this.readPlayerOfMatchVotes(),
-        this.readPlayerOfMatchOverrides(),
-        this.getFixtureMatchScheduleOverrides(),
-        this.readPlayerDirectoryRows().catch(() => []),
-      ]);
-    const adjustedFixtureMatches = applyFixtureMatchScheduleOverrides(
-      fixtureMatches,
-      fixtureOverrides,
-    );
-    const players = mapRowsToPlayers(playerRows).filter(
-      (player) => !isDroppedPlayer(player),
-    );
-    const matches = canonicalizeMatchRecordsPlayers(
-      applyPlayerOfMatchOverrides(
-        mergePlayerOfMatchMatches(sheetMatches, adjustedFixtureMatches),
-        overrides,
-      ),
-      players,
-    );
-    const match = findPlayerOfMatchRecordById(matches, input.matchId);
-
-    if (!match) {
-      throw new DataServiceError(
-        "No se encontro el partido para votar.",
-        "CONFIGURATION_ERROR",
-      );
-    }
-
-    if (!isPlayerOfMatchVotingOpen(match)) {
-      throw new DataServiceError(
-        "La votacion de este partido todavia no esta abierta o ya cerro.",
-        "CONFIGURATION_ERROR",
-      );
-    }
-
-    const voterLookupKeys = buildPlayerLookupKeys(
-      input.voterUserId,
-      input.voterPlayerId,
-      input.voterName,
-    );
-
-    if (
-      votes.some(
-        (vote) =>
-          getPlayerOfMatchRecordIdSet(match).has(vote.matchId) &&
-          isPlayerOfMatchVoteFromVoter(vote, voterLookupKeys),
-      )
-    ) {
-      throw new DataServiceError(
-        "Ya votaste a este partido con este usuario.",
-        "CONFIGURATION_ERROR",
-      );
-    }
-
-    const firstVotePlayerName = findMatchPlayerName(
-      match.players,
-      input.firstVotePlayerName,
-    );
-    const secondVotePlayerName = findMatchPlayerName(
-      match.players,
-      input.secondVotePlayerName,
-    );
-
-    if (!firstVotePlayerName || !secondVotePlayerName) {
-      throw new DataServiceError(
-        "Solo se puede votar a jugadores que participaron en ese partido.",
-        "CONFIGURATION_ERROR",
-      );
-    }
-
-    if (
-      normalizeClubPlayerName(firstVotePlayerName) ===
-      normalizeClubPlayerName(secondVotePlayerName)
-    ) {
-      throw new DataServiceError("Elegí dos jugadores distintos.", "CONFIGURATION_ERROR");
-    }
-
-    const firstVoteLookupKeys = buildPlayerLookupKeys(firstVotePlayerName);
-    const secondVoteLookupKeys = buildPlayerLookupKeys(secondVotePlayerName);
-    const shouldBlockSelfVote = (input.voterRole ?? "player") === "player";
-
-    if (
-      shouldBlockSelfVote &&
-      (lookupSetsIntersect(voterLookupKeys, firstVoteLookupKeys) ||
-        lookupSetsIntersect(voterLookupKeys, secondVoteLookupKeys))
-    ) {
-      throw new DataServiceError("No podés votarte a vos mismo.", "CONFIGURATION_ERROR");
-    }
-
-    const vote: PlayerOfMatchVote = {
-      id: `${match.id}:${input.voterUserId}`,
-      matchId: match.id,
-      matchDate: match.date,
-      rival: match.rival,
-      voterUserId: input.voterUserId,
-      voterPlayerId: input.voterPlayerId,
-      voterRole: input.voterRole,
-      voterName: input.voterName,
-      firstVotePlayerName,
-      secondVotePlayerName,
-      createdAt: new Date().toISOString(),
+  private votingReaders() {
+    return {
+      accounts: () => this.readAccountProfiles(),
+      playerRows: () => this.readPlayerDirectoryRows(),
+      schedule: () => this.getFixtureMatchScheduleOverrides(),
     };
-    try {
-      await new AppRecordStore().insert("player-of-match-votes", vote.id, vote);
-    } catch {
-      throw new DataServiceError(
-        "Ya registraste tu voto a este partido.",
-        "CONFIGURATION_ERROR",
-      );
-    }
-    invalidatePlayerOfMatchCache();
-    return;
   }
 
-  async updatePlayerOfMatchMatch(input: UpdatePlayerOfMatchMatchInput): Promise<void> {
-    const [sheetMatches, fixtureMatches, overrides] = await Promise.all([
-      this.readPlayerOfMatchMatches(),
-      getLeagueClubMatchesForYear().catch(() => []),
-      this.readPlayerOfMatchOverrides(),
-    ]);
-    const matches = applyPlayerOfMatchOverrides(
-      mergePlayerOfMatchMatches(sheetMatches, fixtureMatches),
-      overrides,
-    );
-    const match = matches.find((candidate) => candidate.id === input.matchId);
-    if (!match)
-      throw new DataServiceError(
-        "No se encontró el partido para editar.",
-        "CONFIGURATION_ERROR",
-      );
-    if (!isEditablePlayerOfMatchRecord(match) || input.sourceType !== "friendly")
-      throw new DataServiceError(
-        "Solo se pueden editar partidos amistosos cargados desde el formulario.",
-        "CONFIGURATION_ERROR",
-      );
-    const players = uniquePlayerNames(input.players);
-    if (players.length < 2)
-      throw new DataServiceError(
-        "Cargá al menos dos jugadores para habilitar la votación.",
-        "CONFIGURATION_ERROR",
-      );
-    const override: PlayerOfMatchOverrideRecord = {
-      matchId: input.matchId,
-      date: input.date,
-      rival: input.rival.trim(),
-      sourceType: input.sourceType,
-      players,
-      updatedByUserId: input.updatedByUserId,
-      updatedByName: input.updatedByName,
-      updatedAt: new Date().toISOString(),
-    };
-    await new AppRecordStore().save(
-      "player-of-match-overrides",
-      override.matchId,
-      override,
-    );
-    invalidatePlayerOfMatchCache();
-    return;
+  getPlayerSportsProfile(playerId: string) {
+    return getPlayerSportsProfile(playerId, this.votingReaders());
+  }
+
+  getPlayerOfMatchData(voterUserId: string, voterPlayerId?: string) {
+    return getPlayerOfMatchData(this.votingReaders(), voterUserId, voterPlayerId);
+  }
+
+  submitPlayerOfMatchVote(input: SubmitPlayerOfMatchVoteInput) {
+    return submitPlayerOfMatchVote(input, this.votingReaders());
+  }
+
+  updatePlayerOfMatchMatch(input: UpdatePlayerOfMatchMatchInput) {
+    return updatePlayerOfMatchMatch(input);
   }
 
   async getEquipmentAssignments(): Promise<EquipmentAssignment[]> {
@@ -2289,19 +1487,7 @@ export class ClubOperations {
 
   private async readPlayerDirectoryRows() {
     const rows = await new DirectoryStore().list("players");
-    return [
-      playerDirectoryHeaders,
-      ...rows.map((row) =>
-        buildPlayerDirectoryWritableRow(playerDirectoryHeaders, row as never),
-      ),
-    ];
-  }
-  private async readTeamProfileRows() {
-    const rows = await new DirectoryStore().list("teams");
-    return [
-      teamProfileHeaders,
-      ...rows.map((row) => buildTeamProfileWritableRow(teamProfileHeaders, row as never)),
-    ];
+    return buildPlayerDirectoryRows(rows);
   }
   private async readAccountProfiles() {
     return (await new DirectoryStore().list(
@@ -2343,20 +1529,6 @@ export class ClubOperations {
   private async upsertAccountProfile(profile: AccountProfileRecord, createOnly = false) {
     await new DirectoryStore().saveAccount(profile, createOnly);
     return;
-  }
-
-  private async readPlayerOfMatchMatches(): Promise<MatchRecord[]> {
-    return new MatchesStore().list();
-  }
-
-  private async readPlayerOfMatchVotes(): Promise<PlayerOfMatchVote[]> {
-    return new AppRecordStore().list<PlayerOfMatchVote>("player-of-match-votes");
-  }
-
-  private async readPlayerOfMatchOverrides(): Promise<PlayerOfMatchOverrideRecord[]> {
-    return new AppRecordStore().list<PlayerOfMatchOverrideRecord>(
-      "player-of-match-overrides",
-    );
   }
 
   private async readFeeCalculatorRows(): Promise<FeeCalculatorRows> {
@@ -2440,57 +1612,5 @@ export class ClubOperations {
     return (await new FinanceStore().list<CashFlowTransactionRecord>("cash_flow")).filter(
       (row) => row.active !== false && row.amount !== 0,
     );
-  }
-  private async readFeeIncomeByPeriod(
-    periods: string[],
-    inputs?: FinanceCalculationInputs,
-  ) {
-    const uniquePeriods = Array.from(new Set(periods));
-    // Read once and calculate the whole series in memory. Calling the public
-    // per-month method concurrently queued hundreds of SQL reads; its fallback
-    // converted failed reads into apparently valid zero-income months.
-    const calculations = await this.buildFeeCalculatorDataForPeriods(
-      uniquePeriods,
-      undefined,
-      inputs?.ledger,
-      inputs,
-    );
-    return new Map(
-      calculations.map((data) => {
-        if (data.source.status === "error")
-          throw new Error("CASHFLOW_CALCULATION_FAILED");
-        return [data.period, calculateExpectedFeeIncomeForCashFlow(data)] as const;
-      }),
-    );
-  }
-
-  private async readFeeCalculatorOperatingCostTransactions(
-    periods: string[],
-    inputs?: FinanceCalculationInputs,
-  ) {
-    const targetPeriods = new Set(periods);
-    const sourcePeriods = Array.from(
-      new Set([...periods, ...periods.map(getPreviousPeriod)]),
-    ).sort();
-    const [{ costsRows, actualsRows, matchRows }, playersRows] = await Promise.all([
-      inputs?.financialRows ?? this.readFeeCalculatorRows(),
-      inputs?.playersRows ?? this.readPlayerDirectoryRows(),
-    ]);
-    const players = mapRowsToPlayers(playersRows);
-    const costs = mapRowsToFeeCalculatorCosts(costsRows);
-    const actuals = mapRowsToFeeCalculatorActuals(actualsRows);
-    const matches = mapRowsToMatches(matchRows, players);
-    const effectiveActuals = sourcePeriods.reduce(
-      (mergedActuals, sourcePeriod) =>
-        mergeInferredFeeCalculatorActuals(costs, mergedActuals, matches, sourcePeriod),
-      actuals,
-    );
-
-    return buildFeeCalculatorOperatingCostCashFlowTransactions({
-      costs,
-      actuals: effectiveActuals,
-      sourcePeriods,
-      targetPeriods,
-    });
   }
 }

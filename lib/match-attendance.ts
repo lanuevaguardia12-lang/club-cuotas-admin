@@ -98,12 +98,18 @@ export function initialMatchAttendance(
       : [];
   const convokedPlayerIds: string[] = [],
     unresolvedConvokedNames: string[] = [];
-  for (const name of names) {
-    const candidates = data.players.filter(
-      (p) => normalizedName(p.name) === normalizedName(name),
-    );
-    if (candidates.length === 1) convokedPlayerIds.push(candidates[0].id);
-    else unresolvedConvokedNames.push(name.slice(0, 150));
+  // Only a unique full name may preselect a called player.
+  if (names.length) {
+    const byName = new Map<string, string | null>();
+    for (const player of data.players) {
+      const key = normalizedName(player.name);
+      byName.set(key, byName.has(key) ? null : player.id);
+    }
+    for (const name of names) {
+      const id = byName.get(normalizedName(name));
+      if (id) convokedPlayerIds.push(id);
+      else unresolvedConvokedNames.push(name.slice(0, 150));
+    }
   }
   const linked = params.fixtureId
     ? data.matches.find((match) => match.fixtureId === params.fixtureId)

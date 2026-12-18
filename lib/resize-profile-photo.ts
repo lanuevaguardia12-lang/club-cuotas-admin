@@ -1,3 +1,5 @@
+import { MAX_PROFILE_PHOTO_DATA_URL_LENGTH } from "@/lib/profile-photo";
+
 /** Preserve the portrait aspect ratio and alpha within the existing data URL limit. */
 export async function resizeProfilePhoto(file: File) {
   const image = new Image();
@@ -15,7 +17,11 @@ export async function resizeProfilePhoto(file: File) {
       canvas.height = Math.max(1, Math.round(image.height * scale));
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const photo = canvas.toDataURL("image/webp", 0.84);
-      if (photo.length <= 45000 && photo.startsWith("data:image/")) return photo;
+      if (
+        photo.length <= MAX_PROFILE_PHOTO_DATA_URL_LENGTH &&
+        photo.startsWith("data:image/")
+      )
+        return photo;
     }
     throw new Error("La foto es demasiado grande.");
   } finally {

@@ -61,3 +61,24 @@ export interface PlayerSportsProfile {
   bestStreak?: number;
   currentStreak?: number;
 }
+
+/** Historical format used by fees, matches and reports. */
+export interface PlayerRecord {
+  id: string;
+  name: string;
+  category: string;
+  dni: string;
+  preferredFoot?: PreferredFoot;
+  jerseyNumber: string;
+  profilePhotoDataUrl: string;
+  birthDate: string;
+  position: string;
+  secondPosition: string;
+  phone: string;
+  email: string;
+  monthlyFee: number;
+  observations: string;
+  status: string;
+  joinedAt?: string;
+  leftAt?: string;
+}

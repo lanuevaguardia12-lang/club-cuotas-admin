@@ -10,16 +10,31 @@ export class MatchesStore {
     return (financialTransactionContext.getStore() ??
       directoryDatabase()) as unknown as postgres.Sql;
   }
-  async list({ includeParticipants = false } = {}): Promise<AttendanceMatch[]> {
+  async list({
+    includeParticipants = false,
+    id,
+    fixtureId,
+  }: {
+    includeParticipants?: boolean;
+    id?: string;
+    fixtureId?: string;
+  } = {}): Promise<AttendanceMatch[]> {
     const sql = this.sql();
     const entry = includeParticipants
       ? sql`jsonb_strip_nulls(jsonb_build_object('playerName', a.player_name, 'playerId', a.player_id))`
       : sql`a.player_name`;
+    // Only load the recorded lineup being edited.
+    const filter = id
+      ? sql`where m.id = ${id}`
+      : fixtureId
+        ? sql`where m.data->>'fixtureId' = ${fixtureId}`
+        : sql``;
     const rows = await sql`
       select m.data, coalesce(jsonb_agg(${entry} order by a.position)
         filter (where a.match_id is not null), '[]'::jsonb) as attendance
       from club_matches.matches m
       left join club_matches.attendances a on a.match_id = m.id
+      ${filter}
       group by m.id, m.data, m.sequence
       order by m.data->>'date', m.sequence
     `;

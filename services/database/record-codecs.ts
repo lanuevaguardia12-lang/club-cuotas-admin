@@ -1,16 +1,63 @@
 import "server-only";
-import type { PlayerSportsProfile } from "@/types/players";
-import { parsePreferredFoot, type PreferredFoot } from "@/lib/preferred-foot";
+import {
+  buildPlayerAttendanceSummary,
+  createEmptyPlayerAttendanceSummary,
+  PLAYER_PROFILE_SEASON_START_DATE,
+} from "@/services/database/player-of-match/attendance-summary";
+import {
+  getPlayerOfMatchSourceLabel,
+  isEditablePlayerOfMatchRecord,
+} from "@/services/database/player-of-match/match-identity";
+import { playerMatchesLookup } from "@/services/database/players/identity";
 
-import { getFeeCalculatorHistoryStartPeriod } from "@/lib/fee-calculator/get-history-start-period";
-import { findRefundPercent } from "@/lib/fee-calculator/find-refund-percent";
+import type { MatchRecord } from "@/types/match-attendance";
+import { mapRowsToTeamProfiles } from "@/services/database/teams/parse-team-rows";
+import {
+  teamProfileHeaders,
+  buildTeamProfileWritableRow,
+} from "@/services/database/teams/team-rows";
+import {
+  canonicalizeMatchRecordsPlayers,
+  createMatchPlayerNameResolver,
+  uniquePlayerNames,
+} from "@/services/database/matches/player-names";
+import {
+  matchStorageHeaders,
+  buildMatchStorageRow,
+} from "@/services/database/matches/match-rows";
+import { sanitizeProfilePhotoDataUrl } from "@/lib/profile-photo";
+import type { PlayerRecord } from "@/types/players";
+import { parseDate, parseDateTime } from "@/services/database/record-dates";
+import { parseMoney } from "@/services/database/record-money";
+import {
+  pickNumber,
+  normalizeHeader,
+  normalizeText,
+  pick,
+  rowsToRecords,
+} from "@/services/database/record-fields";
+import { normalizePlayerDirectoryStatus } from "@/services/database/players/player-status";
+import {
+  buildPlayerLookupKeys,
+  lookupSetsIntersect,
+  createClubPlayerId,
+  normalizeClubPlayerName,
+} from "@/services/database/players/identity";
+import {
+  buildPlayerDirectoryWritableRow,
+  playerDirectoryHeaders,
+} from "@/services/database/players/player-rows";
+import {
+  mapRowsToPlayers,
+  mapRowsToPlayerDirectoryItems,
+} from "@/services/database/players/parse-player-rows";
+
+import type { PlayerSportsProfile } from "@/types/players";
+
 import { getDefaultRefundPolicy } from "@/lib/fee-calculator/get-default-refund-policy";
 
 import { CashFlowInputError } from "@/lib/cash-flow-errors";
 
-import { moneyCents } from "@/lib/player-payment";
-
-import type { AttendanceMatch } from "@/types/match-attendance";
 import { inFinanceTransaction } from "@/services/database/finance-store";
 
 import { buildFundraisingLedger, parseFundraisingAllocations } from "@/lib/fundraising";
@@ -20,12 +67,6 @@ import { unstable_expireTag } from "next/cache";
 import { parseGoalCountMarker, stripGoalCountMarker } from "@/lib/fixture-goals";
 import { getCompetitionStageLabel } from "@/lib/league-competition-label";
 import { APP_TEAM_NAME } from "@/lib/league-fixture";
-import {
-  createTeamProfileId,
-  getDefaultTeamShortName,
-  normalizeTeamCrestFit,
-  sanitizeTeamShortName,
-} from "@/lib/team-profiles";
 
 import { DataServiceError } from "@/services/data-service-error";
 
@@ -38,15 +79,8 @@ import type { AuthUser } from "@/types/auth";
 import type { CoachRecordMatch, CoachRecordsData } from "@/types/coach-records";
 import type {
   AnnualComparisonPoint,
-  CashFlowConceptBreakdownPoint,
-  CashFlowConceptSeries,
-  CashFlowData,
-  CashFlowMatrixRow,
-  CashFlowMetric,
-  CashFlowMonthlyPoint,
+  CashFlowTransactionRecord,
   CashFlowScenario,
-  CashFlowScenarioData,
-  CashFlowTransaction,
   CashFlowTransactionType,
   ChartDatum,
   DashboardData,
@@ -66,12 +100,10 @@ import type {
 import type { ExportColumn, ExportData, ExportDataset, ExportRow } from "@/types/export";
 import type {
   FeeCalculatorActual,
-  FeeCalculatorAdjustment,
+  PlayerExpenseCredit,
+  FeeCalculatorPlayerStatusRecord,
   FeeCalculatorCost,
   FeeCalculatorCostType,
-  FeeCalculatorData,
-  FeeCalculatorPlayer,
-  FeeMatchDetail,
   FeePlayerCalculation,
   FeePlayerMatchSummary,
   FeeRefundPolicyRule,
@@ -95,18 +127,68 @@ import type {
   PaymentStatus,
   UpsertPaymentRecordInput,
 } from "@/types/premium";
-import type {
-  PlayerOfMatchData,
-  PlayerOfMatchMatch,
-  PlayerOfMatchRankings,
-  PlayerOfMatchVote,
-} from "@/types/player-of-match";
-import type {
-  PlayerDirectoryItem,
-  PlayerDirectoryStatus,
-  UpsertPlayerInput,
-} from "@/types/players";
-import type { TeamProfile, UpsertTeamProfileInput } from "@/types/teams";
+
+import { formatCurrency } from "@/lib/fee-calculator/format";
+import { formatPeriodLabel, formatInteger } from "@/lib/cash-flow/format";
+import { getLastPeriods, addMonthsToPeriod } from "@/lib/cash-flow/periods";
+export { getCashFlowLedgerPeriods, addMonthsToPeriod } from "@/lib/cash-flow/periods";
+export type { CashFlowTransactionRecord } from "@/types/dashboard";
+export { buildCashFlowData } from "@/services/database/cash-flow/build-data";
+export { buildFallbackCashFlowData } from "@/services/database/cash-flow/fallback";
+export { calculateExpectedFeeIncomeForCashFlow } from "@/services/database/cash-flow/fee-income";
+export { buildFeeCalculatorOperatingCostCashFlowTransactions } from "@/services/database/cash-flow/operating-expenses";
+export {
+  buildPlayerAttendanceSummary,
+  isEditablePlayerOfMatchRecord,
+  playerMatchesLookup,
+};
+import { getCurrentPeriod, getPreviousPeriod } from "@/lib/fee-calculator/periods";
+export { getCurrentPeriod, getPreviousPeriod };
+import { getAutoActualCostKind } from "@/lib/fee-calculator/actual-kind";
+import {
+  findActualUnitsForCost,
+  findActualAmountForCost,
+} from "@/services/database/fee-calculator/actual-lookup";
+import { mergeInferredFeeCalculatorActuals } from "@/services/database/fee-calculator/infer-actuals";
+export { mergeInferredFeeCalculatorActuals } from "@/services/database/fee-calculator/infer-actuals";
+export { calculatePlayerCostShare } from "@/services/database/fee-calculator/cost-share";
+import { isCostActiveForPeriod } from "@/services/database/fee-calculator/cost-share";
+export { isCostActiveForPeriod } from "@/services/database/fee-calculator/cost-share";
+export { buildFeeCalculatorData } from "@/services/database/fee-calculator/build-calculator-data";
+export type { FeeCalculatorPlayerStatusRecord } from "@/types/fee-calculator";
+export { buildPlayerOfMatchData } from "@/services/database/player-of-match/build-data";
+export {
+  getPlayerOfMatchRecordIdSet,
+  findPlayerOfMatchRecordById,
+} from "@/services/database/player-of-match/match-identity";
+export { buildPlayerPhotoMap } from "@/services/database/player-of-match/player-photos";
+export { isPlayerOfMatchVoteFromVoter } from "@/services/database/player-of-match/voter";
+export { isPlayerOfMatchVotingOpen } from "@/services/database/player-of-match/voting-window";
+export { countPlayerOfMatchWins } from "@/services/database/player-of-match/count-wins";
+export type { PlayerRecord, MatchRecord };
+export { normalizeTeamProfileInput } from "@/services/database/teams/normalize-team-input";
+export { findMatchPlayerName } from "@/services/database/matches/player-names";
+export {
+  mapRowsToTeamProfiles,
+  teamProfileHeaders,
+  buildTeamProfileWritableRow,
+  canonicalizeMatchRecordsPlayers,
+  createMatchPlayerNameResolver,
+  uniquePlayerNames,
+  matchStorageHeaders,
+  buildMatchStorageRow,
+};
+export { normalizePlayerInput } from "@/services/database/players/normalize-player-input";
+export {
+  buildPlayerLookupKeys,
+  lookupSetsIntersect,
+  createClubPlayerId,
+  normalizeClubPlayerName,
+  buildPlayerDirectoryWritableRow,
+  playerDirectoryHeaders,
+  mapRowsToPlayers,
+  mapRowsToPlayerDirectoryItems,
+};
 
 export function revalidateClubTag(tag: string) {
   if (inFinanceTransaction()) return;
@@ -116,30 +198,6 @@ export function revalidateClubTag(tag: string) {
     // Scripts and tests may run without a Next cache store. A completed data
     // write must not fail just because its derived cache could not be expired.
   }
-}
-
-interface SheetRecord {
-  [key: string]: string;
-}
-
-export interface PlayerRecord {
-  id: string;
-  name: string;
-  category: string;
-  dni: string;
-  preferredFoot?: PreferredFoot;
-  jerseyNumber: string;
-  profilePhotoDataUrl: string;
-  birthDate: string;
-  position: string;
-  secondPosition: string;
-  phone: string;
-  email: string;
-  monthlyFee: number;
-  observations: string;
-  status: string;
-  joinedAt?: string;
-  leftAt?: string;
 }
 
 type FeeStatus = "paid" | "pending" | "overdue";
@@ -163,11 +221,6 @@ export interface FeeCalculatorRows {
   expenseRows: unknown[][];
 }
 
-export interface CashFlowTransactionRecord extends CashFlowTransaction {
-  createdAt?: string;
-  updatedAt?: string;
-}
-
 export interface FinanceCalculationInputs {
   playersRows: unknown[][];
   financialRows: FeeCalculatorRows;
@@ -175,25 +228,6 @@ export interface FinanceCalculationInputs {
   fees: FeeRecord[];
   account?: Pick<AccountProfile, "userId" | "username" | "playerId">;
   transactions?: CashFlowTransactionRecord[];
-}
-
-export interface MatchRecord {
-  id: string;
-  legacyIds?: string[];
-  date: string;
-  period: string;
-  rival: string;
-  sourceType?: LeagueCompetitionKind;
-  sourceLabel?: string;
-  resultLabel?: string;
-  canEdit?: boolean;
-  localTeam?: string;
-  visitorTeam?: string;
-  players: string[];
-  participants?: AttendanceMatch["participants"];
-  venue: string;
-  coachAttended: boolean;
-  loadedAt: string;
 }
 
 export interface PlayerOfMatchOverrideRecord {
@@ -218,22 +252,6 @@ export interface PlayerAttendanceSnapshotRecord extends PlayerAttendanceSummary 
   updatedAt: string;
 }
 
-interface PlayerExpenseCredit {
-  playerName: string;
-  period: string;
-  amount: number;
-}
-
-export interface FeeCalculatorPlayerStatusRecord {
-  id: string;
-  playerId: string;
-  playerName: string;
-  period: string;
-  status: PlayerDirectoryStatus;
-  notes: string;
-  updatedAt: string;
-}
-
 export interface DashboardRecords {
   players: PlayerRecord[];
   fees: FeeRecord[];
@@ -245,10 +263,6 @@ export const DEFAULT_CACHE_TTL_SECONDS = 300;
 export const DEFAULT_PAYMENT_CACHE_TTL_SECONDS = 60;
 
 export const HISTORICAL_EXPENSES_TITLE = "Gastos nueva guardia";
-
-const PLAYER_PROFILE_SEASON_START_DATE = "2026-08-11";
-
-const PLAYER_OF_MATCH_VOTING_WINDOW_DAYS = 4;
 
 export const paymentHeaders = [
   "id",
@@ -264,17 +278,6 @@ export const paymentHeaders = [
   "created_at",
   "updated_at",
   "raw_event_type",
-];
-
-export const teamProfileHeaders = [
-  "id",
-  "nombre",
-  "nombre_corto",
-  "escudo",
-  "escudo_zoom",
-  "escudo_x",
-  "escudo_y",
-  "actualizado_en",
 ];
 
 const cashFlowHeaders = [
@@ -295,27 +298,6 @@ const cashFlowHeaders = [
   "tipo_ingreso",
   "participantes",
   "reparto_recaudacion",
-];
-
-export const playerDirectoryHeaders = [
-  "id",
-  "nombre",
-  "telefono",
-  "email",
-  "categoria",
-  "dni",
-  "pie_habil",
-  "numero_camiseta",
-  "foto_perfil",
-  "fecha_nacimiento",
-  "posicion",
-  "segunda_posicion",
-  "observaciones",
-  "estado",
-  "fecha_alta",
-  "fecha_baja",
-  "creado_en",
-  "actualizado_en",
 ];
 
 export const feeCalculatorCostHeaders = [
@@ -372,10 +354,6 @@ const accountProfileHeaders = [
   "actualizado_en",
 ];
 
-const MAX_PROFILE_PHOTO_DATA_URL_LENGTH = 45000;
-
-const PROFILE_PHOTO_DATA_URL_PATTERN = /^data:image\/(png|jpeg|webp);base64,/;
-
 const COACH_RECORDS_EMAIL_TO =
   process.env.COACH_RECORDS_EMAIL_TO ?? "lanuevaguardia12@gmail.com";
 
@@ -388,255 +366,6 @@ function parseCommaSeparatedValues(value: string | undefined) {
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
-}
-
-export function mapRowsToPlayers(rows: unknown[][]): PlayerRecord[] {
-  return rowsToRecords(rows).map((record, index) => {
-    const name = pick(record, [
-      "nombre_y_apellido",
-      "nombre_apellido",
-      "nombre",
-      "name",
-      "jugador",
-      "player",
-    ]);
-
-    return {
-      id:
-        pick(record, [
-          "id",
-          "jugador_id",
-          "id_jugador",
-          "player_id",
-          "socio_id",
-          "id_socio",
-        ]) ||
-        name ||
-        `player-${index + 1}`,
-      name: name || `Jugador ${index + 1}`,
-      category:
-        pick(record, ["categoria", "category", "division", "equipo"]) || "Sin categoria",
-      dni: pick(record, ["dni", "documento", "document_number", "numero_documento"]),
-      preferredFoot: parsePreferredFoot(pick(record, ["pie_habil"])),
-      jerseyNumber: pick(record, [
-        "numero_camiseta",
-        "camiseta",
-        "dorsal",
-        "jersey_number",
-        "shirt_number",
-        "numero",
-      ]),
-      profilePhotoDataUrl: sanitizeProfilePhotoDataUrl(
-        pick(record, ["foto_perfil", "profile_photo", "profile_photo_data_url"]),
-      ),
-      birthDate:
-        parseDate(
-          pick(record, [
-            "fecha_nacimiento",
-            "nacimiento",
-            "birth_date",
-            "date_of_birth",
-            "cumpleanos",
-          ]),
-        ) ?? "",
-      position: pick(record, ["posicion", "position", "puesto"]),
-      secondPosition: pick(record, [
-        "segunda_posicion",
-        "posicion_secundaria",
-        "second_position",
-        "secondary_position",
-        "segundo_puesto",
-      ]),
-      phone:
-        normalizeClubPhone(pick(record, ["telefono", "phone", "whatsapp", "celular"])) ||
-        "-",
-      email: pick(record, ["email", "correo", "mail", "correo_electronico"]),
-      monthlyFee: parseMoney(
-        pick(record, ["cuota", "monto_mensual", "monthly_fee", "importe"]),
-      ),
-      observations:
-        pick(record, ["observaciones", "observacion", "notas", "notes"]) || "-",
-      status: normalizeText(pick(record, ["estado", "status"])),
-      joinedAt: parseDate(
-        pick(record, [
-          "fecha_alta",
-          "alta",
-          "fecha_ingreso",
-          "ingreso",
-          "joined_at",
-          "created_at",
-          "fecha_registro",
-        ]),
-      ),
-      leftAt: parseDate(
-        pick(record, [
-          "fecha_baja",
-          "baja",
-          "fecha_egreso",
-          "egreso",
-          "left_at",
-          "deleted_at",
-        ]),
-      ),
-    };
-  });
-}
-
-export function mapRowsToPlayerDirectoryItems(rows: unknown[][]): PlayerDirectoryItem[] {
-  return rowsToRecords(rows)
-    .map((record, index) => {
-      const name = pick(record, [
-        "nombre_y_apellido",
-        "nombre_apellido",
-        "nombre",
-        "name",
-        "jugador",
-        "player",
-      ]).trim();
-
-      if (!name) {
-        return null;
-      }
-
-      const id =
-        pick(record, ["id", "jugador_id", "id_jugador", "player_id"]) ||
-        createClubPlayerId(name) ||
-        `player-${index + 1}`;
-      const leftAt = parseDate(
-        pick(record, ["fecha_baja", "baja", "left_at", "deleted_at"]),
-      );
-      const status = normalizePlayerDirectoryStatus(
-        pick(record, ["estado", "status"]),
-        leftAt,
-      );
-      const createdAt =
-        parseDateTime(pick(record, ["creado_en", "created_at", "created"])) ?? "";
-      const updatedAt =
-        parseDateTime(
-          pick(record, ["actualizado_en", "updated_at", "updated", "modificado"]),
-        ) || createdAt;
-
-      return {
-        id,
-        name,
-        phone: pick(record, ["telefono", "phone", "whatsapp", "celular"]),
-        email: pick(record, ["email", "correo", "mail", "correo_electronico"]),
-        category:
-          pick(record, ["categoria", "category", "division", "equipo"]) || "Plantel",
-        dni: pick(record, ["dni", "documento", "document_number", "numero_documento"]),
-        preferredFoot: parsePreferredFoot(pick(record, ["pie_habil"])),
-        jerseyNumber: pick(record, [
-          "numero_camiseta",
-          "camiseta",
-          "dorsal",
-          "jersey_number",
-          "shirt_number",
-          "numero",
-        ]),
-        profilePhotoDataUrl: sanitizeProfilePhotoDataUrl(
-          pick(record, ["foto_perfil", "profile_photo", "profile_photo_data_url"]),
-        ),
-        birthDate:
-          parseDate(
-            pick(record, [
-              "fecha_nacimiento",
-              "nacimiento",
-              "birth_date",
-              "date_of_birth",
-              "cumpleanos",
-            ]),
-          ) ?? "",
-        position: pick(record, ["posicion", "position", "puesto"]),
-        secondPosition: pick(record, [
-          "segunda_posicion",
-          "posicion_secundaria",
-          "second_position",
-          "secondary_position",
-          "segundo_puesto",
-        ]),
-        notes: pick(record, ["observaciones", "observacion", "notas", "notes"]),
-        status,
-        joinedAt:
-          parseDate(
-            pick(record, ["fecha_alta", "alta", "fecha_ingreso", "ingreso", "joined_at"]),
-          ) || createdAt.slice(0, 10),
-        leftAt: status === "inactive" ? leftAt || "" : "",
-        createdAt,
-        updatedAt,
-      } satisfies PlayerDirectoryItem;
-    })
-    .filter((player) => player !== null)
-    .sort((left, right) => left.name.localeCompare(right.name, "es"));
-}
-
-export function mapRowsToTeamProfiles(rows: unknown[][]): TeamProfile[] {
-  return rowsToRecords(rows)
-    .map((record, index) => {
-      const name = pick(record, [
-        "nombre",
-        "name",
-        "equipo",
-        "team",
-        "team_name",
-        "nombre_equipo",
-      ]).trim();
-
-      if (!name) {
-        return null;
-      }
-
-      const id =
-        pick(record, ["id", "equipo_id", "team_id"]) ||
-        createTeamProfileId(name) ||
-        `team-${index + 1}`;
-      const shortName =
-        sanitizeTeamShortName(
-          pick(record, [
-            "nombre_corto",
-            "short_name",
-            "alias",
-            "display_name",
-            "nombre_placa",
-          ]),
-        ) || getDefaultTeamShortName(name);
-      const crestFit = normalizeTeamCrestFit({
-        offsetX: pickNumber(record, [
-          "escudo_x",
-          "escudo_offset_x",
-          "crest_x",
-          "crest_offset_x",
-          "logo_x",
-          "logo_offset_x",
-        ]),
-        offsetY: pickNumber(record, [
-          "escudo_y",
-          "escudo_offset_y",
-          "crest_y",
-          "crest_offset_y",
-          "logo_y",
-          "logo_offset_y",
-        ]),
-        zoom: pickNumber(record, ["escudo_zoom", "crest_zoom", "logo_zoom", "zoom"]),
-      });
-
-      return {
-        id,
-        name,
-        shortName,
-        crestDataUrl: sanitizeTeamCrestDataUrl(
-          pick(record, ["escudo", "crest", "logo", "shield", "foto"]),
-        ),
-        crestOffsetX: crestFit.offsetX,
-        crestOffsetY: crestFit.offsetY,
-        crestZoom: crestFit.zoom,
-        updatedAt:
-          parseDateTime(
-            pick(record, ["actualizado_en", "updated_at", "updated", "modificado"]),
-          ) ?? "",
-      } satisfies TeamProfile;
-    })
-    .filter((team): team is TeamProfile => Boolean(team))
-    .sort((left, right) => left.name.localeCompare(right.name, "es"));
 }
 
 function mapRowsToAccountProfiles(rows: unknown[][]): AccountProfileRecord[] {
@@ -672,28 +401,6 @@ function mapRowsToAccountProfiles(rows: unknown[][]): AccountProfileRecord[] {
       },
     ];
   });
-}
-
-function sanitizeProfilePhotoDataUrl(value?: string) {
-  const dataUrl = value?.trim() ?? "";
-
-  if (!dataUrl) {
-    return "";
-  }
-
-  if (dataUrl.length > MAX_PROFILE_PHOTO_DATA_URL_LENGTH) {
-    return "";
-  }
-
-  if (!PROFILE_PHOTO_DATA_URL_PATTERN.test(dataUrl)) {
-    return "";
-  }
-
-  return dataUrl;
-}
-
-function sanitizeTeamCrestDataUrl(value?: string) {
-  return sanitizeProfilePhotoDataUrl(value);
 }
 
 function mapRowsToPlayerAttendanceSnapshots(
@@ -811,107 +518,6 @@ export function buildAccountProfileFromInput(
   };
 }
 
-export function buildPlayerAttendanceSummary(
-  player: PlayerRecord,
-  matches: MatchRecord[],
-): PlayerAttendanceSummary {
-  const seasonStartDate = PLAYER_PROFILE_SEASON_START_DATE;
-  const seasonYear = Number(seasonStartDate.slice(0, 4));
-  const today = getArgentinaTodayIsoDate();
-  const normalizedPlayerName = normalizeClubPlayerName(player.name);
-  const seasonMatches = matches.filter(
-    (match) => match.date >= seasonStartDate && match.date <= today,
-  );
-  const attendanceMatches = seasonMatches.filter((match) => match.players.length > 0);
-  const hasAttendance = (match: MatchRecord) =>
-    match.players.some((name) => normalizeClubPlayerName(name) === normalizedPlayerName);
-  const attendedMatches = attendanceMatches.filter(hasAttendance);
-  const currentStreak = [...attendanceMatches]
-    .sort((left, right) => right.date.localeCompare(left.date))
-    .reduce(
-      (streak, match) => {
-        if (streak.done) {
-          return streak;
-        }
-
-        const attended = hasAttendance(match);
-
-        return attended
-          ? { count: streak.count + 1, done: false }
-          : { ...streak, done: true };
-      },
-      { count: 0, done: false },
-    ).count;
-  const bestStreak = [...attendanceMatches]
-    .sort((left, right) => left.date.localeCompare(right.date))
-    .reduce(
-      (streak, match) => {
-        if (!hasAttendance(match)) {
-          return { best: streak.best, current: 0 };
-        }
-
-        const current = streak.current + 1;
-
-        return {
-          best: Math.max(streak.best, current),
-          current,
-        };
-      },
-      { best: 0, current: 0 },
-    ).best;
-  const lastAttendance = [...attendedMatches].sort((left, right) =>
-    right.date.localeCompare(left.date),
-  )[0];
-
-  return {
-    attendedMatches: attendedMatches.length,
-    attendanceRate:
-      attendanceMatches.length > 0
-        ? attendedMatches.length / attendanceMatches.length
-        : 0,
-    bestStreak,
-    calculatedAt: new Date().toISOString(),
-    currentStreak,
-    lastAttendanceDate: lastAttendance?.date ?? "",
-    lastAttendanceRival: lastAttendance?.rival ?? "",
-    seasonStartDate,
-    seasonYear,
-    totalMatches: attendanceMatches.length,
-  };
-}
-
-function createEmptyPlayerAttendanceSummary(): PlayerAttendanceSummary {
-  return {
-    attendedMatches: 0,
-    attendanceRate: 0,
-    bestStreak: 0,
-    calculatedAt: new Date().toISOString(),
-    currentStreak: 0,
-    lastAttendanceDate: "",
-    lastAttendanceRival: "",
-    seasonStartDate: PLAYER_PROFILE_SEASON_START_DATE,
-    seasonYear: Number(PLAYER_PROFILE_SEASON_START_DATE.slice(0, 4)),
-    totalMatches: 0,
-  };
-}
-
-export function countPlayerOfMatchWins(
-  player: PlayerRecord,
-  matches: PlayerOfMatchMatch[],
-) {
-  const playerKey = normalizeClubPlayerName(player.name);
-
-  return matches.filter((match) => {
-    const winner = match.results.find((result) => result.rank === 1);
-
-    return (
-      match.votingStatus === "closed" &&
-      winner &&
-      normalizeClubPlayerName(winner.playerName) === playerKey
-    );
-  }).length;
-}
-
 function buildAccountProfileWritableRow(
   headers: string[],
   profile: AccountProfileRecord,
@@ -951,200 +557,6 @@ function normalizeRoleValue(value: string): AuthUser["role"] {
     value === "fan"
     ? value
     : "player";
-}
-
-export function normalizePlayerInput(
-  input: UpsertPlayerInput,
-  existingIds: Set<string>,
-  now: string,
-  targetId?: string,
-  existing?: PlayerDirectoryItem,
-): PlayerDirectoryItem {
-  const name = input.name.trim();
-  const id =
-    targetId ||
-    input.id?.trim() ||
-    createUniqueClubPlayerId(createClubPlayerId(name) || "player", existingIds);
-  const status = input.status ?? existing?.status ?? "active";
-
-  return {
-    id,
-    name,
-    phone: input.phone?.trim() ?? existing?.phone ?? "",
-    email: input.email?.trim() ?? existing?.email ?? "",
-    category: input.category?.trim() || existing?.category || "Plantel",
-    dni: input.dni?.trim() ?? existing?.dni ?? "",
-    preferredFoot: input.preferredFoot ?? existing?.preferredFoot ?? "",
-    jerseyNumber: input.jerseyNumber?.trim() ?? existing?.jerseyNumber ?? "",
-    profilePhotoDataUrl:
-      input.profilePhotoDataUrl === undefined
-        ? (existing?.profilePhotoDataUrl ?? "")
-        : sanitizeProfilePhotoDataUrl(input.profilePhotoDataUrl),
-    birthDate: input.birthDate
-      ? (parseDate(input.birthDate) ?? existing?.birthDate ?? "")
-      : (existing?.birthDate ?? ""),
-    position: input.position?.trim() ?? existing?.position ?? "",
-    secondPosition: input.secondPosition?.trim() ?? existing?.secondPosition ?? "",
-    notes: input.notes?.trim() ?? existing?.notes ?? "",
-    status,
-    joinedAt: existing?.joinedAt || now.slice(0, 10),
-    leftAt: status === "inactive" ? existing?.leftAt || now.slice(0, 10) : "",
-    createdAt: existing?.createdAt || now,
-    updatedAt: now,
-  };
-}
-
-export function buildPlayerDirectoryWritableRow(
-  headers: string[],
-  player: PlayerDirectoryItem,
-) {
-  const values: Record<string, string> = {
-    id: player.id,
-    jugador_id: player.id,
-    id_jugador: player.id,
-    player_id: player.id,
-    nombre: player.name,
-    nombre_y_apellido: player.name,
-    nombre_apellido: player.name,
-    name: player.name,
-    jugador: player.name,
-    player: player.name,
-    telefono: player.phone,
-    phone: player.phone,
-    whatsapp: player.phone,
-    celular: player.phone,
-    email: player.email,
-    correo: player.email,
-    mail: player.email,
-    correo_electronico: player.email,
-    categoria: player.category,
-    category: player.category,
-    division: player.category,
-    equipo: player.category,
-    dni: player.dni,
-    documento: player.dni,
-    document_number: player.dni,
-    numero_documento: player.dni,
-    pie_habil: player.preferredFoot ?? "",
-    numero_camiseta: player.jerseyNumber,
-    camiseta: player.jerseyNumber,
-    dorsal: player.jerseyNumber,
-    jersey_number: player.jerseyNumber,
-    shirt_number: player.jerseyNumber,
-    foto_perfil: player.profilePhotoDataUrl,
-    profile_photo: player.profilePhotoDataUrl,
-    profile_photo_data_url: player.profilePhotoDataUrl,
-    fecha_nacimiento: player.birthDate,
-    nacimiento: player.birthDate,
-    birth_date: player.birthDate,
-    date_of_birth: player.birthDate,
-    cumpleanos: player.birthDate,
-    posicion: player.position,
-    position: player.position,
-    puesto: player.position,
-    segunda_posicion: player.secondPosition,
-    posicion_secundaria: player.secondPosition,
-    second_position: player.secondPosition,
-    secondary_position: player.secondPosition,
-    segundo_puesto: player.secondPosition,
-    observaciones: player.notes,
-    observacion: player.notes,
-    notas: player.notes,
-    notes: player.notes,
-    estado: player.status === "active" ? "activo" : "inactivo",
-    status: player.status,
-    fecha_alta: player.joinedAt,
-    alta: player.joinedAt,
-    joined_at: player.joinedAt,
-    fecha_baja: player.leftAt,
-    baja: player.leftAt,
-    left_at: player.leftAt,
-    creado_en: player.createdAt,
-    created_at: player.createdAt,
-    actualizado_en: player.updatedAt,
-    updated_at: player.updatedAt,
-  };
-
-  return headers.map((header) => values[normalizeHeader(header)] ?? "");
-}
-
-export function normalizeTeamProfileInput(
-  input: UpsertTeamProfileInput,
-  now: string,
-  targetId?: string,
-  existing?: TeamProfile,
-): TeamProfile {
-  const name = input.name.trim();
-  const id = targetId || input.id?.trim() || createTeamProfileId(name) || "equipo";
-  const shortName =
-    sanitizeTeamShortName(input.shortName ?? "") ||
-    existing?.shortName ||
-    getDefaultTeamShortName(name);
-  const crestFit = normalizeTeamCrestFit({
-    offsetX: input.crestOffsetX ?? existing?.crestOffsetX,
-    offsetY: input.crestOffsetY ?? existing?.crestOffsetY,
-    zoom: input.crestZoom ?? existing?.crestZoom,
-  });
-
-  return {
-    id,
-    name,
-    shortName,
-    crestDataUrl:
-      input.crestDataUrl === undefined
-        ? (existing?.crestDataUrl ?? "")
-        : sanitizeTeamCrestDataUrl(input.crestDataUrl),
-    crestOffsetX: crestFit.offsetX,
-    crestOffsetY: crestFit.offsetY,
-    crestZoom: crestFit.zoom,
-    updatedAt: now,
-  };
-}
-
-export function buildTeamProfileWritableRow(headers: string[], team: TeamProfile) {
-  const values: Record<string, string> = {
-    id: team.id,
-    equipo_id: team.id,
-    team_id: team.id,
-    nombre: team.name,
-    name: team.name,
-    equipo: team.name,
-    team: team.name,
-    team_name: team.name,
-    nombre_equipo: team.name,
-    nombre_corto: team.shortName,
-    short_name: team.shortName,
-    alias: team.shortName,
-    display_name: team.shortName,
-    nombre_placa: team.shortName,
-    escudo: team.crestDataUrl,
-    crest: team.crestDataUrl,
-    logo: team.crestDataUrl,
-    shield: team.crestDataUrl,
-    foto: team.crestDataUrl,
-    escudo_zoom: String(team.crestZoom),
-    crest_zoom: String(team.crestZoom),
-    logo_zoom: String(team.crestZoom),
-    zoom: String(team.crestZoom),
-    escudo_x: String(team.crestOffsetX),
-    escudo_offset_x: String(team.crestOffsetX),
-    crest_x: String(team.crestOffsetX),
-    crest_offset_x: String(team.crestOffsetX),
-    logo_x: String(team.crestOffsetX),
-    logo_offset_x: String(team.crestOffsetX),
-    escudo_y: String(team.crestOffsetY),
-    escudo_offset_y: String(team.crestOffsetY),
-    crest_y: String(team.crestOffsetY),
-    crest_offset_y: String(team.crestOffsetY),
-    logo_y: String(team.crestOffsetY),
-    logo_offset_y: String(team.crestOffsetY),
-    actualizado_en: team.updatedAt,
-    updated_at: team.updatedAt,
-    updated: team.updatedAt,
-    modificado: team.updatedAt,
-  };
-
-  return headers.map((header) => values[normalizeHeader(header)] ?? "");
 }
 
 function mapRowsToFees(rows: unknown[][]): FeeRecord[] {
@@ -1226,6 +638,9 @@ export function mapRowsToCashFlowTransactions(
         return null;
       }
 
+      const fundraisingAllocations = parseFundraisingAllocations(
+        pick(record, ["reparto_recaudacion"]),
+      );
       return {
         id:
           pick(record, ["id", "movimiento_id", "transaction_id", "cash_flow_id"]) ||
@@ -1252,12 +667,9 @@ export function mapRowsToCashFlowTransactions(
         scenario,
         incomeKind:
           pick(record, ["tipo_ingreso"]) === "fundraising" ? "fundraising" : "general",
-        participantPlayerIds: parseFundraisingAllocations(
-          pick(record, ["reparto_recaudacion"]),
-        ).map((item) => item.playerId),
-        fundraisingAllocations: parseFundraisingAllocations(
-          pick(record, ["reparto_recaudacion"]),
-        ),
+
+        participantPlayerIds: fundraisingAllocations.map((item) => item.playerId),
+        fundraisingAllocations,
         createdAt:
           parseDateTime(pick(record, ["creado_en", "created_at", "created"])) ??
           new Date().toISOString(),
@@ -1794,18 +1206,6 @@ function isFriendlyMatchRecord(match: MatchRecord) {
   );
 }
 
-export function isEditablePlayerOfMatchRecord(match: MatchRecord) {
-  return Boolean(match.canEdit && match.sourceType === "friendly");
-}
-
-export function getPlayerOfMatchRecordIdSet(match: MatchRecord) {
-  return new Set([match.id, ...(match.legacyIds ?? [])].filter(Boolean));
-}
-
-export function findPlayerOfMatchRecordById(matches: MatchRecord[], matchId: string) {
-  return matches.find((match) => getPlayerOfMatchRecordIdSet(match).has(matchId));
-}
-
 function isCompatiblePlayerOfMatchCompetition(
   match: MatchRecord,
   fixtureCompetitionKind: LeagueCompetitionKind,
@@ -1893,14 +1293,6 @@ function areComparableRivals(left: string, right: string) {
 
 function getFixtureRival(match: LeagueFixtureMatch) {
   return match.localTeam === APP_TEAM_NAME ? match.visitorTeam : match.localTeam;
-}
-
-function getPlayerOfMatchSourceLabel(kind: LeagueCompetitionKind) {
-  return {
-    cup: "Copa",
-    friendly: "Amistoso",
-    league: "Liga",
-  }[kind];
 }
 
 function getFixtureResultLabel(match: LeagueFixtureMatch) {
@@ -2018,520 +1410,6 @@ export function applyFixtureMatchScheduleOverrides(
   });
 }
 
-export function isPlayerOfMatchVoteFromVoter(
-  vote: PlayerOfMatchVote,
-  voterLookupKeys: Set<string>,
-) {
-  return lookupSetsIntersect(
-    buildPlayerLookupKeys(vote.voterUserId, vote.voterPlayerId, vote.voterName),
-    voterLookupKeys,
-  );
-}
-
-export function buildPlayerOfMatchData({
-  accountProfiles,
-  cachedAt,
-  currentPlayerId,
-  currentUserId,
-  matches,
-  message,
-  players,
-  revalidateSeconds,
-  status,
-  votes,
-  voterVotes,
-}: {
-  accountProfiles: AccountProfileRecord[];
-  cachedAt: string;
-  currentPlayerId?: string;
-  currentUserId: string;
-  matches: MatchRecord[];
-  message?: string;
-  players: PlayerRecord[];
-  revalidateSeconds: number;
-  status: PlayerOfMatchData["source"]["status"];
-  votes: PlayerOfMatchVote[];
-  voterVotes: PlayerOfMatchVote[];
-}): PlayerOfMatchData {
-  const playerPhotoMap = buildPlayerOfMatchPhotoMap(matches, accountProfiles, players);
-  const formattedMatches = [...matches]
-    .sort((left, right) => right.date.localeCompare(left.date))
-    .map<PlayerOfMatchMatch>((match) => {
-      const votingWindow = getPlayerOfMatchVotingWindow(match);
-      const matchIds = getPlayerOfMatchRecordIdSet(match);
-      const matchVotes = votes.filter((vote) => matchIds.has(vote.matchId));
-      const sourceType = match.sourceType ?? "league";
-
-      return {
-        id: match.id,
-        title: `MVP vs ${match.rival}`,
-        date: match.date,
-        period: match.period,
-        rival: match.rival,
-        sourceType,
-        sourceLabel: match.sourceLabel ?? getPlayerOfMatchSourceLabel(sourceType),
-        resultLabel: match.resultLabel ?? "Pendiente",
-        players: match.players,
-        results: buildPlayerOfMatchResults(match, matchVotes, playerPhotoMap),
-        totalVotes: matchVotes.reduce((total, vote) => {
-          const points = getPlayerOfMatchVotePoints(vote);
-
-          return total + points.first + points.second;
-        }, 0),
-        totalVoters: matchVotes.length,
-        canEdit: isEditablePlayerOfMatchRecord(match),
-        userVote: voterVotes.find((vote) => matchIds.has(vote.matchId)),
-        votingEndsAt: votingWindow.endsAt,
-        votingStartsAt: votingWindow.startsAt,
-        votingStatus: votingWindow.status,
-      };
-    });
-  const rankings = buildPlayerOfMatchRankings({
-    accountProfiles,
-    currentPlayerId,
-    currentUserId,
-    formattedMatches,
-    matches,
-    players,
-  });
-
-  return {
-    matches: formattedMatches,
-    rankings,
-    emptyState: {
-      title:
-        status === "error"
-          ? "No se pudo cargar la votacion"
-          : "Todavia no hay partidos para votar",
-      description:
-        status === "error"
-          ? (message ?? "Revisá la conexión con PostgreSQL.")
-          : "Cuando el fixture o el formulario de partidos tengan fecha, rival y jugadores, van a aparecer aca.",
-    },
-    source: {
-      provider: "postgresql",
-      status,
-      message:
-        message ??
-        (formattedMatches.length > 0
-          ? "Partidos, fixture y votos obtenidos correctamente."
-          : "PostgreSQL conectado, sin partidos cargados para votar."),
-      cachedAt,
-      revalidateSeconds,
-    },
-  };
-}
-
-function buildPlayerOfMatchRankings({
-  accountProfiles,
-  currentPlayerId,
-  currentUserId,
-  formattedMatches,
-  matches,
-  players,
-}: {
-  accountProfiles: AccountProfileRecord[];
-  currentPlayerId?: string;
-  currentUserId: string;
-  formattedMatches: PlayerOfMatchMatch[];
-  matches: MatchRecord[];
-  players: PlayerRecord[];
-}): PlayerOfMatchRankings {
-  const playerNames = [
-    ...players.map((player) => player.name),
-    ...matches.flatMap((match) => match.players),
-  ];
-  const photoMap = buildPlayerPhotoMap(playerNames, accountProfiles, players);
-  const playersByNameKey = new Map(
-    players.map((player) => [normalizeClubPlayerName(player.name), player]),
-  );
-  const rankingNames = new Map<string, string>();
-
-  playerNames.forEach((name) => {
-    const key = normalizeClubPlayerName(name);
-
-    if (key && !rankingNames.has(key)) {
-      rankingNames.set(key, name);
-    }
-  });
-
-  const mvpRows = [...rankingNames.entries()].map(([key, playerName]) => ({
-    firstPlaces: 0,
-    photoDataUrl: photoMap.get(key),
-    playerId: playersByNameKey.get(key)?.id,
-    playerName,
-    rank: 0,
-    secondPlaces: 0,
-    thirdPlaces: 0,
-    totalPodiums: 0,
-  }));
-  const mvpRowsByKey = new Map(
-    mvpRows.map((row) => [normalizeClubPlayerName(row.playerName), row]),
-  );
-
-  formattedMatches
-    .filter((match) => match.votingStatus === "closed" && match.totalVotes > 0)
-    .forEach((match) => {
-      match.results
-        .filter((result) => result.rank <= 3 && result.points > 0)
-        .forEach((result) => {
-          const key = normalizeClubPlayerName(result.playerName);
-          const row = mvpRowsByKey.get(key);
-
-          if (!row) {
-            return;
-          }
-
-          if (result.rank === 1) {
-            row.firstPlaces += 1;
-          } else if (result.rank === 2) {
-            row.secondPlaces += 1;
-          } else if (result.rank === 3) {
-            row.thirdPlaces += 1;
-          }
-
-          row.totalPodiums += 1;
-        });
-    });
-
-  const mvp = mvpRows
-    .filter((row) => row.totalPodiums > 0)
-    .sort(
-      (left, right) =>
-        right.totalPodiums - left.totalPodiums ||
-        right.firstPlaces - left.firstPlaces ||
-        right.secondPlaces - left.secondPlaces ||
-        right.thirdPlaces - left.thirdPlaces ||
-        left.playerName.localeCompare(right.playerName, "es"),
-    )
-    .map((row, index) => ({ ...row, rank: index + 1 }));
-  const attendanceSummaries = players.map((player) => ({
-    player,
-    summary: buildPlayerAttendanceSummary(player, matches),
-  }));
-  const streaks = attendanceSummaries
-    .map(({ player, summary }) => ({
-      currentStreak: summary.currentStreak,
-      lastAttendanceDate: summary.lastAttendanceDate,
-      lastAttendanceRival: summary.lastAttendanceRival,
-      photoDataUrl: photoMap.get(normalizeClubPlayerName(player.name)),
-      playerId: player.id,
-      playerName: player.name,
-      rank: 0,
-    }))
-    .sort(
-      (left, right) =>
-        right.currentStreak - left.currentStreak ||
-        right.lastAttendanceDate.localeCompare(left.lastAttendanceDate) ||
-        left.playerName.localeCompare(right.playerName, "es"),
-    )
-    .map((row, index) => ({ ...row, rank: index + 1 }));
-  const historicalStreaks = attendanceSummaries
-    .map(({ player, summary }) => ({
-      bestStreak: summary.bestStreak,
-      photoDataUrl: photoMap.get(normalizeClubPlayerName(player.name)),
-      playerId: player.id,
-      playerName: player.name,
-      rank: 0,
-    }))
-    .filter((row) => row.bestStreak > 0)
-    .sort(
-      (left, right) =>
-        right.bestStreak - left.bestStreak ||
-        left.playerName.localeCompare(right.playerName, "es"),
-    )
-    .map((row, index) => ({ ...row, rank: index + 1 }));
-  const attendance = attendanceSummaries
-    .map(({ player, summary }) => ({
-      attendanceRate: summary.attendanceRate,
-      attendedMatches: summary.attendedMatches,
-      photoDataUrl: photoMap.get(normalizeClubPlayerName(player.name)),
-      playerId: player.id,
-      playerName: player.name,
-      rank: 0,
-      totalMatches: summary.totalMatches,
-    }))
-    .sort(
-      (left, right) =>
-        right.attendanceRate - left.attendanceRate ||
-        right.attendedMatches - left.attendedMatches ||
-        right.totalMatches - left.totalMatches ||
-        left.playerName.localeCompare(right.playerName, "es"),
-    )
-    .map((row, index) => ({ ...row, rank: index + 1 }));
-  const currentProfile = accountProfiles.find(
-    (profile) => profile.userId === currentUserId,
-  );
-  const currentLookupKeys = buildPlayerLookupKeys(
-    currentPlayerId,
-    currentUserId,
-    currentProfile?.name,
-    currentProfile?.username,
-  );
-  const currentPlayer = players.find((player) =>
-    playerMatchesLookup(player, currentLookupKeys),
-  );
-  const currentStreak = currentPlayer
-    ? streaks.find((row) => row.playerId === currentPlayer.id)
-    : undefined;
-  const currentAttendance = currentPlayer
-    ? attendance.find((row) => row.playerId === currentPlayer.id)
-    : undefined;
-
-  return {
-    attendance,
-    currentPlayer:
-      currentPlayer && currentAttendance
-        ? {
-            attendanceRank: currentAttendance.rank,
-            attendanceRate: currentAttendance.attendanceRate,
-            attendedMatches: currentAttendance.attendedMatches,
-            bestStreak:
-              historicalStreaks.find((row) => row.playerId === currentPlayer.id)
-                ?.bestStreak ?? 0,
-            currentStreak: currentStreak?.currentStreak ?? 0,
-            photoDataUrl:
-              currentStreak?.photoDataUrl ??
-              photoMap.get(normalizeClubPlayerName(currentPlayer.name)),
-            playerId: currentPlayer.id,
-            playerName: currentPlayer.name,
-            streakRank: currentStreak?.rank,
-            totalMatches: currentAttendance.totalMatches,
-          }
-        : undefined,
-    historicalStreaks,
-    mvp,
-    streaks,
-  };
-}
-
-function getPlayerOfMatchVotePoints(vote: PlayerOfMatchVote) {
-  if (vote.voterRole === "coach") {
-    return {
-      first: 4,
-      second: 2,
-    };
-  }
-
-  if (vote.voterRole === "fan") {
-    return {
-      first: 1,
-      second: 1,
-    };
-  }
-
-  return {
-    first: 2,
-    second: 1,
-  };
-}
-
-function buildPlayerOfMatchResults(
-  match: MatchRecord,
-  votes: PlayerOfMatchVote[],
-  playerPhotoMap: Map<string, string>,
-) {
-  const pointCounts = new Map<string, number>();
-  const firstVoteCounts = new Map<string, number>();
-  const voteCounts = new Map<string, number>();
-  const playerNamesByKey = new Map<string, string>();
-
-  match.players.forEach((player) => {
-    const key = normalizeClubPlayerName(player);
-
-    firstVoteCounts.set(key, 0);
-    pointCounts.set(key, 0);
-    voteCounts.set(key, 0);
-    playerNamesByKey.set(key, player);
-  });
-
-  votes.forEach((vote) => {
-    const votePoints = getPlayerOfMatchVotePoints(vote);
-
-    [
-      { playerName: vote.firstVotePlayerName, points: votePoints.first },
-      { playerName: vote.secondVotePlayerName, points: votePoints.second },
-    ].forEach(({ playerName, points }) => {
-      const key = normalizeClubPlayerName(playerName);
-
-      if (!voteCounts.has(key)) {
-        return;
-      }
-
-      pointCounts.set(key, (pointCounts.get(key) ?? 0) + points);
-      voteCounts.set(key, (voteCounts.get(key) ?? 0) + 1);
-    });
-
-    const firstVoteKey = normalizeClubPlayerName(vote.firstVotePlayerName);
-
-    if (firstVoteCounts.has(firstVoteKey)) {
-      firstVoteCounts.set(firstVoteKey, (firstVoteCounts.get(firstVoteKey) ?? 0) + 1);
-    }
-  });
-
-  return [...voteCounts.entries()]
-    .map(([key, votesCount]) => ({
-      playerName: playerNamesByKey.get(key) ?? key,
-      photoDataUrl: playerPhotoMap.get(key),
-      points: pointCounts.get(key) ?? 0,
-      rank: 0,
-      votes: votesCount,
-    }))
-    .sort((left, right) => {
-      if (right.points !== left.points) {
-        return right.points - left.points;
-      }
-
-      const firstVoteDifference =
-        (firstVoteCounts.get(normalizeClubPlayerName(right.playerName)) ?? 0) -
-        (firstVoteCounts.get(normalizeClubPlayerName(left.playerName)) ?? 0);
-
-      if (firstVoteDifference !== 0) {
-        return firstVoteDifference;
-      }
-
-      if (right.votes !== left.votes) {
-        return right.votes - left.votes;
-      }
-
-      return left.playerName.localeCompare(right.playerName, "es");
-    })
-    .map((result, index) => ({
-      ...result,
-      rank: index + 1,
-    }));
-}
-
-function buildPlayerOfMatchPhotoMap(
-  matches: MatchRecord[],
-  accountProfiles: AccountProfileRecord[],
-  players: PlayerRecord[],
-) {
-  return buildPlayerPhotoMap(
-    matches.flatMap((match) => match.players),
-    accountProfiles,
-    players,
-  );
-}
-
-export function buildPlayerPhotoMap(
-  playerNames: string[],
-  accountProfiles: AccountProfileRecord[],
-  players: PlayerRecord[] = [],
-) {
-  const playerKeys = new Set(playerNames.map(normalizeClubPlayerName).filter(Boolean));
-  const photos = new Map<string, string>();
-
-  players.forEach((player) => {
-    if (!player.profilePhotoDataUrl) {
-      return;
-    }
-
-    const candidates = buildProfilePhotoCandidates([
-      player.name,
-      player.id,
-      createClubPlayerId(player.name),
-    ]);
-
-    candidates.forEach((candidate) => {
-      if (playerKeys.has(candidate) && !photos.has(candidate)) {
-        photos.set(candidate, player.profilePhotoDataUrl);
-      }
-    });
-  });
-
-  accountProfiles.forEach((profile) => {
-    if (!profile.profilePhotoDataUrl) {
-      return;
-    }
-
-    const candidates = buildProfilePhotoCandidates([
-      profile.name,
-      profile.userId,
-      profile.username,
-      createClubPlayerId(profile.name),
-      createClubPlayerId(profile.userId),
-      createClubPlayerId(profile.username),
-    ]);
-
-    candidates.forEach((candidate) => {
-      if (playerKeys.has(candidate) && !photos.has(candidate)) {
-        photos.set(candidate, profile.profilePhotoDataUrl);
-      }
-    });
-  });
-
-  return photos;
-}
-
-function buildProfilePhotoCandidates(values: string[]) {
-  return values.flatMap((value) => [
-    normalizeClubPlayerName(value),
-    normalizeClubPlayerName(value.replace(/[-_]+/g, " ")),
-  ]);
-}
-
-function getPlayerOfMatchVotingWindow(match: MatchRecord) {
-  const startsAtDate = parseVotingStartDate(match.loadedAt) ?? new Date();
-  const safeStartDate = !Number.isNaN(startsAtDate.getTime()) ? startsAtDate : new Date();
-  const endsAtDate = getArgentinaMidnightAfterDays(
-    safeStartDate,
-    PLAYER_OF_MATCH_VOTING_WINDOW_DAYS,
-  );
-  const now = Date.now();
-  const hasEnoughPlayers = match.players.length >= 2;
-  const status: PlayerOfMatchMatch["votingStatus"] =
-    !hasEnoughPlayers || now < safeStartDate.getTime()
-      ? "scheduled"
-      : now <= endsAtDate.getTime()
-        ? "open"
-        : "closed";
-
-  return {
-    endsAt: endsAtDate.toISOString(),
-    isOpen: status === "open",
-    startsAt: safeStartDate.toISOString(),
-    status,
-  };
-}
-
-function parseVotingStartDate(value: string) {
-  if (!value) {
-    return undefined;
-  }
-
-  const date = value.includes("T")
-    ? new Date(value)
-    : new Date(`${value}T00:00:00-03:00`);
-
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-function getArgentinaMidnightAfterDays(date: Date, days: number) {
-  const dateIso = getArgentinaDateIso(date);
-  const [year, month, day] = dateIso.split("-").map(Number);
-  const nextDate = new Date(Date.UTC(year, month - 1, day + days, 12));
-  const nextDateIso = getArgentinaDateIso(nextDate);
-
-  return new Date(`${nextDateIso}T00:00:00-03:00`);
-}
-
-function getArgentinaDateIso(date: Date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: "America/Argentina/Buenos_Aires",
-    year: "numeric",
-  }).formatToParts(date);
-  const values = new Map(parts.map((part) => [part.type, part.value]));
-
-  return `${values.get("year")}-${values.get("month")}-${values.get("day")}`;
-}
-
-export function isPlayerOfMatchVotingOpen(match: MatchRecord) {
-  return getPlayerOfMatchVotingWindow(match).isOpen;
-}
-
 function normalizeFixtureOverrideDateTime(value: string) {
   if (!value) {
     return "";
@@ -2590,179 +1468,6 @@ function formatFixtureRoundDate(dateIso: string) {
     .replace(",", "");
 }
 
-export function findMatchPlayerName(players: string[], value: string) {
-  const normalizedValue = normalizeClubPlayerName(value);
-
-  return players.find((player) => normalizeClubPlayerName(player) === normalizedValue);
-}
-
-export function canonicalizeMatchRecordsPlayers(
-  matches: MatchRecord[],
-  playerRecords: PlayerRecord[],
-) {
-  if (matches.length === 0) {
-    return matches;
-  }
-
-  const resolvePlayerName = createMatchPlayerNameResolver(playerRecords);
-
-  return matches.map((match) => {
-    const players = uniquePlayerNames(match.players.map(resolvePlayerName));
-    const didChange =
-      players.length !== match.players.length ||
-      players.some((playerName, index) => playerName !== match.players[index]);
-
-    return didChange ? { ...match, players } : match;
-  });
-}
-
-export function createMatchPlayerNameResolver(playerRecords: PlayerRecord[]) {
-  const candidatesByKey = buildMatchPlayerCandidatesByKey(playerRecords);
-
-  return (value: string) => {
-    const cleanedValue = cleanMatchPlayerNameToken(value);
-
-    if (!cleanedValue || candidatesByKey.size === 0) {
-      return cleanedValue;
-    }
-
-    const matches = new Map<string, PlayerRecord>();
-
-    for (const key of buildPlayerLookupKeys(value, cleanedValue)) {
-      const candidates = candidatesByKey.get(key);
-
-      if (!candidates) {
-        continue;
-      }
-
-      for (const candidate of candidates.values()) {
-        matches.set(getPlayerRecordLookupId(candidate), candidate);
-      }
-    }
-
-    if (matches.size === 1) {
-      const [player] = matches.values();
-
-      return player.name;
-    }
-
-    return cleanedValue;
-  };
-}
-
-function buildMatchPlayerCandidatesByKey(playerRecords: PlayerRecord[]) {
-  const candidatesByKey = new Map<string, Map<string, PlayerRecord>>();
-  const aliasOwnersByKey = new Map<string, Set<string>>();
-  const aliasValuesByPlayerKey = new Map<string, string[]>();
-
-  for (const player of playerRecords) {
-    const playerKey = getPlayerRecordLookupId(player);
-
-    if (!playerKey) {
-      continue;
-    }
-
-    for (const key of buildPlayerLookupKeys(
-      player.id,
-      player.name,
-      createClubPlayerId(player.name),
-    )) {
-      addPlayerCandidate(candidatesByKey, key, player);
-    }
-
-    const aliasValues = buildMatchPlayerNameAliases(player.name);
-
-    aliasValuesByPlayerKey.set(playerKey, aliasValues);
-
-    for (const aliasValue of aliasValues) {
-      for (const aliasKey of buildPlayerLookupKeys(aliasValue)) {
-        const owners = aliasOwnersByKey.get(aliasKey) ?? new Set<string>();
-
-        owners.add(playerKey);
-        aliasOwnersByKey.set(aliasKey, owners);
-      }
-    }
-  }
-
-  for (const player of playerRecords) {
-    const playerKey = getPlayerRecordLookupId(player);
-    const aliasValues = aliasValuesByPlayerKey.get(playerKey) ?? [];
-
-    for (const aliasValue of aliasValues) {
-      for (const aliasKey of buildPlayerLookupKeys(aliasValue)) {
-        if ((aliasOwnersByKey.get(aliasKey)?.size ?? 0) === 1) {
-          addPlayerCandidate(candidatesByKey, aliasKey, player);
-        }
-      }
-    }
-  }
-
-  return candidatesByKey;
-}
-
-function addPlayerCandidate(
-  candidatesByKey: Map<string, Map<string, PlayerRecord>>,
-  key: string,
-  player: PlayerRecord,
-) {
-  const normalizedKey = String(key).trim();
-
-  if (!normalizedKey) {
-    return;
-  }
-
-  const candidates =
-    candidatesByKey.get(normalizedKey) ?? new Map<string, PlayerRecord>();
-
-  candidates.set(getPlayerRecordLookupId(player), player);
-  candidatesByKey.set(normalizedKey, candidates);
-}
-
-function getPlayerRecordLookupId(player: PlayerRecord) {
-  return (
-    player.id || createClubPlayerId(player.name) || normalizeClubPlayerName(player.name)
-  );
-}
-
-function buildMatchPlayerNameAliases(name: string) {
-  const cleanedName = cleanMatchPlayerNameToken(name);
-  const parts = cleanedName.split(/\s+/).filter(Boolean);
-  const aliases = new Set<string>();
-
-  if (parts.length < 2) {
-    return [];
-  }
-
-  const firstName = parts[0];
-  const lastName = parts[parts.length - 1];
-  const givenNames = parts.slice(0, -1).join(" ");
-
-  aliases.add(firstName);
-  aliases.add(lastName);
-  aliases.add(givenNames);
-  aliases.add(`${lastName} ${givenNames}`);
-  aliases.add(`${lastName} ${firstName}`);
-
-  if (parts.length > 2) {
-    aliases.add(parts.slice(0, 2).join(" "));
-    aliases.add(parts.slice(-2).join(" "));
-    aliases.add(`${parts.slice(-2).join(" ")} ${givenNames}`);
-  }
-
-  aliases.delete(cleanedName);
-
-  return [...aliases].filter(Boolean);
-}
-
-function cleanMatchPlayerNameToken(value: string) {
-  return String(value ?? "")
-    .replace(/\u00a0/g, " ")
-    .replace(/^[\s#]*(?:\d+|[a-z])[\).:-]\s+/i, "")
-    .replace(/^[-*]\s+/, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 function createMatchId(date: string, rival: string) {
   const rivalId = createClubPlayerId(rival) || "rival";
 
@@ -2803,228 +1508,6 @@ export function mapClubExpenseRowsToPlayerCredits(
         period: string;
       } => Boolean(credit),
     );
-}
-
-export function buildFeeCalculatorData({
-  period,
-  players,
-  costs,
-  actuals,
-  playerStatuses,
-  refundPolicy,
-  matches,
-  expenseCredits,
-  benefitDiscounts = {},
-  status,
-  message,
-  cachedAt,
-  revalidateSeconds,
-}: {
-  period: string;
-  players: PlayerRecord[];
-  costs: FeeCalculatorCost[];
-  actuals: FeeCalculatorActual[];
-  playerStatuses: FeeCalculatorPlayerStatusRecord[];
-  refundPolicy: FeeRefundPolicyRule[];
-  matches: MatchRecord[];
-  expenseCredits: Array<PlayerExpenseCredit & { period: string }>;
-  benefitDiscounts?: Record<string, number>;
-  status: FeeCalculatorData["source"]["status"];
-  message: string;
-  cachedAt: string;
-  revalidateSeconds: number;
-}): FeeCalculatorData {
-  const previousPeriod = getPreviousPeriod(period);
-  const playerStatusMap = buildFeeCalculatorPlayerStatusMap(playerStatuses, period);
-  const calculatorPlayers = players.map((player) =>
-    mapPlayerToFeeCalculatorPlayer(player, playerStatusMap),
-  );
-  const activePlayerIds = new Set(
-    calculatorPlayers
-      .filter((player) => player.status === "active")
-      .map((player) => player.id),
-  );
-  const activePlayers = players.filter((player) => activePlayerIds.has(player.id));
-  const activeCosts = costs.filter((cost) => cost.active);
-  const currentPeriodCosts = activeCosts.filter((cost) =>
-    isCostActiveForPeriod(cost, period),
-  );
-  const historyStartPeriod = getFeeCalculatorHistoryStartPeriod(
-    activeCosts,
-    actuals,
-    previousPeriod,
-  );
-  const actualPeriods = buildPeriodRange(
-    getPreviousPeriod(historyStartPeriod),
-    previousPeriod,
-  );
-  const effectiveActuals = actualPeriods.reduce(
-    (mergedActuals, actualPeriod) =>
-      mergeInferredFeeCalculatorActuals(
-        activeCosts,
-        mergedActuals,
-        matches,
-        actualPeriod,
-      ),
-    actuals,
-  );
-  const adjustments = buildFeeCalculatorAdjustments(
-    activeCosts,
-    effectiveActuals,
-    previousPeriod,
-  );
-  const previousQuotaWithAdjustmentsAndRefundsByPlayer =
-    buildQuotaWithAdjustmentsAndRefundsByPlayerForPeriod({
-      period: previousPeriod,
-      players,
-      costs: activeCosts,
-      actuals: effectiveActuals,
-      playerStatuses,
-      refundPolicy,
-      matches,
-    });
-  const previousPeriodMatches = matches.filter(
-    (match) => match.period === previousPeriod,
-  );
-  const quotaDefinition = getFeeCalculatorQuotaDefinition({
-    activeCosts,
-    actuals,
-    currentPeriod: period,
-    effectiveActuals,
-    previousPeriod,
-    previousPeriodMatches,
-  });
-  const totalMatchesPreviousPeriod = previousPeriodMatches.length;
-  const totalLocalMatchesPreviousPeriod =
-    previousPeriodMatches.filter(isLocalMatch).length;
-  const coachHoursPreviousPeriod =
-    previousPeriodMatches.filter((match) => match.coachAttended).length * 3;
-  const plannedCurrentQuota = calculateBaseQuotaForPeriod(
-    activeCosts,
-    effectiveActuals,
-    period,
-    "forecast",
-  );
-  const previousPeriodBaseQuota = calculateAppBaseQuotaForPeriod(
-    activeCosts,
-    effectiveActuals,
-    previousPeriod,
-  );
-  const previousCostVariance = adjustments
-    .filter((adjustment) => adjustment.type !== "custom")
-    .reduce((total, adjustment) => total + adjustment.variance, 0);
-  const baseQuota = Math.max(plannedCurrentQuota + previousCostVariance, 0);
-  const additionalQuota =
-    currentPeriodCosts
-      .filter((cost) => cost.type === "custom")
-      .reduce(
-        (total, cost) =>
-          total +
-          calculateCostShare(cost, activeCosts, effectiveActuals, period, "forecast"),
-        0,
-      ) +
-    adjustments
-      .filter((adjustment) => adjustment.type === "custom")
-      .reduce((total, adjustment) => total + adjustment.variance, 0);
-  const calculations = activePlayers.map((player) => {
-    const wasInactivePreviousPeriod = wasPlayerInactiveForPeriod(
-      player,
-      playerStatuses,
-      previousPeriod,
-    );
-    const plannedCurrentQuota = calculatePlayerBaseQuotaForPeriod(
-      activeCosts,
-      effectiveActuals,
-      period,
-      "forecast",
-      player,
-    );
-    const previousCostVariance = wasInactivePreviousPeriod
-      ? 0
-      : calculatePlayerCostVarianceForPeriod(
-          activeCosts,
-          effectiveActuals,
-          previousPeriod,
-          player,
-        );
-    const baseQuota = Math.max(plannedCurrentQuota + previousCostVariance, 0);
-    const previousBaseQuota = calculatePlayerAppBaseQuotaForPeriod(
-      activeCosts,
-      effectiveActuals,
-      previousPeriod,
-      player,
-    );
-
-    return buildPlayerFeeCalculation({
-      player,
-      period,
-      previousPeriod,
-      baseQuota,
-      additionalQuota: calculatePlayerAdditionalQuotaForPeriod(
-        activeCosts,
-        effectiveActuals,
-        period,
-        player,
-        wasInactivePreviousPeriod,
-      ),
-      benefitDiscount: benefitDiscounts[player.id] ?? 0,
-      plannedCurrentQuota,
-      previousBaseQuota,
-      previousQuotaWithAdjustmentsAndRefunds:
-        getPlayerQuotaValue(previousQuotaWithAdjustmentsAndRefundsByPlayer, player) ??
-        previousBaseQuota,
-      previousCostVariance,
-      matches,
-      refundPolicy,
-      expenseCredits,
-      totalMatchesPreviousPeriod,
-      skipPreviousPeriodEffects: wasInactivePreviousPeriod,
-    });
-  });
-
-  return {
-    period,
-    previousPeriod,
-    costs,
-    actuals: effectiveActuals,
-    adjustments,
-    players: calculatorPlayers,
-    refundPolicy,
-    playerCalculations: calculations,
-    matchSummaries: calculations.map((calculation) =>
-      buildFeePlayerMatchSummary(calculation, previousPeriodMatches),
-    ),
-    summary: {
-      period,
-      previousPeriod,
-      quotaStatus: quotaDefinition.status,
-      quotaStatusReasons: quotaDefinition.reasons,
-      plannedCurrentQuota,
-      previousBaseQuota: previousPeriodBaseQuota,
-      previousCostVariance,
-      baseQuota,
-      additionalQuota,
-      activeCosts: currentPeriodCosts.length,
-      players: activePlayers.length,
-      totalMatchesPreviousPeriod,
-      totalLocalMatchesPreviousPeriod,
-      coachHoursPreviousPeriod,
-    },
-    emptyState: {
-      title: status === "ready" ? "Calculador de cuota" : "Calculador sin costos",
-      description:
-        status === "ready"
-          ? "Cuotas calculadas con costos, asistencia, devoluciones y gastos."
-          : "Cargá los costos mensuales para calcular la cuota base y la cuota por jugador.",
-    },
-    source: {
-      provider: "postgresql",
-      status,
-      message,
-      cachedAt,
-      revalidateSeconds,
-    },
-  };
 }
 
 export function buildCoachRecordsData({
@@ -3226,289 +1709,6 @@ function formatNumberForReport(value: number) {
     maximumFractionDigits: 2,
     minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
   }).format(value);
-}
-
-function buildPlayerFeeCalculation({
-  player,
-  period,
-  previousPeriod,
-  baseQuota,
-  additionalQuota,
-  benefitDiscount,
-  plannedCurrentQuota,
-  previousBaseQuota,
-  previousQuotaWithAdjustmentsAndRefunds,
-  previousCostVariance,
-  matches,
-  refundPolicy,
-  expenseCredits,
-  totalMatchesPreviousPeriod,
-  skipPreviousPeriodEffects,
-}: {
-  player: PlayerRecord;
-  period: string;
-  previousPeriod: string;
-  baseQuota: number;
-  additionalQuota: number;
-  benefitDiscount: number;
-  plannedCurrentQuota: number;
-  previousBaseQuota: number;
-  previousQuotaWithAdjustmentsAndRefunds: number;
-  previousCostVariance: number;
-  matches: MatchRecord[];
-  refundPolicy: FeeRefundPolicyRule[];
-  expenseCredits: Array<PlayerExpenseCredit & { period: string }>;
-  totalMatchesPreviousPeriod: number;
-  skipPreviousPeriodEffects?: boolean;
-}): FeePlayerCalculation {
-  const normalizedPlayerName = normalizeClubPlayerName(player.name);
-  const playerMatches = getPlayerMatchesForPeriod(player, matches, previousPeriod);
-  const playedMatches = playerMatches.length;
-  const attendanceRate =
-    totalMatchesPreviousPeriod > 0 ? playedMatches / totalMatchesPreviousPeriod : 0;
-  const effectiveBaseQuota = skipPreviousPeriodEffects ? plannedCurrentQuota : baseQuota;
-  const effectivePreviousQuota = skipPreviousPeriodEffects
-    ? 0
-    : previousQuotaWithAdjustmentsAndRefunds;
-  const refundBase = skipPreviousPeriodEffects ? 0 : previousBaseQuota;
-  const refundPercent =
-    refundBase > 0 ? findRefundPercent(refundPolicy, attendanceRate * 100) : 0;
-  const refundAmount = refundBase * (refundPercent / 100);
-  const expenseCredit = skipPreviousPeriodEffects
-    ? 0
-    : expenseCredits
-        .filter(
-          (credit) =>
-            credit.period === previousPeriod &&
-            normalizeClubPlayerName(credit.playerName) === normalizedPlayerName,
-        )
-        .reduce((total, credit) => total + credit.amount, 0);
-  const quotaWithAdjustmentsAndRefunds = Math.max(
-    effectiveBaseQuota - refundAmount + additionalQuota,
-    0,
-  );
-  const finalQuota = Math.max(
-    quotaWithAdjustmentsAndRefunds - expenseCredit - benefitDiscount,
-    0,
-  );
-
-  return {
-    playerId: player.id,
-    playerName: player.name,
-    currentPeriod: period,
-    previousPeriod,
-    baseQuota: effectiveBaseQuota,
-    additionalQuota,
-    benefitDiscount,
-    plannedCurrentQuota,
-    previousBaseQuota: skipPreviousPeriodEffects ? 0 : previousBaseQuota,
-    previousQuotaWithAdjustmentsAndRefunds: effectivePreviousQuota,
-    previousCostVariance: skipPreviousPeriodEffects ? 0 : previousCostVariance,
-    refundPercent,
-    refundAmount,
-    quotaWithAdjustmentsAndRefunds,
-    expenseCredit,
-    finalQuota,
-    attendanceRate,
-    playedMatches,
-    totalMatches: totalMatchesPreviousPeriod,
-    matches: playerMatches,
-  };
-}
-
-function buildQuotaWithAdjustmentsAndRefundsByPlayerForPeriod({
-  period,
-  players,
-  costs,
-  actuals,
-  playerStatuses,
-  refundPolicy,
-  matches,
-}: {
-  period: string;
-  players: PlayerRecord[];
-  costs: FeeCalculatorCost[];
-  actuals: FeeCalculatorActual[];
-  playerStatuses: FeeCalculatorPlayerStatusRecord[];
-  refundPolicy: FeeRefundPolicyRule[];
-  matches: MatchRecord[];
-}) {
-  const previousPeriod = getPreviousPeriod(period);
-  const activePlayers = getActivePlayersForPeriod(players, playerStatuses, period);
-  const periodMatches = matches.filter((match) => match.period === previousPeriod);
-  const quotasByPlayer = new Map<string, number>();
-
-  for (const player of activePlayers) {
-    const wasInactivePreviousPeriod = wasPlayerInactiveForPeriod(
-      player,
-      playerStatuses,
-      previousPeriod,
-    );
-    const baseQuota = wasInactivePreviousPeriod
-      ? calculatePlayerBaseQuotaForPeriod(costs, actuals, period, "forecast", player)
-      : calculatePlayerAppBaseQuotaForPeriod(costs, actuals, period, player);
-    const refundBase = wasInactivePreviousPeriod
-      ? 0
-      : calculatePlayerAppBaseQuotaForPeriod(costs, actuals, previousPeriod, player);
-    const playerMatches = getPlayerMatchesForPeriod(player, matches, previousPeriod);
-    const attendanceRate =
-      periodMatches.length > 0 ? playerMatches.length / periodMatches.length : 0;
-    const refundPercent =
-      refundBase > 0 ? findRefundPercent(refundPolicy, attendanceRate * 100) : 0;
-    const additionalQuota = calculatePlayerAdditionalQuotaForPeriod(
-      costs,
-      actuals,
-      period,
-      player,
-      wasInactivePreviousPeriod,
-    );
-    setPlayerQuotaValue(
-      quotasByPlayer,
-      player,
-      Math.max(baseQuota - refundBase * (refundPercent / 100) + additionalQuota, 0),
-    );
-  }
-
-  return quotasByPlayer;
-}
-
-function getPlayerMatchesForPeriod(
-  player: PlayerRecord,
-  matches: MatchRecord[],
-  period: string,
-) {
-  const normalizedPlayerName = normalizeClubPlayerName(player.name);
-
-  return matches
-    .filter(
-      (match) =>
-        match.period === period &&
-        match.players.some(
-          (name) => normalizeClubPlayerName(name) === normalizedPlayerName,
-        ),
-    )
-    .map<FeeMatchDetail>((match) => ({
-      date: match.date,
-      rival: match.rival,
-    }));
-}
-
-function getPlayerQuotaValue(
-  quotasByPlayer: Map<string, number> | undefined,
-  player: PlayerRecord,
-) {
-  if (!quotasByPlayer) {
-    return undefined;
-  }
-
-  return (
-    quotasByPlayer.get(player.id) ??
-    quotasByPlayer.get(normalizeClubPlayerName(player.name))
-  );
-}
-
-function setPlayerQuotaValue(
-  quotasByPlayer: Map<string, number>,
-  player: PlayerRecord,
-  value: number,
-) {
-  quotasByPlayer.set(player.id, value);
-
-  const normalizedPlayerName = normalizeClubPlayerName(player.name);
-
-  if (normalizedPlayerName) {
-    quotasByPlayer.set(normalizedPlayerName, value);
-  }
-}
-
-function buildFeePlayerMatchSummary(
-  calculation: FeePlayerCalculation,
-  periodMatches: MatchRecord[],
-): FeePlayerMatchSummary {
-  const normalizedPlayerName = normalizeClubPlayerName(calculation.playerName);
-  const presentMatches: FeeMatchDetail[] = [];
-  const absentMatches: FeeMatchDetail[] = [];
-
-  for (const match of periodMatches) {
-    const attended = match.players.some(
-      (name) => normalizeClubPlayerName(name) === normalizedPlayerName,
-    );
-    const detail = {
-      date: match.date,
-      rival: match.rival,
-    };
-
-    if (attended) {
-      presentMatches.push(detail);
-    } else {
-      absentMatches.push(detail);
-    }
-  }
-
-  return {
-    playerId: calculation.playerId,
-    playerName: calculation.playerName,
-    period: calculation.previousPeriod,
-    playedMatches: presentMatches.length,
-    totalMatches: periodMatches.length,
-    attendanceRate:
-      periodMatches.length > 0 ? presentMatches.length / periodMatches.length : 0,
-    matches: presentMatches,
-    absentMatches,
-  };
-}
-
-function mapPlayerToFeeCalculatorPlayer(
-  player: PlayerRecord,
-  statusMap: Map<string, PlayerDirectoryStatus>,
-): FeeCalculatorPlayer {
-  const status = getFeeCalculatorPlayerStatus(player, statusMap);
-
-  return {
-    id: player.id,
-    name: player.name,
-    category: player.category,
-    status,
-  };
-}
-
-function getFeeCalculatorPlayerStatus(
-  player: PlayerRecord,
-  statusMap: Map<string, PlayerDirectoryStatus>,
-) {
-  const lookupKeys = buildPlayerLookupKeys(
-    player.id,
-    player.name,
-    player.email,
-    player.phone,
-  );
-
-  for (const key of lookupKeys) {
-    const status = statusMap.get(key);
-
-    if (status) {
-      return status;
-    }
-  }
-
-  return "active";
-}
-
-function buildFeeCalculatorPlayerStatusMap(
-  playerStatuses: FeeCalculatorPlayerStatusRecord[],
-  period: string,
-) {
-  return playerStatuses
-    .filter((status) => status.period === period)
-    .reduce<Map<string, PlayerDirectoryStatus>>((map, status) => {
-      map.set(status.playerId, status.status);
-
-      for (const key of buildPlayerLookupKeys(status.playerId, status.playerName)) {
-        map.set(key, status.status);
-      }
-
-      return map;
-    }, new Map());
 }
 
 export function mapRowsToPaymentRecords(rows: unknown[][]): PaymentRecord[] {
@@ -3889,723 +2089,6 @@ export function buildDashboardData({
   };
 }
 
-export function calculateExpectedFeeIncomeForCashFlow(data: FeeCalculatorData) {
-  return (
-    data.playerCalculations.reduce(
-      (cents, calculation) => cents + moneyCents(calculation.finalQuota),
-      0,
-    ) / 100
-  );
-}
-
-export function buildCashFlowData({
-  period,
-  transactions,
-  draftTransactions,
-  feeIncomeByPeriod,
-  status,
-  message,
-  cachedAt,
-  revalidateSeconds,
-}: {
-  period: string;
-  transactions: CashFlowTransactionRecord[];
-  draftTransactions: CashFlowTransactionRecord[];
-  feeIncomeByPeriod: Map<string, number>;
-  status: CashFlowData["source"]["status"];
-  message: string;
-  cachedAt: string;
-  revalidateSeconds: number;
-}): CashFlowData {
-  const realScenario = buildCashFlowScenarioData({
-    period,
-    scenario: "real",
-    transactions,
-    feeIncomeByPeriod,
-  });
-  const draftScenario = buildCashFlowScenarioData({
-    period,
-    scenario: "draft",
-    transactions: draftTransactions,
-    feeIncomeByPeriod,
-  });
-
-  return {
-    ...realScenario,
-    period,
-    draft: draftScenario,
-    source: {
-      provider: "postgresql",
-      status,
-      message,
-      cachedAt,
-      revalidateSeconds,
-    },
-  };
-}
-
-function buildCashFlowScenarioData({
-  period,
-  scenario,
-  transactions,
-  feeIncomeByPeriod,
-}: {
-  period: string;
-  scenario: CashFlowScenario;
-  transactions: CashFlowTransactionRecord[];
-  feeIncomeByPeriod: Map<string, number>;
-}): CashFlowScenarioData {
-  const projectionPeriods = getCashFlowProjectionPeriods(period);
-  const annualPeriods = getYearPeriods(period);
-  const chartPeriods = Array.from(
-    new Set([...projectionPeriods, ...annualPeriods]),
-  ).sort();
-  const ledgerPeriods = getCashFlowLedgerPeriods(period);
-  const expandedTransactions = expandCashFlowTransactions(
-    transactions.filter((transaction) => !isPlayerPaidExpenseTransaction(transaction)),
-    ledgerPeriods,
-  );
-  const feeTransactions = buildFeeIncomeTransactions(feeIncomeByPeriod);
-  const projectedTransactions = [...expandedTransactions, ...feeTransactions];
-  const monthlySeries = buildCashFlowMonthlySeries(projectedTransactions, chartPeriods);
-  const monthlyOpeningBalance = calculateCashFlowOpeningBalance(
-    projectedTransactions,
-    projectionPeriods[0] ?? period,
-  );
-  const annualOpeningBalance = calculateCashFlowOpeningBalance(
-    projectedTransactions,
-    annualPeriods[0] ?? period,
-  );
-  const currentManualTransactions = expandedTransactions.filter(
-    (transaction) => transaction.period === period,
-  );
-  const expectedFeeIncome = feeIncomeByPeriod.get(period) ?? 0;
-  const additionalIncome = sumCashFlow(currentManualTransactions, "income");
-  const currentIncome = expectedFeeIncome + additionalIncome;
-  const currentExpenses = sumCashFlow(currentManualTransactions, "expense");
-  const currentBalance = currentIncome - currentExpenses;
-  const currentOpeningBalance = calculateCashFlowOpeningBalance(
-    projectedTransactions,
-    period,
-  );
-  const currentCashBalance = currentOpeningBalance + currentBalance;
-  const isDraft = scenario === "draft";
-
-  return {
-    scenario,
-    metrics: buildCashFlowMetrics({
-      currentIncome,
-      currentExpenses,
-      currentBalance,
-      currentCashBalance,
-      currentPeriod: period,
-      expectedFeeIncome,
-      additionalIncome,
-    }),
-    charts: {
-      monthly: buildCashFlowMonthlyChart(
-        projectedTransactions,
-        period,
-        monthlySeries,
-        projectionPeriods,
-        monthlyOpeningBalance,
-      ),
-      annual: buildCashFlowMonthlyChart(
-        projectedTransactions,
-        period,
-        monthlySeries,
-        annualPeriods,
-        annualOpeningBalance,
-      ),
-      monthlySeries,
-      conceptBreakdown: buildCashFlowConceptBreakdown(projectedTransactions, period),
-      matrixRows: buildCashFlowMatrixRows(projectedTransactions, annualPeriods),
-    },
-    transactions,
-    expectedFeeIncome,
-    additionalIncome,
-    additionalExpenses: currentExpenses,
-    emptyState: {
-      title: isDraft ? "Cash Flow borrador" : "Cash Flow",
-      description: isDraft
-        ? "Escenario hipotetico para probar ingresos y gastos sin tocar el cashflow real."
-        : "Vista financiera de cuotas esperadas, ingresos, gastos, balance y saldo.",
-    },
-  };
-}
-
-export function buildFallbackCashFlowData({
-  period,
-  status,
-  message,
-  cachedAt,
-  revalidateSeconds,
-}: {
-  period: string;
-  status: CashFlowData["source"]["status"];
-  message: string;
-  cachedAt: string;
-  revalidateSeconds: number;
-}): CashFlowData {
-  const realScenario = buildFallbackCashFlowScenarioData(period, "real");
-  const draftScenario = buildFallbackCashFlowScenarioData(period, "draft");
-
-  return {
-    ...realScenario,
-    period,
-    draft: draftScenario,
-    source: {
-      provider: "postgresql",
-      status,
-      message,
-      cachedAt,
-      revalidateSeconds,
-    },
-  };
-}
-
-function buildFallbackCashFlowScenarioData(
-  period: string,
-  scenario: CashFlowScenario,
-): CashFlowScenarioData {
-  return {
-    scenario,
-    metrics: buildCashFlowMetrics({
-      currentIncome: 0,
-      currentExpenses: 0,
-      currentBalance: 0,
-      currentCashBalance: 0,
-      currentPeriod: period,
-      expectedFeeIncome: 0,
-      additionalIncome: 0,
-    }),
-    charts: {
-      monthly: buildCashFlowMonthlyChart([], period, []),
-      annual: buildCashFlowMonthlyChart([], period, [], getYearPeriods(period)),
-      monthlySeries: [],
-      conceptBreakdown: [],
-      matrixRows: [],
-    },
-    transactions: [],
-    expectedFeeIncome: 0,
-    additionalIncome: 0,
-    additionalExpenses: 0,
-    emptyState: {
-      title:
-        scenario === "draft" ? "Cash Flow borrador sin datos" : "Cash Flow sin datos",
-      description:
-        scenario === "draft"
-          ? "Crea movimientos hipoteticos para armar una proyeccion borrador."
-          : "Cargá movimientos en Caja para ver informacion financiera.",
-    },
-  };
-}
-
-function buildCashFlowMetrics({
-  currentIncome,
-  currentExpenses,
-  currentBalance,
-  currentCashBalance,
-  currentPeriod,
-  expectedFeeIncome,
-  additionalIncome,
-}: {
-  currentIncome: number;
-  currentExpenses: number;
-  currentBalance: number;
-  currentCashBalance: number;
-  currentPeriod: string;
-  expectedFeeIncome: number;
-  additionalIncome: number;
-}): CashFlowMetric[] {
-  return [
-    {
-      id: "income",
-      title: "Ingresos",
-      value: formatCurrency(currentIncome),
-      detail: `${formatCurrency(expectedFeeIncome)} cuotas + ${formatCurrency(additionalIncome)} extra`,
-      tone: "success",
-    },
-    {
-      id: "expenses",
-      title: "Gastos",
-      value: formatCurrency(currentExpenses),
-      detail: formatPeriodLabel(currentPeriod),
-      tone: currentExpenses > 0 ? "warning" : "neutral",
-    },
-    {
-      id: "balance",
-      title: "Balance",
-      value: formatCurrency(currentBalance),
-      detail: "Ingresos menos gastos",
-      tone: currentBalance < 0 ? "danger" : "success",
-    },
-    {
-      id: "cash",
-      title: "Saldo",
-      value: formatCurrency(currentCashBalance),
-      detail: `Saldo final de ${formatPeriodLabel(currentPeriod)}`,
-      tone: currentCashBalance < 0 ? "danger" : "neutral",
-    },
-  ];
-}
-
-const cashFlowExpenseColors = [
-  "#c10202",
-  "#f4ce0f",
-  "#8b1a1a",
-  "#b45309",
-  "#be123c",
-  "#7f1d1d",
-  "#64748b",
-];
-
-const maxCashFlowExpenseSeries = 6;
-
-const otherExpensesKey = "expense_otros_gastos";
-
-function buildCashFlowMonthlySeries(
-  transactions: CashFlowTransactionRecord[],
-  periods: string[],
-): CashFlowConceptSeries[] {
-  const periodSet = new Set(periods);
-  const totalsByKey = transactions
-    .filter(
-      (transaction) =>
-        transaction.type === "expense" && periodSet.has(transaction.period),
-    )
-    .reduce<
-      Map<
-        string,
-        {
-          label: string;
-          total: number;
-        }
-      >
-    >((totals, transaction) => {
-      const key = getCashFlowExpenseKey(transaction.concept);
-      const current = totals.get(key);
-
-      totals.set(key, {
-        label: current?.label ?? transaction.concept,
-        total: (current?.total ?? 0) + transaction.amount,
-      });
-
-      return totals;
-    }, new Map());
-  const sorted = Array.from(totalsByKey.entries()).sort(
-    ([, left], [, right]) => right.total - left.total,
-  );
-  const topSeries = sorted
-    .slice(0, maxCashFlowExpenseSeries)
-    .map<CashFlowConceptSeries>(([key, item], index) => ({
-      key,
-      label: item.label,
-      type: "expense",
-      color: cashFlowExpenseColors[index % cashFlowExpenseColors.length],
-    }));
-
-  if (sorted.length > maxCashFlowExpenseSeries) {
-    topSeries.push({
-      key: otherExpensesKey,
-      label: "Otros gastos",
-      type: "expense",
-      color: cashFlowExpenseColors[cashFlowExpenseColors.length - 1],
-    });
-  }
-
-  return topSeries;
-}
-
-function buildCashFlowMonthlyChart(
-  transactions: CashFlowTransactionRecord[],
-  selectedPeriod = getCurrentPeriod(),
-  expenseSeries: CashFlowConceptSeries[],
-  periods = getCashFlowProjectionPeriods(selectedPeriod),
-  openingCashBalance = 0,
-): CashFlowMonthlyPoint[] {
-  const expenseSeriesKeys = new Set(expenseSeries.map((series) => series.key));
-  const hasOtherExpenses = expenseSeriesKeys.has(otherExpensesKey);
-  let cashBalance = openingCashBalance;
-
-  return periods.map((period) => {
-    const periodTransactions = transactions.filter(
-      (transaction) => transaction.period === period,
-    );
-    const feeIncome = periodTransactions
-      .filter(
-        (transaction) =>
-          transaction.source === "fee-calculator" && transaction.type === "income",
-      )
-      .reduce((total, transaction) => total + transaction.amount, 0);
-    const additionalIncome = sumCashFlow(periodTransactions, "income") - feeIncome;
-    const ingresos = sumCashFlow(periodTransactions, "income");
-    const gastos = sumCashFlow(periodTransactions, "expense");
-    const balance = ingresos - gastos;
-    const openingCashBalance = cashBalance;
-    cashBalance += balance;
-    const expenseValues = expenseSeries.reduce<Record<string, number>>(
-      (values, series) => {
-        values[series.key] = 0;
-
-        return values;
-      },
-      {},
-    );
-
-    periodTransactions
-      .filter((transaction) => transaction.type === "expense")
-      .forEach((transaction) => {
-        const key = getCashFlowExpenseKey(transaction.concept);
-        const targetKey =
-          expenseSeriesKeys.has(key) || !hasOtherExpenses ? key : otherExpensesKey;
-
-        if (targetKey in expenseValues) {
-          expenseValues[targetKey] += transaction.amount;
-        }
-      });
-
-    return {
-      period,
-      label: formatPeriodLabel(period),
-      feeIncome,
-      additionalIncome,
-      ingresos,
-      gastos,
-      balance,
-      openingCashBalance,
-      cashBalance,
-      negativeCashBalance: cashBalance < 0 ? cashBalance : null,
-      ...expenseValues,
-    };
-  });
-}
-
-function buildCashFlowConceptBreakdown(
-  transactions: CashFlowTransactionRecord[],
-  period: string,
-): CashFlowConceptBreakdownPoint[] {
-  const conceptMap = transactions
-    .filter((transaction) => transaction.period === period)
-    .reduce<
-      Map<
-        string,
-        {
-          amount: number;
-          concept: string;
-          type: CashFlowTransactionType;
-        }
-      >
-    >((items, transaction) => {
-      const concept =
-        transaction.source === "fee-calculator" && transaction.type === "income"
-          ? "Cuotas de jugadores"
-          : transaction.concept;
-      const key = `${transaction.type}:${normalizeHeader(concept) || "sin_concepto"}`;
-      const current = items.get(key);
-
-      items.set(key, {
-        amount: (current?.amount ?? 0) + transaction.amount,
-        concept: current?.concept ?? concept,
-        type: transaction.type,
-      });
-
-      return items;
-    }, new Map());
-
-  return Array.from(conceptMap.values())
-    .map<CashFlowConceptBreakdownPoint>((item) => ({
-      concept: item.concept,
-      type: item.type,
-      amount: item.amount,
-      signedAmount: item.type === "income" ? item.amount : -item.amount,
-    }))
-    .sort((left, right) => {
-      if (left.type !== right.type) {
-        return left.type === "income" ? -1 : 1;
-      }
-
-      return right.amount - left.amount;
-    });
-}
-
-function buildCashFlowMatrixRows(
-  transactions: CashFlowTransactionRecord[],
-  periods: string[],
-): CashFlowMatrixRow[] {
-  const valuesByKey = transactions.reduce<
-    Map<
-      string,
-      {
-        concept: string;
-        type: CashFlowTransactionType;
-        values: Record<string, number>;
-      }
-    >
-  >((rows, transaction) => {
-    if (!periods.includes(transaction.period)) {
-      return rows;
-    }
-
-    const concept =
-      transaction.source === "fee-calculator" && transaction.type === "income"
-        ? "Cuotas jugadores"
-        : transaction.concept;
-    const key = `${transaction.type}:${normalizeHeader(concept) || "sin_concepto"}`;
-    const current = rows.get(key) ?? {
-      concept,
-      type: transaction.type,
-      values: Object.fromEntries(periods.map((period) => [period, 0])),
-    };
-
-    current.values[transaction.period] =
-      (current.values[transaction.period] ?? 0) + transaction.amount;
-    rows.set(key, current);
-
-    return rows;
-  }, new Map());
-
-  return Array.from(valuesByKey.values()).sort((left, right) => {
-    if (left.type !== right.type) {
-      return left.type === "income" ? -1 : 1;
-    }
-
-    if (left.concept === "Cuotas jugadores") {
-      return -1;
-    }
-
-    if (right.concept === "Cuotas jugadores") {
-      return 1;
-    }
-
-    const leftTotal = periods.reduce(
-      (total, period) => total + (left.values[period] ?? 0),
-      0,
-    );
-    const rightTotal = periods.reduce(
-      (total, period) => total + (right.values[period] ?? 0),
-      0,
-    );
-
-    return rightTotal - leftTotal || left.concept.localeCompare(right.concept, "es");
-  });
-}
-
-function getCashFlowExpenseKey(concept: string) {
-  return `expense_${normalizeHeader(concept) || "sin_concepto"}`;
-}
-
-function calculateCashFlowOpeningBalance(
-  transactions: CashFlowTransactionRecord[],
-  firstPeriod: string,
-) {
-  return transactions
-    .filter((transaction) => transaction.period < firstPeriod)
-    .reduce((total, transaction) => {
-      return (
-        total + (transaction.type === "income" ? transaction.amount : -transaction.amount)
-      );
-    }, 0);
-}
-
-function expandCashFlowTransactions(
-  transactions: CashFlowTransactionRecord[],
-  periods: string[],
-): CashFlowTransactionRecord[] {
-  const periodSet = new Set(periods);
-
-  return transactions.flatMap((transaction) => {
-    const transactionPeriods = transaction.repeatsMonthly
-      ? getPeriodsBetween(transaction.startPeriod, transaction.endPeriod)
-      : [transaction.period];
-
-    return transactionPeriods
-      .filter((period) => periodSet.has(period))
-      .map((period) => ({
-        ...transaction,
-        id:
-          transaction.repeatsMonthly && period !== transaction.period
-            ? `${transaction.id}-${period}`
-            : transaction.id,
-        period,
-        date: getCashFlowDateForPeriod(transaction.date, period),
-      }));
-  });
-}
-
-function buildFeeIncomeTransactions(
-  feeIncomeByPeriod: Map<string, number>,
-): CashFlowTransactionRecord[] {
-  return Array.from(feeIncomeByPeriod.entries())
-    .filter(([, amount]) => amount > 0)
-    .map(([period, amount]) => ({
-      id: `fee-income-${period}`,
-      date: `${period}-01`,
-      period,
-      type: "income",
-      concept: "Cuotas calculadas",
-      amount,
-      repeatsMonthly: false,
-      startPeriod: period,
-      endPeriod: period,
-      notes: "Ingreso esperado calculado desde el calculador de cuota.",
-      active: true,
-      source: "fee-calculator",
-      scenario: "real",
-    }));
-}
-
-export function buildFeeCalculatorOperatingCostCashFlowTransactions({
-  costs,
-  actuals,
-  sourcePeriods,
-  targetPeriods,
-}: {
-  costs: FeeCalculatorCost[];
-  actuals: FeeCalculatorActual[];
-  sourcePeriods: string[];
-  targetPeriods: Set<string>;
-}): CashFlowTransactionRecord[] {
-  return sourcePeriods
-    .flatMap((sourcePeriod) =>
-      costs
-        .filter((cost) => isCostActiveForPeriod(cost, sourcePeriod))
-        .flatMap((cost) => {
-          const autoActualKind = getAutoActualCostKind(cost);
-
-          if (autoActualKind !== "court" && autoActualKind !== "coach") {
-            return [];
-          }
-
-          const actualUnits = findActualUnitsForCost(cost, costs, actuals, sourcePeriod);
-
-          if (typeof actualUnits !== "number" || actualUnits <= 0) {
-            return [];
-          }
-
-          const paymentPeriod =
-            autoActualKind === "coach"
-              ? addMonthsToPeriod(sourcePeriod, 1)
-              : sourcePeriod;
-
-          if (!targetPeriods.has(paymentPeriod)) {
-            return [];
-          }
-
-          const amount =
-            findActualAmountForCost(cost, costs, actuals, sourcePeriod) ??
-            cost.amount * actualUnits;
-
-          if (amount <= 0) {
-            return [];
-          }
-
-          const concept = autoActualKind === "coach" ? "Horas DT reales" : "Cancha real";
-          const unitLabel = autoActualKind === "coach" ? "horas" : "canchas";
-          const paymentRule =
-            autoActualKind === "coach"
-              ? "Pago a mes vencido."
-              : "Pago en el mes del partido.";
-
-          return {
-            id: `fee-calculator-operating-${autoActualKind}-${cost.id}-${sourcePeriod}`,
-            date: `${paymentPeriod}-01`,
-            period: paymentPeriod,
-            type: "expense",
-            concept,
-            amount,
-            repeatsMonthly: false,
-            startPeriod: paymentPeriod,
-            endPeriod: paymentPeriod,
-            notes: `${paymentRule} ${formatPeriodLabel(sourcePeriod)}: ${formatInteger(actualUnits)} ${unitLabel}. Monto real: ${formatCurrency(amount)}.`,
-            active: true,
-            source: "fee-calculator",
-            scenario: "real",
-          } satisfies CashFlowTransactionRecord;
-        }),
-    )
-    .sort((left, right) => {
-      const dateComparison = (left.date ?? "").localeCompare(right.date ?? "");
-
-      return dateComparison || left.concept.localeCompare(right.concept, "es");
-    });
-}
-
-function getCashFlowProjectionPeriods(period: string) {
-  return Array.from(new Set([...getLastPeriods(12), period])).sort();
-}
-
-function getCashFlowChartPeriods(period: string) {
-  return Array.from(
-    new Set([...getCashFlowProjectionPeriods(period), ...getYearPeriods(period)]),
-  ).sort();
-}
-
-export function getCashFlowLedgerPeriods(period: string) {
-  const chartPeriods = getCashFlowChartPeriods(period);
-  const firstChartPeriod = chartPeriods[0] ?? period;
-  const historyEndPeriod = getPreviousPeriod(firstChartPeriod);
-  const historyStartPeriod = addMonthsToPeriod(firstChartPeriod, -12);
-  const historyPeriods =
-    historyStartPeriod <= historyEndPeriod
-      ? getPeriodsBetween(historyStartPeriod, historyEndPeriod)
-      : [];
-
-  return Array.from(new Set([...historyPeriods, ...chartPeriods])).sort();
-}
-
-function getYearPeriods(period: string) {
-  const [year] = period.split("-");
-
-  return Array.from({ length: 12 }, (_, index) => {
-    return `${year}-${String(index + 1).padStart(2, "0")}`;
-  });
-}
-
-function getPeriodsBetween(startPeriod: string, endPeriod: string) {
-  const periods: string[] = [];
-  let current = startPeriod;
-
-  while (current <= endPeriod && periods.length < 120) {
-    periods.push(current);
-    current = addMonthsToPeriod(current, 1);
-  }
-
-  return periods;
-}
-
-export function addMonthsToPeriod(period: string, monthsToAdd: number) {
-  const [year, month] = period.split("-").map(Number);
-  const date = new Date(year, month - 1 + monthsToAdd, 1);
-
-  return getCurrentPeriod(date);
-}
-
-function getCashFlowDateForPeriod(date: string | undefined, period: string) {
-  if (!date) {
-    return `${period}-01`;
-  }
-
-  const day = Number(date.slice(8, 10)) || 1;
-  const [year, month] = period.split("-").map(Number);
-  const lastDay = new Date(year, month, 0).getDate();
-
-  return `${period}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
-}
-
-function sumCashFlow(
-  transactions: CashFlowTransactionRecord[],
-  type: CashFlowTransactionType,
-) {
-  return transactions
-    .filter((transaction) => transaction.type === type)
-    .reduce((total, transaction) => total + transaction.amount, 0);
-}
-
-function isPlayerPaidExpenseTransaction(transaction: Pick<CashFlowTransaction, "id">) {
-  return transaction.id.startsWith("player-expense-");
-}
-
 export function buildFallbackDashboardData({
   period,
   status,
@@ -4862,13 +2345,6 @@ export function buildPlayerFromFees(
   };
 }
 
-export function playerMatchesLookup(player: PlayerRecord, lookupKeys: Set<string>) {
-  return lookupSetsIntersect(
-    buildPlayerLookupKeys(player.id, player.name, player.email, player.phone),
-    lookupKeys,
-  );
-}
-
 export function buildPlayerProfile(
   player: PlayerRecord,
   fees: FeeRecord[],
@@ -5122,180 +2598,6 @@ function isPlayerActiveInPeriod(player: PlayerRecord, period: string) {
   }
 
   return !isDroppedPlayer(player);
-}
-
-function rowsToRecords(rows: unknown[][]): SheetRecord[] {
-  if (rows.length === 0) {
-    return [];
-  }
-
-  const [headerRow = [], ...dataRows] = rows;
-  const headers = headerRow.map((header) => normalizeHeader(String(header)));
-
-  return dataRows
-    .filter((row) => row.some((cell) => String(cell ?? "").trim().length > 0))
-    .map((row) =>
-      headers.reduce<SheetRecord>((record, header, index) => {
-        if (header) {
-          record[header] = String(row[index] ?? "").trim();
-        }
-
-        return record;
-      }, {}),
-    );
-}
-
-function normalizeHeader(header: string) {
-  return header
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_|_$/g, "");
-}
-
-function pick(record: SheetRecord, keys: string[]) {
-  for (const key of keys) {
-    if (record[key]) {
-      return record[key];
-    }
-  }
-
-  return "";
-}
-
-function pickNumber(record: SheetRecord, keys: string[]) {
-  const value = pick(record, keys);
-
-  if (!value) {
-    return undefined;
-  }
-
-  const parsed = Number(value.replace(",", "."));
-
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function normalizeText(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toLowerCase();
-}
-
-export function normalizeClubPlayerName(value: string) {
-  return normalizeText(value).replace(/\s+/g, " ");
-}
-
-export function createClubPlayerId(name: string) {
-  const normalized = normalizeClubPlayerName(name);
-
-  if (!normalized) {
-    return "";
-  }
-
-  return normalizeHeader(normalized).replace(/_/g, "-");
-}
-
-export function buildPlayerLookupKeys(...values: Array<string | undefined | null>) {
-  const keys = new Set<string>();
-
-  for (const value of values) {
-    addPlayerLookupKeys(keys, value);
-  }
-
-  return keys;
-}
-
-function addPlayerLookupKeys(keys: Set<string>, value?: string | null) {
-  const rawValue = String(value ?? "").trim();
-
-  if (!rawValue) {
-    return;
-  }
-
-  addPlayerLookupKeyVariants(keys, rawValue);
-
-  try {
-    const decodedValue = decodeURIComponent(rawValue);
-
-    if (decodedValue !== rawValue) {
-      addPlayerLookupKeyVariants(keys, decodedValue);
-    }
-  } catch {
-    // The value can already be a plain ID instead of a URL-encoded segment.
-  }
-}
-
-function addPlayerLookupKeyVariants(keys: Set<string>, value: string) {
-  const trimmedValue = value.trim();
-  const normalizedName = normalizeClubPlayerName(trimmedValue);
-  const headerKey = normalizeHeader(trimmedValue);
-
-  for (const key of [
-    trimmedValue,
-    trimmedValue.toLowerCase(),
-    trimmedValue.replace(/_/g, "-"),
-    trimmedValue.replace(/-/g, "_"),
-    normalizedName,
-    normalizeHeader(normalizedName),
-    createClubPlayerId(normalizedName),
-    headerKey,
-    headerKey.replace(/_/g, "-"),
-  ]) {
-    if (key) {
-      keys.add(key);
-    }
-  }
-}
-
-export function lookupSetsIntersect(first: Set<string>, second: Set<string>) {
-  for (const key of first) {
-    if (second.has(key)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-function createUniqueClubPlayerId(baseId: string, seenIds: Set<string>) {
-  let id = baseId;
-  let suffix = 2;
-
-  while (seenIds.has(id)) {
-    id = `${baseId}-${suffix}`;
-    suffix += 1;
-  }
-
-  seenIds.add(id);
-  return id;
-}
-
-function normalizeClubPhone(value: string) {
-  const digits = value.replace(/\D/g, "");
-
-  if (!digits) {
-    return "-";
-  }
-
-  if (digits.startsWith("549") || digits.startsWith("54")) {
-    return digits;
-  }
-
-  const withoutLeadingZero = digits.replace(/^0+/, "");
-
-  if (withoutLeadingZero.startsWith("11") && withoutLeadingZero.length === 10) {
-    return `549${withoutLeadingZero}`;
-  }
-
-  if (withoutLeadingZero.length === 8) {
-    return `54911${withoutLeadingZero}`;
-  }
-
-  return withoutLeadingZero;
 }
 
 function normalizeFeeCalculatorCostType(value: string): FeeCalculatorCostType {
@@ -5646,21 +2948,6 @@ function splitPlayerNames(value: string) {
     .filter(Boolean);
 }
 
-export function uniquePlayerNames(players: string[]) {
-  const seen = new Set<string>();
-
-  return players.filter((player) => {
-    const key = normalizeClubPlayerName(player);
-
-    if (!key || seen.has(key)) {
-      return false;
-    }
-
-    seen.add(key);
-    return true;
-  });
-}
-
 function parseAssignedPlayerIds(value: string) {
   const normalized = normalizeText(value);
 
@@ -5721,597 +3008,6 @@ function parsePercentValue(value: string) {
   }
 
   return parseMoney(value.replace("%", ""));
-}
-
-function calculateAppBaseQuotaForPeriod(
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-) {
-  const previousPeriod = getPreviousPeriod(period);
-  const plannedQuota = calculateBaseQuotaForPeriod(costs, actuals, period, "forecast");
-  const previousPlannedQuota = calculateBaseQuotaForPeriod(
-    costs,
-    actuals,
-    previousPeriod,
-    "forecast",
-  );
-  const previousActualQuota = calculateBaseQuotaForPeriod(
-    costs,
-    actuals,
-    previousPeriod,
-    "actual",
-  );
-
-  return Math.max(plannedQuota + previousActualQuota - previousPlannedQuota, 0);
-}
-
-function calculatePlayerAppBaseQuotaForPeriod(
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-  player: PlayerRecord,
-) {
-  const previousPeriod = getPreviousPeriod(period);
-  const plannedQuota = calculatePlayerBaseQuotaForPeriod(
-    costs,
-    actuals,
-    period,
-    "forecast",
-    player,
-  );
-  const previousPlannedQuota = calculatePlayerBaseQuotaForPeriod(
-    costs,
-    actuals,
-    previousPeriod,
-    "forecast",
-    player,
-  );
-  const previousActualQuota = calculatePlayerBaseQuotaForPeriod(
-    costs,
-    actuals,
-    previousPeriod,
-    "actual",
-    player,
-  );
-
-  return Math.max(plannedQuota + previousActualQuota - previousPlannedQuota, 0);
-}
-
-function buildFeeCalculatorAdjustments(
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-): FeeCalculatorAdjustment[] {
-  return costs
-    .filter((cost) => isCostActiveForPeriod(cost, period))
-    .map((cost) => {
-      const actualUnits = findActualUnitsForCost(cost, costs, actuals, period);
-
-      if (typeof actualUnits !== "number") {
-        return null;
-      }
-
-      const splitBetween = getCostSplitBetween(cost);
-      const forecastUnits = cost.forecastUnits;
-      const unitDifference = actualUnits - forecastUnits;
-      const forecastAmount = cost.amount * forecastUnits;
-      const actualAmount =
-        findActualAmountForCost(cost, costs, actuals, period) ??
-        cost.amount * actualUnits;
-      const forecastShare = forecastAmount / splitBetween;
-      const actualShare = actualAmount / splitBetween;
-      const variance = actualShare - forecastShare;
-
-      if (Math.abs(variance) < 0.01) {
-        return null;
-      }
-
-      return {
-        id: `adjustment-${cost.id}-${period}`,
-        name: getAdjustmentName(cost),
-        sourceCostId: cost.id,
-        sourceCostName: cost.name,
-        type: cost.type,
-        period,
-        forecastUnits,
-        actualUnits,
-        unitDifference,
-        unitAmount: cost.amount,
-        forecastAmount,
-        actualAmount,
-        splitBetween,
-        forecastShare,
-        actualShare,
-        variance,
-      } satisfies FeeCalculatorAdjustment;
-    })
-    .filter((adjustment): adjustment is FeeCalculatorAdjustment => Boolean(adjustment))
-    .sort((left, right) => left.name.localeCompare(right.name, "es"));
-}
-
-function getFeeCalculatorQuotaDefinition({
-  activeCosts,
-  actuals,
-  currentPeriod,
-  effectiveActuals,
-  previousPeriod,
-  previousPeriodMatches,
-}: {
-  activeCosts: FeeCalculatorCost[];
-  actuals: FeeCalculatorActual[];
-  currentPeriod: string;
-  effectiveActuals: FeeCalculatorActual[];
-  previousPeriod: string;
-  previousPeriodMatches: MatchRecord[];
-}): { status: "defined" | "undefined"; reasons: string[] } {
-  const reasons: string[] = [];
-  const currentCosts = activeCosts.filter((cost) =>
-    isCostActiveForPeriod(cost, currentPeriod),
-  );
-
-  if (currentCosts.length === 0) {
-    reasons.push("Faltan gastos definidos para este mes.");
-  }
-
-  const previousCosts = activeCosts.filter((cost) =>
-    isCostActiveForPeriod(cost, previousPeriod),
-  );
-
-  if (previousCosts.length === 0) {
-    return {
-      status: reasons.length > 0 ? "undefined" : "defined",
-      reasons,
-    };
-  }
-
-  const requiredActualKinds = [
-    { kind: "court" as const, label: "cancha" },
-    { kind: "coach" as const, label: "DT" },
-  ];
-
-  for (const required of requiredActualKinds) {
-    const cost = previousCosts.find(
-      (candidate) => getAutoActualCostKind(candidate) === required.kind,
-    );
-
-    if (!cost) {
-      reasons.push(`Falta el costo de ${required.label} del mes anterior.`);
-      continue;
-    }
-
-    const explicitActual = findActualForCost(cost, activeCosts, actuals, previousPeriod);
-    const effectiveActual = findActualForCost(
-      cost,
-      activeCosts,
-      effectiveActuals,
-      previousPeriod,
-    );
-    const canUseInferredActual = previousPeriodMatches.length > 0 && effectiveActual;
-
-    if (!explicitActual && !canUseInferredActual) {
-      reasons.push(`Falta cargar el ajuste real de ${required.label}.`);
-    }
-  }
-
-  return {
-    status: reasons.length > 0 ? "undefined" : "defined",
-    reasons,
-  };
-}
-
-function calculateBaseQuotaForPeriod(
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-  mode: "forecast" | "actual",
-) {
-  return costs
-    .filter((cost) => cost.type !== "custom" && isCostActiveForPeriod(cost, period))
-    .reduce(
-      (total, cost) => total + calculateCostShare(cost, costs, actuals, period, mode),
-      0,
-    );
-}
-
-function calculateCostShare(
-  cost: FeeCalculatorCost,
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-  mode: "forecast" | "actual",
-) {
-  const actualUnits = findActualUnitsForCost(cost, costs, actuals, period);
-  const units =
-    mode === "actual" && typeof actualUnits === "number"
-      ? actualUnits
-      : cost.forecastUnits;
-  const total =
-    mode === "actual" && typeof actualUnits === "number"
-      ? (findActualAmountForCost(cost, costs, actuals, period) ?? cost.amount * units)
-      : cost.amount * units;
-
-  return total / getCostSplitBetween(cost);
-}
-
-function calculatePlayerCostVarianceForPeriod(
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-  player: PlayerRecord,
-  kind: "base" | "additional" = "base",
-) {
-  return costs
-    .filter(
-      (cost) =>
-        (kind === "additional" ? cost.type === "custom" : cost.type !== "custom") &&
-        isCostActiveForPeriod(cost, period),
-    )
-    .reduce((total, cost) => {
-      const actualUnits = findActualUnitsForCost(cost, costs, actuals, period);
-
-      if (typeof actualUnits !== "number") {
-        return total;
-      }
-
-      const actualShare = calculatePlayerCostShare(
-        cost,
-        costs,
-        actuals,
-        period,
-        "actual",
-        player,
-      );
-      const forecastShare = calculatePlayerCostShare(
-        cost,
-        costs,
-        actuals,
-        period,
-        "forecast",
-        player,
-      );
-
-      return total + actualShare - forecastShare;
-    }, 0);
-}
-
-function calculatePlayerAdditionalQuotaForPeriod(
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-  player: PlayerRecord,
-  skipPreviousPeriodEffects = false,
-) {
-  const planned = costs
-    .filter((cost) => cost.type === "custom" && isCostActiveForPeriod(cost, period))
-    .reduce(
-      (total, cost) =>
-        total +
-        calculatePlayerCostShare(cost, costs, actuals, period, "forecast", player),
-      0,
-    );
-  const variance = skipPreviousPeriodEffects
-    ? 0
-    : calculatePlayerCostVarianceForPeriod(
-        costs,
-        actuals,
-        getPreviousPeriod(period),
-        player,
-        "additional",
-      );
-  return planned + variance;
-}
-
-function calculatePlayerBaseQuotaForPeriod(
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-  mode: "forecast" | "actual",
-  player: PlayerRecord,
-) {
-  return costs
-    .filter((cost) => cost.type !== "custom" && isCostActiveForPeriod(cost, period))
-    .reduce(
-      (total, cost) =>
-        total + calculatePlayerCostShare(cost, costs, actuals, period, mode, player),
-      0,
-    );
-}
-
-export function calculatePlayerCostShare(
-  cost: FeeCalculatorCost,
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-  mode: "forecast" | "actual",
-  player: PlayerRecord,
-) {
-  if (!isCostAssignedToPlayer(cost, player)) {
-    return 0;
-  }
-
-  const actualUnits = findActualUnitsForCost(cost, costs, actuals, period);
-  const units =
-    mode === "actual" && typeof actualUnits === "number"
-      ? actualUnits
-      : cost.forecastUnits;
-  const total =
-    mode === "actual" && typeof actualUnits === "number"
-      ? (findActualAmountForCost(cost, costs, actuals, period) ?? cost.amount * units)
-      : cost.amount * units;
-
-  return total / getCostSplitBetween(cost);
-}
-
-function getCostSplitBetween(cost: FeeCalculatorCost) {
-  return Math.max(cost.splitBetween, 1);
-}
-
-function isCostAssignedToPlayer(cost: FeeCalculatorCost, player: PlayerRecord) {
-  if (cost.assignedPlayerIds.length === 0) {
-    return true;
-  }
-
-  const lookupKeys = buildPlayerLookupKeys(
-    player.id,
-    player.name,
-    player.email,
-    player.phone,
-  );
-
-  return cost.assignedPlayerIds.some((assignedPlayerId) =>
-    lookupSetsIntersect(lookupKeys, buildPlayerLookupKeys(assignedPlayerId)),
-  );
-}
-
-function getActivePlayersForPeriod(
-  players: PlayerRecord[],
-  playerStatuses: FeeCalculatorPlayerStatusRecord[],
-  period: string,
-) {
-  const playerStatusMap = buildFeeCalculatorPlayerStatusMap(playerStatuses, period);
-
-  return players.filter(
-    (player) =>
-      mapPlayerToFeeCalculatorPlayer(player, playerStatusMap).status === "active",
-  );
-}
-
-function wasPlayerInactiveForPeriod(
-  player: PlayerRecord,
-  playerStatuses: FeeCalculatorPlayerStatusRecord[],
-  period: string,
-) {
-  const playerStatusMap = buildFeeCalculatorPlayerStatusMap(playerStatuses, period);
-
-  return mapPlayerToFeeCalculatorPlayer(player, playerStatusMap).status === "inactive";
-}
-
-export function mergeInferredFeeCalculatorActuals(
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  matches: MatchRecord[],
-  period: string,
-  requireActiveInPeriod = true,
-) {
-  const merged = [...actuals];
-
-  costs.forEach((cost) => {
-    if (requireActiveInPeriod && !isCostActiveForPeriod(cost, period)) {
-      return;
-    }
-
-    const existingIndex = merged.findIndex(
-      (actual) => actual.costId === cost.id && actual.period === period,
-    );
-    const existingActual = existingIndex >= 0 ? merged[existingIndex] : undefined;
-
-    const inferredUnits = inferActualUnitsForCost(cost, matches, period);
-
-    if (typeof inferredUnits !== "number") {
-      return;
-    }
-
-    if (existingActual && !isInferredFeeCalculatorActual(existingActual)) {
-      return;
-    }
-
-    const autoActualKind = getAutoActualCostKind(cost);
-    const inferredActual = {
-      id: `auto-${cost.id}-${period}`,
-      costId: cost.id,
-      period,
-      actualUnits: inferredUnits,
-      actualAmount: cost.amount * inferredUnits,
-      notes:
-        autoActualKind === "coach"
-          ? "Autocalculado desde Asistió joaco? x 3 horas."
-          : "Autocalculado desde partidos Local.",
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (existingIndex >= 0) {
-      merged[existingIndex] = inferredActual;
-    } else {
-      merged.push(inferredActual);
-    }
-  });
-
-  return merged;
-}
-
-function isInferredFeeCalculatorActual(actual: FeeCalculatorActual) {
-  const normalizedNotes = normalizeText(actual.notes);
-
-  return (
-    actual.id.startsWith("auto-") ||
-    normalizedNotes.includes("autocalculado") ||
-    normalizedNotes.includes("partidos local") ||
-    normalizedNotes.includes("asistio joaco")
-  );
-}
-
-function findActualUnitsForCost(
-  cost: FeeCalculatorCost,
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-) {
-  return findActualForCost(cost, costs, actuals, period)?.actualUnits;
-}
-
-function findActualAmountForCost(
-  cost: FeeCalculatorCost,
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-) {
-  const actual = findActualForCost(cost, costs, actuals, period);
-
-  if (!actual) {
-    return undefined;
-  }
-
-  if (typeof actual.actualAmount === "number" && Number.isFinite(actual.actualAmount)) {
-    return Math.max(actual.actualAmount, 0);
-  }
-
-  return cost.amount * actual.actualUnits;
-}
-
-function findActualForCost(
-  cost: FeeCalculatorCost,
-  costs: FeeCalculatorCost[],
-  actuals: FeeCalculatorActual[],
-  period: string,
-) {
-  const exactActual = actuals.find(
-    (actual) => actual.costId === cost.id && actual.period === period,
-  );
-
-  if (exactActual) {
-    return exactActual;
-  }
-
-  if (!getAutoActualCostKind(cost)) {
-    return undefined;
-  }
-
-  return actuals.find((actual) => {
-    if (actual.period !== period || actual.costId === cost.id) {
-      return false;
-    }
-
-    const actualCost = costs.find((candidate) => candidate.id === actual.costId);
-
-    return isCompatibleAutoActualCost(cost, actualCost);
-  });
-}
-
-function isCompatibleAutoActualCost(
-  cost: FeeCalculatorCost,
-  actualCost: FeeCalculatorCost | undefined,
-) {
-  if (!actualCost) {
-    return false;
-  }
-
-  return (
-    getAutoActualCostKind(actualCost) === getAutoActualCostKind(cost) &&
-    normalizeText(actualCost.name) === normalizeText(cost.name)
-  );
-}
-
-function inferActualUnitsForCost(
-  cost: FeeCalculatorCost,
-  matches: MatchRecord[],
-  period: string,
-) {
-  const periodMatches = matches.filter((match) => match.period === period);
-
-  const autoActualKind = getAutoActualCostKind(cost);
-
-  if (autoActualKind === "court") {
-    return periodMatches.filter(isLocalMatch).length;
-  }
-
-  if (autoActualKind === "coach") {
-    return periodMatches.filter((match) => match.coachAttended).length * 3;
-  }
-
-  return undefined;
-}
-
-function getAutoActualCostKind(cost: FeeCalculatorCost): "court" | "coach" | undefined {
-  if (cost.type === "court" || cost.type === "coach") {
-    return cost.type;
-  }
-
-  const normalizedName = normalizeText(cost.name);
-  const normalizedKey = normalizeHeader(cost.name);
-
-  if (/\bcancha(s)?\b/.test(normalizedName) || normalizedKey.includes("cancha")) {
-    return "court";
-  }
-
-  if (
-    normalizedName.includes("director tecnico") ||
-    normalizedName.includes("joaco") ||
-    /\b(dt|tecnico|entrenador)\b/.test(normalizedName) ||
-    /(^|_)(dt|tecnico|entrenador)(_|$)/.test(normalizedKey)
-  ) {
-    return "coach";
-  }
-
-  return undefined;
-}
-
-function getAdjustmentName(cost: FeeCalculatorCost) {
-  const autoActualKind = getAutoActualCostKind(cost);
-
-  if (autoActualKind === "court") {
-    return "Ajuste cancha real";
-  }
-
-  if (autoActualKind === "coach") {
-    return "Ajuste horas DT";
-  }
-
-  return `Ajuste ${cost.name}`;
-}
-
-function isLocalMatch(match: MatchRecord) {
-  return normalizeText(match.venue) === "local";
-}
-
-export function isCostActiveForPeriod(cost: FeeCalculatorCost, period: string) {
-  if (!cost.active) {
-    return false;
-  }
-
-  return period === cost.startPeriod;
-}
-
-export function getPreviousPeriod(period: string) {
-  const [year, month] = period.split("-").map(Number);
-  const date = new Date(year, month - 2, 1);
-
-  return getCurrentPeriod(date);
-}
-
-function buildPeriodRange(startPeriod: string, endPeriod: string) {
-  const [startYear, startMonth] = startPeriod.split("-").map(Number);
-  const [endYear, endMonth] = endPeriod.split("-").map(Number);
-  const cursor = new Date(startYear, startMonth - 1, 1);
-  const end = new Date(endYear, endMonth - 1, 1);
-  const periods: string[] = [];
-
-  while (cursor <= end && periods.length < 240) {
-    periods.push(getCurrentPeriod(cursor));
-    cursor.setMonth(cursor.getMonth() + 1);
-  }
-
-  return periods.length > 0 ? periods : [endPeriod];
 }
 
 function monthNameToNumber(value: string) {
@@ -6402,24 +3098,6 @@ function normalizeFeeStatus(
   return "pending";
 }
 
-function normalizePlayerDirectoryStatus(
-  value: string,
-  leftAt?: string,
-): PlayerDirectoryStatus {
-  const status = normalizeText(value);
-
-  if (
-    leftAt ||
-    ["baja", "dado de baja", "dado_de_baja", "inactivo", "inactive", "deleted"].includes(
-      status,
-    )
-  ) {
-    return "inactive";
-  }
-
-  return "active";
-}
-
 function normalizeCashFlowType(value: string, amount: number): CashFlowTransactionType {
   const type = normalizeText(value);
 
@@ -6469,95 +3147,10 @@ function normalizeCashFlowScenario(value: string): CashFlowScenario {
   return "real";
 }
 
-function parseMoney(value: string) {
-  if (!value) {
-    return 0;
-  }
-
-  const raw = String(value)
-    .replace(/\s/g, "")
-    .replace(/[^\d,.-]/g, "");
-
-  if (!raw) {
-    return 0;
-  }
-
-  const sign = raw.includes("-") ? -1 : 1;
-  const unsigned = raw.replace(/-/g, "");
-  const commaIndex = unsigned.lastIndexOf(",");
-  const dotIndex = unsigned.lastIndexOf(".");
-  const normalized =
-    commaIndex >= 0 && dotIndex >= 0
-      ? normalizeMixedMoneySeparators(unsigned, commaIndex > dotIndex ? "," : ".")
-      : normalizeSingleMoneySeparator(unsigned);
-  const parsed = Number(normalized);
-
-  return Number.isFinite(parsed) ? parsed * sign : 0;
-}
-
-function normalizeMixedMoneySeparators(value: string, decimalSeparator: "," | ".") {
-  const thousandsSeparator = decimalSeparator === "," ? "." : ",";
-
-  return value
-    .replace(new RegExp(`\\${thousandsSeparator}`, "g"), "")
-    .replace(decimalSeparator, ".");
-}
-
-function normalizeSingleMoneySeparator(value: string) {
-  const separator = value.includes(",") ? "," : value.includes(".") ? "." : "";
-
-  if (!separator) {
-    return value;
-  }
-
-  const parts = value.split(separator);
-  const lastPart = parts.at(-1) ?? "";
-
-  if (parts.length > 2) {
-    const hasDecimalPart = lastPart.length > 0 && lastPart.length !== 3;
-
-    if (!hasDecimalPart) {
-      return parts.join("");
-    }
-
-    return `${parts.slice(0, -1).join("")}.${lastPart}`;
-  }
-
-  const [integerPart = "", decimalPart = ""] = parts;
-  const isThousandsSeparator =
-    decimalPart.length === 3 && integerPart.length > 0 && integerPart !== "0";
-
-  if (isThousandsSeparator) {
-    return `${integerPart}${decimalPart}`;
-  }
-
-  return `${integerPart}.${decimalPart}`;
-}
-
 function parseNumericValue(value: string) {
   const parsed = Number(String(value || "").replace(",", "."));
 
   return Number.isFinite(parsed) ? parsed : 0;
-}
-
-function parseDate(value: string) {
-  if (!value) {
-    return undefined;
-  }
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return value;
-  }
-
-  const [day, month, year] = value.split(/[/-]/);
-
-  if (day && month && year) {
-    return `${year.padStart(4, "20")}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
-  }
-
-  const parsed = new Date(value);
-
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString().slice(0, 10);
 }
 
 function normalizePeriod(value: string) {
@@ -6646,10 +3239,6 @@ function normalizeYear(value: string) {
   return value.length === 2 ? `20${value}` : value;
 }
 
-export function getCurrentPeriod(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-}
-
 function getPeriodFromDate(value?: string) {
   if (!value) {
     return undefined;
@@ -6666,32 +3255,10 @@ function getPeriodFromDate(value?: string) {
   return Number.isNaN(date.getTime()) ? undefined : getCurrentPeriod(date);
 }
 
-function getLastPeriods(count: number) {
-  const now = new Date();
-
-  return Array.from({ length: count }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - (count - 1 - index), 1);
-    return getCurrentPeriod(date);
-  });
-}
-
 function getLastYears(count: number) {
   const currentYear = new Date().getFullYear();
 
   return Array.from({ length: count }, (_, index) => currentYear - (count - 1 - index));
-}
-
-function formatPeriodLabel(period: string) {
-  const [year, month] = period.split("-");
-  const date = new Date(Number(year), Number(month) - 1, 1);
-
-  if (Number.isNaN(date.getTime())) {
-    return period;
-  }
-
-  return new Intl.DateTimeFormat("es-AR", {
-    month: "short",
-  }).format(date);
 }
 
 function formatFullMonthLabel(period: string) {
@@ -6718,24 +3285,10 @@ export function formatClubFormTimestamp(date: Date) {
   return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
 }
 
-function formatInteger(value: number) {
-  return new Intl.NumberFormat("es-AR", {
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 function formatPercent(value: number) {
   return new Intl.NumberFormat("es-AR", {
     maximumFractionDigits: 1,
     style: "percent",
-  }).format(value);
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    maximumFractionDigits: 0,
   }).format(value);
 }
 
@@ -6751,22 +3304,6 @@ function formatDate(value: string) {
     month: "short",
     year: "numeric",
   }).format(date);
-}
-
-function parseDateTime(value: string) {
-  if (!value) {
-    return undefined;
-  }
-
-  const parsed = new Date(value);
-
-  if (!Number.isNaN(parsed.getTime())) {
-    return parsed.toISOString();
-  }
-
-  const parsedDate = parseDate(value);
-
-  return parsedDate ? `${parsedDate}T00:00:00.000Z` : undefined;
 }
 
 function normalizePaymentProvider(value: string): PaymentProvider {
@@ -6886,18 +3423,6 @@ export function assertValidPeriod(period: string) {
 
 export function getTodayIsoDate() {
   return new Date().toISOString().slice(0, 10);
-}
-
-function getArgentinaTodayIsoDate() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    day: "2-digit",
-    month: "2-digit",
-    timeZone: "America/Argentina/Buenos_Aires",
-    year: "numeric",
-  }).formatToParts(new Date());
-  const values = new Map(parts.map((part) => [part.type, part.value]));
-
-  return `${values.get("year")}-${values.get("month")}-${values.get("day")}`;
 }
 
 export function createId(prefix: string) {
@@ -7056,30 +3581,6 @@ export function mapRowsToFundraisingBenefits(
       number
     >,
   }));
-}
-
-export const matchStorageHeaders = [
-  "id",
-  "fecha",
-  "rival",
-  "competencia",
-  "jugadores",
-  "sede",
-  "dt",
-  "marca_temporal",
-];
-
-export function buildMatchStorageRow(match: AttendanceMatch) {
-  return [
-    match.id,
-    match.date,
-    match.rival,
-    match.sourceType ?? "",
-    match.players.join("\n"),
-    match.venue,
-    match.coachAttended ? "si" : "no",
-    match.loadedAt,
-  ];
 }
 
 export const matchesCodec = {

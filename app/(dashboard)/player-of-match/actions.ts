@@ -1,5 +1,6 @@
 "use server";
 
+import { logServerError } from "@/lib/log-server-error";
 import { revalidatePath } from "next/cache";
 
 import { hasPermission } from "@/lib/auth/roles";
@@ -109,7 +110,7 @@ export async function updatePlayerOfMatchMatch(
     await sendOpenPlayerOfMatchNotifications({
       actor: userToAuditActor(user),
       trigger: "match-update",
-    }).catch(() => undefined);
+    }).catch((error) => logServerError("mvp.notification_failed", error));
     revalidatePath("/player-of-match");
 
     return {

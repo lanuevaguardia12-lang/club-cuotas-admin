@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  formatCurrency,
+  formatSignedCurrency,
+  formatPeriod,
+} from "@/lib/fee-calculator/format";
 import { useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -320,28 +325,4 @@ function formatCompactCurrency(value: number) {
   }
 
   return `$${value}`;
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
-function formatSignedCurrency(value: number) {
-  const sign = value > 0 ? "+" : "";
-
-  return `${sign}${formatCurrency(value)}`;
-}
-
-function formatPeriod(period: string) {
-  const [year, month] = period.split("-").map(Number);
-  const date = new Date(year, month - 1, 1);
-
-  return new Intl.DateTimeFormat("es-AR", {
-    month: "long",
-    year: "numeric",
-  }).format(date);
 }

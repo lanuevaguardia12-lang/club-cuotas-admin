@@ -1,5 +1,7 @@
 "use server";
 
+import { parseLocalizedNumberInput } from "@/lib/fee-calculator/parse-localized-number-input";
+import { logServerError } from "@/lib/log-server-error";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -9,7 +11,7 @@ import { getDataService } from "@/services/data-service";
 
 const inputSchema = z.object({
   amount: z.preprocess(
-    parseAmount,
+    parseLocalizedNumberInput,
     z.number().positive("El monto debe ser mayor a cero."),
   ),
   concept: z.string().trim().min(2, "Ingresá un concepto.").max(140),
@@ -40,16 +42,14 @@ export async function createPlayerQuotaExpenseAction(input: unknown) {
       },
       { id: user.id, name: user.name },
     );
-    revalidatePath("/gastos");
-    revalidatePath("/cash-flow");
-    revalidatePath("/mi-cuota");
-    revalidatePath("/fee-calculator");
-    revalidatePath("/seguimiento-cuotas");
+    revalidatePlayerExpenseViews();
     return {
       ok: true,
       message: `Gasto «${expense.concept}» registrado en Cash Flow. Se descontará de la próxima cuota de ${expense.playerName}.`,
     };
   } catch (error) {
+    if (!(error instanceof CashFlowInputError))
+      logServerError("cash-flow.player_expense_failed", error);
     return {
       ok: false,
       message:
@@ -85,6 +85,8 @@ export async function updatePlayerQuotaExpenseAction(id: string, input: unknown)
       message: `Gasto «${expense.concept}» actualizado en Cash Flow. Se descontará de la próxima cuota de ${expense.playerName}.`,
     };
   } catch (error) {
+    if (!(error instanceof CashFlowInputError))
+      logServerError("cash-flow.player_expense_failed", error);
     return {
       ok: false,
       message:
@@ -106,7 +108,8 @@ export async function deletePlayerQuotaExpenseAction(id: string) {
     await getDataService().deletePlayerQuotaExpense(id);
     revalidatePlayerExpenseViews();
     return { ok: true, message: "Gasto eliminado correctamente." };
-  } catch {
+  } catch (error) {
+    logServerError("cash-flow.player_expense_failed", error);
     return {
       ok: false,
       message: "No se pudo eliminar el gasto. Revisá la conexión e intentá nuevamente.",
@@ -114,30 +117,15 @@ export async function deletePlayerQuotaExpenseAction(id: string) {
   }
 }
 
+/** Una falla de refresco posterior al guardado no debe inducir al usuario a cargar dos veces el gasto. */
 function revalidatePlayerExpenseViews() {
-  revalidatePath("/gastos");
-  revalidatePath("/cash-flow");
-  revalidatePath("/mi-cuota");
-  revalidatePath("/fee-calculator");
-  revalidatePath("/seguimiento-cuotas");
-}
-
-function parseAmount(value: unknown) {
-  if (typeof value !== "string") return value;
-  const normalized = value.trim().replace(/[^\d,.-]/g, "");
-  if (!normalized) return Number.NaN;
-  const comma = normalized.lastIndexOf(",");
-  const dot = normalized.lastIndexOf(".");
-  if (comma >= 0 && dot >= 0) {
-    return Number(
-      comma > dot
-        ? normalized.replace(/\./g, "").replace(",", ".")
-        : normalized.replace(/,/g, ""),
-    );
+  try {
+    revalidatePath("/gastos");
+    revalidatePath("/cash-flow");
+    revalidatePath("/mi-cuota");
+    revalidatePath("/fee-calculator");
+    revalidatePath("/seguimiento-cuotas");
+  } catch (error) {
+    logServerError("cash-flow.refresh_failed", error);
   }
-  if (comma >= 0) return Number(normalized.replace(",", "."));
-  if (/^\d{1,3}(\.\d{3})+$/.test(normalized)) {
-    return Number(normalized.replace(/\./g, ""));
-  }
-  return Number(normalized);
 }
