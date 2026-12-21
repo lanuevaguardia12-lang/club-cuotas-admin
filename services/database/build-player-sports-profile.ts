@@ -10,7 +10,7 @@ import { canonicalizeMatchRecordsPlayers } from "@/services/database/matches/pla
 import { normalizeClubPlayerName } from "@/services/database/players/identity";
 import type { PlayerRecord } from "@/types/players";
 import type { MatchRecord } from "@/types/match-attendance";
-import type { AccountProfileRecord } from "@/services/database/record-codecs";
+import type { AccountProfileRecord } from "@/services/database/records/accounts/profile";
 export type PlayerSportsSummary = PlayerSportsProfile & {
   attendance?: PlayerAttendanceSummary;
 };

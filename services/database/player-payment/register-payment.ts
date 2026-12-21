@@ -13,7 +13,8 @@ import {
 } from "@/types/player-payment";
 import { FinanceStore } from "@/services/database/finance-store";
 import { type AuthUser } from "@/types/auth";
-import { type FeeRecord, createId } from "@/services/database/record-codecs";
+import type { FeeRecord } from "@/services/database/records/fees/types";
+import { createId } from "@/services/database/records/shared/id";
 import { runPaymentMutation } from "@/services/database/player-payment/payment-transaction";
 
 /** Vuelve a consultar la deuda dentro de la misma transacción que guarda recibo y cuotas. */

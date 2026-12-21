@@ -107,58 +107,23 @@ import type {
   CreatePlayerQuotaExpenseInput,
   PlayerQuotaExpense,
 } from "@/types/player-expenses";
-import {
+import type {
   FeeRecord,
   FeeCalculatorRows,
-  CashFlowTransactionRecord,
-  AccountProfileRecord,
-  FeeCalculatorPlayerStatusRecord,
-  DashboardRecords,
+} from "@/services/database/records/fees/types";
+import type { CashFlowTransactionRecord } from "@/types/dashboard";
+import {
+  type AccountProfileRecord,
+  buildAccountProfileFromInput,
+} from "@/services/database/records/accounts/profile";
+import type { FeeCalculatorPlayerStatusRecord } from "@/types/fee-calculator";
+import {
+  type DashboardRecords,
+  buildDashboardData,
+} from "@/services/database/records/dashboard/build-dashboard";
+import {
   DEFAULT_CACHE_TTL_SECONDS,
   DEFAULT_PAYMENT_CACHE_TTL_SECONDS,
-  HISTORICAL_EXPENSES_TITLE,
-  feeCalculatorCostHeaders,
-  feeCalculatorActualHeaders,
-  feeCalculatorPlayerStatusHeaders,
-  feeRefundPolicyHeaders,
-  mapRowsToPlayers,
-  mapRowsToPlayerDirectoryItems,
-  buildAccountProfileFromInput,
-  mapRowsToFeeCalculatorCosts,
-  mapRowsToFeeCalculatorActuals,
-  mapRowsToMatches,
-  getFixtureOverrideArrayInput,
-  getFixtureOverrideScoreInput,
-  mapClubExpenseRowsToPlayerCredits,
-  buildFeeCalculatorData,
-  buildCoachRecordsData,
-  buildPlayersExport,
-  buildFeesExport,
-  buildIncomeExport,
-  buildCashFlowExport,
-  buildDashboardData,
-  buildFallbackCashFlowData,
-  buildFallbackDashboardData,
-  buildPlayerFromFees,
-  playerMatchesLookup,
-  buildPlayerProfile,
-  buildPlayerMonthMatchSummary,
-  feePlayerCalculationMatchesLookup,
-  feePlayerMatchSummaryMatchesLookup,
-  buildPlayerLookupKeys,
-  lookupSetsIntersect,
-  normalizeFeeCalculatorCostInput,
-  normalizeFeeCalculatorActualInput,
-  normalizeFeeRefundPolicyInput,
-  buildFeeCalculatorCostWritableRow,
-  buildFeeCalculatorActualWritableRow,
-  normalizeFeeCalculatorPlayerStatusInput,
-  buildFeeCalculatorPlayerStatusWritableRow,
-  isCostActiveForPeriod,
-  getCurrentPeriod,
-  normalizeDatabaseError,
-  assertValidPeriod,
-  createId,
   invalidateDashboardCache,
   invalidateAccountCache,
   invalidatePremiumCache,
@@ -166,9 +131,72 @@ import {
   invalidateCashFlowCache,
   invalidatePlayerOfMatchCache,
   invalidateFixtureCache,
+} from "@/services/database/records/shared/cache";
+import {
+  HISTORICAL_EXPENSES_TITLE,
+  mapClubExpenseRowsToPlayerCredits,
+} from "@/services/database/records/fees/expense-credits";
+import {
+  feeCalculatorCostHeaders,
+  mapRowsToFeeCalculatorCosts,
+  buildFeeCalculatorCostWritableRow,
+} from "@/services/database/records/fees/cost-rows";
+import {
+  feeCalculatorActualHeaders,
+  mapRowsToFeeCalculatorActuals,
+  normalizeFeeCalculatorActualInput,
+  buildFeeCalculatorActualWritableRow,
+} from "@/services/database/records/fees/actuals";
+import {
+  feeCalculatorPlayerStatusHeaders,
+  normalizeFeeCalculatorPlayerStatusInput,
+  buildFeeCalculatorPlayerStatusWritableRow,
+} from "@/services/database/records/fees/player-status";
+import {
+  feeRefundPolicyHeaders,
+  normalizeFeeRefundPolicyInput,
+} from "@/services/database/records/fees/refund-policy";
+import {
+  mapRowsToPlayers,
+  mapRowsToPlayerDirectoryItems,
+} from "@/services/database/players/parse-player-rows";
+import { mapRowsToMatches } from "@/services/database/records/matches/parse-rows";
+import {
+  getFixtureOverrideArrayInput,
+  getFixtureOverrideScoreInput,
+} from "@/services/database/records/matches/schedule";
+import { buildFeeCalculatorData } from "@/services/database/fee-calculator/build-calculator-data";
+import { buildCoachRecordsData } from "@/services/database/records/coach/report";
+import { buildPlayersExport } from "@/services/database/records/exports/players";
+import { buildFeesExport } from "@/services/database/records/exports/fees";
+import { buildIncomeExport } from "@/services/database/records/exports/income";
+import { buildCashFlowExport } from "@/services/database/records/exports/cash-flow";
+import { buildFallbackCashFlowData } from "@/services/database/cash-flow/fallback";
+import { buildFallbackDashboardData } from "@/services/database/records/dashboard/fallback";
+import {
+  buildPlayerFromFees,
+  buildPlayerProfile,
+} from "@/services/database/records/players/profile";
+import {
+  playerMatchesLookup,
+  buildPlayerLookupKeys,
+  lookupSetsIntersect,
+} from "@/services/database/players/identity";
+import {
+  buildPlayerMonthMatchSummary,
+  feePlayerCalculationMatchesLookup,
+  feePlayerMatchSummaryMatchesLookup,
+} from "@/services/database/records/players/month-matches";
+import { normalizeFeeCalculatorCostInput } from "@/services/database/records/fees/cost-input";
+import { isCostActiveForPeriod } from "@/services/database/fee-calculator/cost-share";
+import { getCurrentPeriod } from "@/lib/fee-calculator/periods";
+import { normalizeDatabaseError } from "@/services/database/records/shared/database-error";
+import { assertValidPeriod } from "@/services/database/records/shared/periods";
+import { createId } from "@/services/database/records/shared/id";
+import {
   matchStorageHeaders,
   buildMatchStorageRow,
-} from "@/services/database/record-codecs";
+} from "@/services/database/matches/match-rows";
 import { readFinanceCalculationInputs } from "@/services/database/player-payment/read-finance-inputs";
 import { buildPaymentQuote } from "@/services/database/player-payment/build-payment-quote";
 import { buildAccountStatement } from "@/services/database/player-payment/build-account-statement";

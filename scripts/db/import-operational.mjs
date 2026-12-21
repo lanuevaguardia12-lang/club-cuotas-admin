@@ -61,9 +61,7 @@ try {
       }
       const filled = rows.filter((row) => row?.some((value) => String(value).trim()));
       const parsed =
-        codecName === "settings"
-          ? convertSettings(filled)
-          : toRecords(kind, filled);
+        codecName === "settings" ? convertSettings(filled) : toRecords(kind, filled);
       const normalized =
         codecName === "settings"
           ? [{ ...parsed, id: "club" }]

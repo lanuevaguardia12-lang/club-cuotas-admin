@@ -1,5 +1,5 @@
 import { DirectoryStore } from "@/services/database/directory-store";
-import { invalidatePlayersCache } from "@/services/database/record-codecs";
+import { invalidatePlayersCache } from "@/services/database/records/shared/cache";
 import { normalizePlayerInput } from "@/services/database/players/normalize-player-input";
 import type { UpsertPlayerInput } from "@/types/players";
 

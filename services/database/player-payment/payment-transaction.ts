@@ -7,7 +7,7 @@ import {
   invalidatePremiumCache,
   invalidateFeeCalculatorCache,
   invalidateCashFlowCache,
-} from "@/services/database/record-codecs";
+} from "@/services/database/records/shared/cache";
 
 /** El responsable de la transacción exterior invalida las vistas después del commit. */
 export async function runPaymentMutation<T>(work: () => Promise<T>): Promise<T> {

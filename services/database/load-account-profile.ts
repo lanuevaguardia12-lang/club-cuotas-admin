@@ -4,11 +4,11 @@ import type { PlayerSportsSummary } from "@/services/database/build-player-sport
 import { MatchesStore } from "@/services/database/matches-store";
 import {
   buildAccountProfile,
-  buildPlayerAttendanceSummary,
-  canonicalizeMatchRecordsPlayers,
   type AccountProfileRecord,
-  type PlayerRecord,
-} from "@/services/database/record-codecs";
+} from "@/services/database/records/accounts/profile";
+import { buildPlayerAttendanceSummary } from "@/services/database/player-of-match/attendance-summary";
+import { canonicalizeMatchRecordsPlayers } from "@/services/database/matches/player-names";
+import type { PlayerRecord } from "@/types/players";
 
 interface ProfileSources {
   findAccount(id: string, username: string): Promise<AccountProfileRecord | undefined>;

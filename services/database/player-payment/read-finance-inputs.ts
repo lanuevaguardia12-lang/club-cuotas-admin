@@ -2,15 +2,17 @@ import { buildPlayerDirectoryRows } from "@/services/database/players/player-row
 import { PaymentQuoteStore } from "@/services/database/payment-quote-store";
 import { buildFundraisingLedger } from "@/lib/fundraising";
 import { type AuthUser } from "@/types/auth";
+import type { FinanceCalculationInputs } from "@/services/database/records/fees/types";
 import {
-  type FinanceCalculationInputs,
   HISTORICAL_EXPENSES_TITLE,
-  mapRowsToCashFlowTransactions,
   mapClubExpenseRowsToPlayerCredits,
-  financeCodec,
+} from "@/services/database/records/fees/expense-credits";
+import { mapRowsToCashFlowTransactions } from "@/services/database/records/cash-flow/parse-rows";
+import { financeCodec } from "@/services/database/records/finance-codec";
+import {
   matchStorageHeaders,
   buildMatchStorageRow,
-} from "@/services/database/record-codecs";
+} from "@/services/database/matches/match-rows";
 
 /** Lee los datos del cálculo en una única consulta, sin reutilizar deuda entre solicitudes. */
 export async function readFinanceCalculationInputs(

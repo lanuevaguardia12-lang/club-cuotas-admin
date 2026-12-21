@@ -5,7 +5,7 @@ import {
   paymentHeaders,
   mapRowsToPaymentRecords,
   buildPaymentWritableRow,
-} from "@/services/database/record-codecs";
+} from "@/services/database/records/payments/rows";
 
 /** Conserva la identidad del pago externo y actualiza la cuota sólo al confirmarse. */
 export async function saveProviderPayment(

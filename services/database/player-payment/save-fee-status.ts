@@ -1,12 +1,10 @@
 import { FinanceStore } from "@/services/database/finance-store";
 import { type UpdatePlayerFeeStatusInput } from "@/types/dashboard";
-import {
-  type FeeRecord,
-  mapRowsToPlayers,
-  assertValidPeriod,
-  getTodayIsoDate,
-  createId,
-} from "@/services/database/record-codecs";
+import type { FeeRecord } from "@/services/database/records/fees/types";
+import { mapRowsToPlayers } from "@/services/database/players/parse-player-rows";
+import { assertValidPeriod } from "@/services/database/records/shared/periods";
+import { getTodayIsoDate } from "@/services/database/records/shared/dates";
+import { createId } from "@/services/database/records/shared/id";
 
 /** Actualiza una cuota manual o de proveedor sin reemplazar un importe ya registrado. */
 export async function saveFeeStatus(

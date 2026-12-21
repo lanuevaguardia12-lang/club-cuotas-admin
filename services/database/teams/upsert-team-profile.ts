@@ -1,6 +1,6 @@
 import { normalizeTeamProfileKey } from "@/lib/team-profiles";
 import { DirectoryStore } from "@/services/database/directory-store";
-import { invalidateTeamsCache } from "@/services/database/record-codecs";
+import { invalidateTeamsCache } from "@/services/database/records/shared/cache";
 import { normalizeTeamProfileInput } from "@/services/database/teams/normalize-team-input";
 import type { UpsertTeamProfileInput } from "@/types/teams";
 

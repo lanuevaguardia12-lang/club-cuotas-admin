@@ -1,8 +1,6 @@
 import { FinanceStore } from "@/services/database/finance-store";
-import {
-  createId,
-  normalizeCashFlowTransactionInput,
-} from "@/services/database/record-codecs";
+import { createId } from "@/services/database/records/shared/id";
+import { normalizeCashFlowTransactionInput } from "@/services/database/records/cash-flow/normalize-input";
 import type {
   UpsertCashFlowTransactionInput,
   CashFlowTransactionRecord,

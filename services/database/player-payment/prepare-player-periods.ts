@@ -1,9 +1,9 @@
 import { currentPaymentDate } from "@/lib/player-payment";
-import {
-  type FeeRecord,
-  type FinanceCalculationInputs,
-  addMonthsToPeriod,
-} from "@/services/database/record-codecs";
+import type {
+  FeeRecord,
+  FinanceCalculationInputs,
+} from "@/services/database/records/fees/types";
+import { addMonthsToPeriod } from "@/lib/cash-flow/periods";
 import { prepareFeePeriods } from "@/services/database/fee-calculator/build-periods";
 
 /** Comparte el calendario entre deuda e historial y calcula sólo los meses solicitados. */

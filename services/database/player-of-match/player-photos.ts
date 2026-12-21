@@ -1,5 +1,5 @@
 import type { PlayerRecord } from "@/types/players";
-import type { AccountProfileRecord } from "@/services/database/record-codecs";
+import type { AccountProfileRecord } from "@/services/database/records/accounts/profile";
 import {
   normalizeClubPlayerName,
   createClubPlayerId,

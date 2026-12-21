@@ -5,7 +5,7 @@ import {
   loadVotingSources,
   type VotingReaders,
 } from "@/services/database/player-of-match/load-voting-sources";
-import { invalidatePlayerOfMatchCache } from "@/services/database/record-codecs";
+import { invalidatePlayerOfMatchCache } from "@/services/database/records/shared/cache";
 import { prepareVote } from "@/services/database/player-of-match/prepare-vote";
 import type { SubmitPlayerOfMatchVoteInput } from "@/types/player-of-match";
 

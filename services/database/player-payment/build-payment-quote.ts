@@ -1,12 +1,10 @@
 import { moneyCents } from "@/lib/player-payment";
 import { type PlayerPaymentData } from "@/types/player-payment";
 import { type AuthUser } from "@/types/auth";
-import {
-  type FinanceCalculationInputs,
-  mapRowsToPlayerDirectoryItems,
-  createClubPlayerId,
-  isCostActiveForPeriod,
-} from "@/services/database/record-codecs";
+import type { FinanceCalculationInputs } from "@/services/database/records/fees/types";
+import { mapRowsToPlayerDirectoryItems } from "@/services/database/players/parse-player-rows";
+import { createClubPlayerId } from "@/services/database/players/identity";
+import { isCostActiveForPeriod } from "@/services/database/fee-calculator/cost-share";
 import { preparePlayerPeriods } from "@/services/database/player-payment/prepare-player-periods";
 
 /** Resuelve el titular de la deuda sin usar el nombre editable del jugador. */

@@ -1,7 +1,7 @@
 import type { PlayerRecord } from "@/types/players";
 import type { FeeCalculatorCost } from "@/types/fee-calculator";
 import type { FundraisingBenefitApplication } from "@/types/fundraising";
-import { createId } from "@/services/database/record-codecs";
+import { createId } from "@/services/database/records/shared/id";
 import { calculatePlayerCostShare } from "@/services/database/fee-calculator/cost-share";
 import { roundMoney } from "@/lib/fundraising";
 

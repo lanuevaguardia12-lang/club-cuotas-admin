@@ -87,7 +87,10 @@ public/
 services/
   auth/
   DatabaseService.ts
-  database/club-operations.ts
+  database/
+    club-operations.ts
+    record-codecs.ts
+    records/
   IDataService.ts
   data-service.ts
 types/
@@ -97,6 +100,27 @@ utils/
     ci.yml
     vercel.yml
 ```
+
+### Conversión de registros
+
+Los servicios de la app importan directamente desde `services/database/records/`.
+Para cambiar un formato, buscá el módulo del área que lo utiliza.
+
+- `accounts/`, `players/` y `matches/` resuelven perfiles, historial de cuotas y asistencias.
+  El fixture y las votaciones comparten `lib/league/apply-match-override.ts` para respetar
+  el marcador oficial y aplicar cambios de horario y goles.
+- `fees/`, `payments/` y `cash-flow/` separan los formatos de las cuotas, los pagos del
+  proveedor y los movimientos de caja. La importación conserva los registros inactivos.
+- `dashboard/`, `coach/` y `exports/` preparan indicadores, informes del DT y exportaciones.
+  El resumen agrupa las cuotas por jugador en una pasada y conserva el primer registro
+  cuando se repite un período.
+- `shared/` contiene las reglas comunes de fechas, períodos, identificadores y caché.
+  Las escrituras dentro de una transacción difieren la invalidación hasta confirmar.
+  El evento `database.cache_invalidation_failed` identifica un fallo al refrescar la caché.
+
+`services/database/record-codecs.ts` conserva las exportaciones para las herramientas
+de importación y las pruebas. Podés verificar las conversiones con datos simulados
+mediante `node --test tests/record-codecs.test.mjs`.
 
 ## Funcionalidades incluidas
 

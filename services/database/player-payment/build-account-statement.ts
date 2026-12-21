@@ -1,11 +1,11 @@
 import { moneyCents } from "@/lib/player-payment";
 import { type PlayerAccountStatement } from "@/types/player-payment";
+import type { FinanceCalculationInputs } from "@/services/database/records/fees/types";
+import { mapRowsToPlayerDirectoryItems } from "@/services/database/players/parse-player-rows";
 import {
-  type FinanceCalculationInputs,
-  mapRowsToPlayerDirectoryItems,
   buildPlayerLookupKeys,
   lookupSetsIntersect,
-} from "@/services/database/record-codecs";
+} from "@/services/database/players/identity";
 import { preparePlayerPeriods } from "@/services/database/player-payment/prepare-player-periods";
 
 /** Las cuotas pagadas conservan el importe histórico aunque cambie el calculador. */

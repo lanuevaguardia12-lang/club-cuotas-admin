@@ -3,11 +3,11 @@ import { createAttendanceRoster } from "@/services/database/matches/attendance-r
 import type { PlayerDirectoryData } from "@/types/players";
 import { matchAttendanceSchema } from "@/lib/match-attendance";
 import { getAttendanceFixtureRival } from "@/lib/match-registration-form";
+import { createId } from "@/services/database/records/shared/id";
 import {
-  createId,
   formatClubFormTimestamp,
   parseClubDateTime,
-} from "@/services/database/record-codecs";
+} from "@/services/database/records/shared/dates";
 import { invalidateAttendanceCache } from "@/services/database/matches/invalidate-attendance-cache";
 import type {
   AttendanceMatch,

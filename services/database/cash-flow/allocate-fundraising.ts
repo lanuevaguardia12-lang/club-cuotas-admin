@@ -1,9 +1,7 @@
 import { CashFlowInputError } from "@/lib/cash-flow-errors";
 import { splitFundraisingAmount, roundMoney } from "@/lib/fundraising";
-import {
-  mapRowsToPlayers,
-  type normalizeCashFlowTransactionInput,
-} from "@/services/database/record-codecs";
+import { mapRowsToPlayers } from "@/services/database/players/parse-player-rows";
+import { normalizeCashFlowTransactionInput } from "@/services/database/records/cash-flow/normalize-input";
 
 /** Resuelve el reparto contra el padrón dentro de la transacción de guardado. */
 export async function allocateFundraising(

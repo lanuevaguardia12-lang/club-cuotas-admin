@@ -1,7 +1,5 @@
-import {
-  type FinanceCalculationInputs,
-  DEFAULT_CACHE_TTL_SECONDS,
-} from "@/services/database/record-codecs";
+import type { FinanceCalculationInputs } from "@/services/database/records/fees/types";
+import { DEFAULT_CACHE_TTL_SECONDS } from "@/services/database/records/shared/cache";
 import { prepareFeePeriods } from "@/services/database/fee-calculator/build-periods";
 import { mergeInferredFeeCalculatorActuals } from "@/services/database/fee-calculator/infer-actuals";
 import { getPreviousPeriod } from "@/lib/fee-calculator/periods";

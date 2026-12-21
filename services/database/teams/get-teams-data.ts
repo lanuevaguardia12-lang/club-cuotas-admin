@@ -1,9 +1,7 @@
 import { logServerError } from "@/lib/log-server-error";
 import { DirectoryStore } from "@/services/database/directory-store";
-import {
-  DEFAULT_CACHE_TTL_SECONDS,
-  normalizeDatabaseError,
-} from "@/services/database/record-codecs";
+import { DEFAULT_CACHE_TTL_SECONDS } from "@/services/database/records/shared/cache";
+import { normalizeDatabaseError } from "@/services/database/records/shared/database-error";
 import { mapRowsToTeamProfiles } from "@/services/database/teams/parse-team-rows";
 import {
   teamProfileHeaders,

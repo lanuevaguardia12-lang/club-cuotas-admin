@@ -1,10 +1,8 @@
 import { APP_TEAM_NAME } from "@/lib/league-fixture";
 import type { LeagueFixtureMatch } from "@/types/fixture";
-import {
-  createMatchPlayerNameResolver,
-  normalizeClubPlayerName,
-  type PlayerRecord,
-} from "@/services/database/record-codecs";
+import { createMatchPlayerNameResolver } from "@/services/database/matches/player-names";
+import { normalizeClubPlayerName } from "@/services/database/players/identity";
+import type { PlayerRecord } from "@/types/players";
 
 /** The adjusted fixture already expands manual scorers such as “Pérez x2”. */
 export function countPlayerGoals(

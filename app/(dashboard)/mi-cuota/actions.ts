@@ -27,11 +27,7 @@ export async function refreshMyFeeFromFormsAction(): Promise<RefreshMyFeeFromFor
   }
 
   try {
-    unstable_expireTag(
-      "club:dashboard",
-      "club:player-profile",
-      "club:fee-calculator",
-    );
+    unstable_expireTag("club:dashboard", "club:player-profile", "club:fee-calculator");
     revalidatePath("/");
     revalidatePath("/mi-cuota");
 

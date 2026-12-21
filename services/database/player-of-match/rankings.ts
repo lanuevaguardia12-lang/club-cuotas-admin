@@ -1,6 +1,6 @@
 import type { PlayerRecord } from "@/types/players";
 import type { MatchRecord } from "@/types/match-attendance";
-import type { AccountProfileRecord } from "@/services/database/record-codecs";
+import type { AccountProfileRecord } from "@/services/database/records/accounts/profile";
 import type { PlayerOfMatchMatch, PlayerOfMatchRankings } from "@/types/player-of-match";
 import { buildAttendanceRankings } from "@/services/database/player-of-match/attendance-rankings";
 import { buildPodiumRanking } from "@/services/database/player-of-match/podium-ranking";

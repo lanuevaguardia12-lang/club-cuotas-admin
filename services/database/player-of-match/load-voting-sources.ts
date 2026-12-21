@@ -4,14 +4,14 @@ import { getLeagueClubMatchesForYear } from "@/lib/league-fixture";
 import { MatchesStore } from "@/services/database/matches-store";
 import { canonicalizeMatchRecordsPlayers } from "@/services/database/matches/player-names";
 import { mapRowsToPlayers } from "@/services/database/players/parse-player-rows";
+import { applyFixtureMatchScheduleOverrides } from "@/services/database/records/matches/schedule";
+import { isDroppedPlayer } from "@/services/database/records/dashboard/player-activity";
+import { mergePlayerOfMatchMatches } from "@/services/database/records/matches/merge-fixture";
 import {
-  applyFixtureMatchScheduleOverrides,
-  isDroppedPlayer,
-  mergePlayerOfMatchMatches,
   applyPlayerOfMatchOverrides,
-  type AccountProfileRecord,
   type PlayerOfMatchOverrideRecord,
-} from "@/services/database/record-codecs";
+} from "@/services/database/records/matches/overrides";
+import type { AccountProfileRecord } from "@/services/database/records/accounts/profile";
 import type { FixtureMatchScheduleOverride } from "@/types/fixture";
 import type { PlayerOfMatchVote } from "@/types/player-of-match";
 

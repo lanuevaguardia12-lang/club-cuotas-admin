@@ -3,12 +3,12 @@ import { DataServiceError } from "@/services/data-service-error";
 import { loadMatchSources } from "@/services/database/player-of-match/load-voting-sources";
 import { isEditablePlayerOfMatchRecord } from "@/services/database/player-of-match/match-identity";
 import { uniquePlayerNames } from "@/services/database/matches/player-names";
+import { mergePlayerOfMatchMatches } from "@/services/database/records/matches/merge-fixture";
 import {
-  mergePlayerOfMatchMatches,
   applyPlayerOfMatchOverrides,
-  invalidatePlayerOfMatchCache,
   type PlayerOfMatchOverrideRecord,
-} from "@/services/database/record-codecs";
+} from "@/services/database/records/matches/overrides";
+import { invalidatePlayerOfMatchCache } from "@/services/database/records/shared/cache";
 import type { UpdatePlayerOfMatchMatchInput } from "@/types/player-of-match";
 
 /** Allow overrides only for editable friendlies, keeping official fixtures intact. */

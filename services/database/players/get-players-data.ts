@@ -1,8 +1,6 @@
 import { logServerError } from "@/lib/log-server-error";
-import {
-  DEFAULT_CACHE_TTL_SECONDS,
-  normalizeDatabaseError,
-} from "@/services/database/record-codecs";
+import { DEFAULT_CACHE_TTL_SECONDS } from "@/services/database/records/shared/cache";
+import { normalizeDatabaseError } from "@/services/database/records/shared/database-error";
 import { mapRowsToPlayerDirectoryItems } from "@/services/database/players/parse-player-rows";
 import type { PlayerDirectoryData } from "@/types/players";
 

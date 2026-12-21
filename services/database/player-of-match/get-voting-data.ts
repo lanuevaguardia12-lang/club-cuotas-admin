@@ -9,10 +9,8 @@ import {
 } from "@/services/database/players/identity";
 import { buildPlayerOfMatchData } from "@/services/database/player-of-match/build-data";
 import { isPlayerOfMatchVoteFromVoter } from "@/services/database/player-of-match/voter";
-import {
-  DEFAULT_CACHE_TTL_SECONDS,
-  normalizeDatabaseError,
-} from "@/services/database/record-codecs";
+import { DEFAULT_CACHE_TTL_SECONDS } from "@/services/database/records/shared/cache";
+import { normalizeDatabaseError } from "@/services/database/records/shared/database-error";
 import type { PlayerOfMatchData } from "@/types/player-of-match";
 
 /** Resolve the viewer's previous votes across historical player and account keys. */
