@@ -31,6 +31,13 @@ type ServerEvent =
   | "fixture.match_lookup_failed"
   | "fixture.coach_notification_failed"
   | "league.refresh_failed"
+  | "player-payment.recovery_failed"
+  | "player-payment.refresh_failed"
+  | "player-payment.register_failed"
+  | "player-payment.statement_failed"
+  | "player-payment.history_failed"
+  | "player-payment.settings_failed"
+  | "player-payment.quote_failed"
   | "player-payment.receipt_cleanup_failed"
   | "player-payment.receipt_read_failed"
   | "whatsapp.reminders_failed";

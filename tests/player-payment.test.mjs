@@ -331,3 +331,99 @@ test("billing dates follow Argentina across the UTC month boundary", () => {
   const { currentPaymentDate } = createRuntime().load("lib/player-payment.ts");
   assert.equal(currentPaymentDate(new Date("2026-12-01T01:00:00Z")), "2026-11-30");
 });
+
+test("la cuenta corriente conserva el importe histórico aunque se editen los costos", async () => {
+  const x = setup();
+  x.records().costs.find((cost) => cost.id === "jun").amount = 90000;
+  const statement = await x.service.getPlayerAccountStatement("ana");
+  assert.deepEqual(
+    statement.periods.find((p) => p.period === "2026-06"),
+    {
+      period: "2026-06",
+      amountCents: 1000000,
+      paid: true,
+      paidAt: "2026-06-01",
+    },
+  );
+  assert.equal(statement.totalPaidCents, 1000000);
+  assert.equal(statement.balanceCents, statement.totalChargedCents - 1000000);
+  assert.deepEqual(x.reads, ["snapshot"]);
+});
+
+test("reintentos toleran el orden de claves de JSONB y de los adjuntos, pero no otros importes", () => {
+  const { assertReceiptReplay } = createRuntime().load(
+    "lib/player-payment/receipt-replay.ts",
+  );
+  const quotas = [
+    { amountCents: 36842, period: "2026-11" },
+    { amountCents: 50000, period: "2026-10" },
+  ];
+  const record = { userId: "ana", quotas, sha256: "a", secondReceipt: { sha256: "b" } };
+  const payload = {
+    expectedQuotas: quotas
+      .map(({ period, amountCents }) => ({ period, amountCents }))
+      .reverse(),
+    sha256: "b",
+    secondSha256: "a",
+  };
+  assert.doesNotThrow(() => assertReceiptReplay(record, "ana", payload));
+  for (const changes of [
+    { sha256: "z" },
+    { secondSha256: undefined },
+    { expectedQuotas: quotas.slice(1) },
+  ]) {
+    assert.throws(
+      () => assertReceiptReplay(record, "ana", { ...payload, ...changes }),
+      /otros datos/,
+    );
+  }
+  payload.expectedQuotas[0].amountCents++;
+  assert.throws(() => assertReceiptReplay(record, "ana", payload), /otros datos/);
+});
+
+test("la aprobación del proveedor actualiza una sola vez el registro y mantiene la cuota original", async () => {
+  const x = setup();
+  const fee = { playerId: "ana", period: "2026-06" };
+  await x.service.updatePlayerFeeStatus({ ...fee, status: "pending" });
+  const payment = {
+    ...fee,
+    provider: "mercado-pago",
+    externalId: "checkout-1",
+    amount: 10000,
+    playerName: "Ana",
+    currency: "ARS",
+  };
+  await x.service.upsertPaymentRecord({ ...payment, status: "pending" });
+  assert.equal(x.records().fees[0].status, "pending");
+  const id = x.records().payments[0].id;
+  for (let i = 0; i < 2; i++)
+    await x.service.upsertPaymentRecord({ ...payment, status: "approved" });
+  assert.equal(x.records().payments.length, 1);
+  assert.equal(x.records().payments[0].id, id);
+  assert.equal(x.records().payments[0].status, "approved");
+  assert.equal(x.records().fees.length, 1);
+  assert.equal(x.records().fees[0].amount, 10000);
+  assert.equal(x.records().fees[0].status, "paid");
+  assert.equal(
+    x.reads.some((key) => key.startsWith("directory:")),
+    false,
+  );
+});
+
+test("si falla la cuota se revierte el pago del proveedor", async () => {
+  const x = setup();
+  x.failFees();
+  await assert.rejects(
+    x.service.upsertPaymentRecord({
+      playerId: "ana",
+      period: "2026-06",
+      provider: "stripe",
+      externalId: "checkout-2",
+      amount: 10000,
+      status: "paid",
+    }),
+    /failure/,
+  );
+  assert.deepEqual(x.records().payments, []);
+  assert.equal(x.runtime.expired.length, 0);
+});

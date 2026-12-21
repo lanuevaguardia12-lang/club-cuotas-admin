@@ -15,12 +15,14 @@ function setup({
   payableQuotas = quotas,
   commitUncertain = false,
   quoteFails = false,
+  mocks = {},
 } = {}) {
   const records = new Map(),
     calls = { uploads: 0, removes: 0, registers: 0, downloads: 0 };
   const user = role ? { id: "user-ana", role, playerId: "ana", name: "Ana" } : null;
   const runtime = createRuntime({
     mocks: {
+      ...mocks,
       "@/services/payment-verification/read-receipt.mjs": { readReceipt: transferText },
       "@/lib/auth/session": { getCurrentUser: async () => user },
       "@/services/database/payment-receipts-store": {
@@ -282,4 +284,86 @@ test("un importe ambiguo o ilegible no registra pagos", async () => {
     assert.equal((await x.route.POST(x.request())).status, 400);
     assert.equal(x.calls.registers, 0);
   }
+});
+
+test("un fallo al actualizar una página no invalida el pago ni impide refrescar las demás", async () => {
+  const pages = [],
+    events = [];
+  const x = setup({
+    mocks: {
+      "next/cache": {
+        revalidatePath(page) {
+          pages.push(page);
+          if (page === "/mi-cuota") throw new Error("cache");
+        },
+      },
+      "@/lib/log-server-error": {
+        logServerError(event) {
+          events.push(event);
+        },
+      },
+    },
+  });
+  const result = await x.route.POST(x.request());
+  assert.equal(result.status, 200);
+  assert.equal(x.calls.registers, 1);
+  assert.equal(x.calls.removes, 0);
+  assert.ok(pages.includes("/cash-flow"));
+  assert.deepEqual(events, ["player-payment.refresh_failed"]);
+});
+
+test("el formulario envía la captura de $368,42 y la API verifica el importe en centavos", async () => {
+  const payableQuotas = [{ period: "2026-10", amountCents: 36842 }];
+  const x = setup({
+    payableQuotas,
+    transferText: () => "Comprobante de transferencia\n$ 368,42",
+  });
+  const { submitPayment } = createRuntime({
+    fetchImpl: (url, options) =>
+      x.route.POST(
+        new Request(new URL(url, "https://club.test"), {
+          ...options,
+          headers: { origin: "https://club.test" },
+        }),
+      ),
+  }).load("lib/player-payment/submit-payment.ts");
+  const png = new File(
+    [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4])],
+    "captura.png",
+    { type: "image/png" },
+  );
+  const input = {
+    id,
+    playerName: "Ana",
+    paymentMethod: "transferencia",
+    quotas: payableQuotas,
+    total: 36842,
+    files: [png],
+  };
+  const result = await submitPayment(input);
+  assert.equal(result.totalCents, 36842);
+  assert.equal(x.records.get(id).transferAmountCents, 36842);
+  assert.deepEqual(await submitPayment(input), result);
+  assert.equal(x.calls.registers, 1);
+});
+
+test("el recibo en efectivo se registra sin procesarlo como transferencia", async () => {
+  let reads = 0;
+  const x = setup({
+    transferText: () => {
+      reads++;
+      return "";
+    },
+  });
+  const response = await x.route.POST(
+    x.request({
+      paymentMethod: "efectivo",
+      mime: "image/png",
+      bytes: new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]),
+    }),
+  );
+  assert.equal(response.status, 200);
+  assert.equal(reads, 0);
+  assert.equal(x.records.get(id).paymentMethod, "efectivo");
+  assert.equal(x.records.get(id).transferAmountCents, undefined);
 });

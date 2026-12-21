@@ -6,7 +6,7 @@ import {
   receiptExtension,
 } from "@/lib/player-payment";
 
-type PreparedReceipt = Omit<ReceiptFile, "objectPath"> & {
+export type PreparedReceipt = Omit<ReceiptFile, "objectPath"> & {
   bytes: Uint8Array;
   extension: string;
 };

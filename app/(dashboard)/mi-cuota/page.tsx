@@ -1,26 +1,14 @@
 import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
-import {
-  BadgeDollarSign,
-  CalendarDays,
-  CalendarClock,
-  ChevronDown,
-  CheckCircle2,
-  History,
-  ListChecks,
-  XCircle,
-} from "lucide-react";
-
+import { BadgeDollarSign } from "lucide-react";
 import { EmptySection } from "@/components/layout/empty-section";
 import {
   FormsRefreshButton,
   MyFeePullToRefresh,
 } from "@/components/players/my-fee-refresh";
-import { PaymentAliasCopyButton } from "@/components/players/payment-alias-copy-button";
 import { PaymentFormButton } from "@/components/players/payment-form-button";
 import { PlayerFeeAccount } from "@/components/players/player-fee-account";
 import { PlayerFundraisingAccount } from "@/components/players/player-fundraising-account";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
@@ -31,11 +19,19 @@ import {
   parseYear,
 } from "@/lib/player-profile";
 import { getDataService } from "@/services/data-service";
-import type {
-  PlayerMonthMatchSummary,
-  PlayerMonthPaymentStatus,
-  PlayerYearMonth,
-} from "@/types/dashboard";
+import { logServerError } from "@/lib/log-server-error";
+import { PaymentAliasPanel } from "@/components/my-fee/payment-alias-panel";
+import { MonthPreviewCard } from "@/components/my-fee/month-preview";
+import { HistoricalMonthsCard } from "@/components/my-fee/historical-months";
+import { monthStatusLabels } from "@/components/my-fee/month-status";
+import { UndefinedQuotaNotice } from "@/components/my-fee/undefined-quota-notice";
+import { CurrentQuotaAttendanceSummary } from "@/components/my-fee/attendance-summary";
+import {
+  isPayablePendingMonth,
+  findPreviousMonth,
+  findNextMonth,
+} from "@/lib/player-payment/months";
+import { Metric } from "@/components/my-fee/metric";
 
 export const dynamic = "force-dynamic";
 
@@ -44,16 +40,6 @@ interface MyFeePageProps {
     year?: string;
   }>;
 }
-
-const monthStatusLabels: Record<PlayerMonthPaymentStatus, string> = {
-  paid: "Pagada",
-  unpaid: "Pendiente",
-};
-
-const monthStatusVariants: Record<PlayerMonthPaymentStatus, "success" | "danger"> = {
-  paid: "success",
-  unpaid: "danger",
-};
 
 export default async function MyFeePage({ searchParams }: MyFeePageProps) {
   const user = await getCurrentUser();
@@ -94,7 +80,10 @@ export default async function MyFeePage({ searchParams }: MyFeePageProps) {
 
   const accountStatement = await dataService
     .getPlayerAccountStatement(profile.id)
-    .catch(() => null);
+    .catch((error) => {
+      logServerError("player-payment.statement_failed", error);
+      return null;
+    });
 
   const paymentAlias = settingsData.settings.paymentAlias;
   const currentPeriod = getCurrentPeriod();
@@ -243,405 +232,4 @@ export default async function MyFeePage({ searchParams }: MyFeePageProps) {
       />
     </main>
   );
-}
-
-function PaymentAliasPanel({ alias }: { alias?: string | null }) {
-  const paymentAlias = alias?.trim();
-
-  if (!paymentAlias) {
-    return null;
-  }
-
-  return (
-    <div className="border-primary/20 bg-primary/5 flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <p className="text-sm font-medium">Alias para transferir</p>
-        <p className="text-muted-foreground mt-1 truncate font-mono text-xs">
-          {paymentAlias}
-        </p>
-      </div>
-      <PaymentAliasCopyButton alias={paymentAlias} className="w-full sm:w-auto" />
-    </div>
-  );
-}
-
-function MonthPreviewCard({
-  currentPeriod,
-  emptyText,
-  icon,
-  month,
-  playerName,
-  title,
-}: {
-  currentPeriod: string;
-  emptyText: string;
-  icon: "next" | "previous";
-  month?: PlayerYearMonth;
-  playerName: string;
-  title: string;
-}) {
-  const Icon = icon === "next" ? CalendarClock : CalendarDays;
-  const canPayMonth = month ? isPayablePendingMonth(month, currentPeriod) : false;
-
-  return (
-    <Card className="club-animate-fade-up">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-3">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Icon className="text-primary size-4" />
-            {title}
-          </CardTitle>
-          <p className="text-muted-foreground mt-2 text-sm">
-            {month ? formatPeriod(month.period) : emptyText}
-          </p>
-        </div>
-        {month ? <MonthStatusBadge currentPeriod={currentPeriod} month={month} /> : null}
-      </CardHeader>
-      <CardContent>
-        {month ? (
-          <div className="grid gap-3">
-            <p className="text-2xl font-semibold">{month.amount}</p>
-            <div className="grid gap-1 text-sm">
-              {month.quotaStatus === "undefined" ? (
-                <p className="text-muted-foreground">Monto parcial</p>
-              ) : null}
-              <p className="text-muted-foreground">Vence {month.dueDate}</p>
-              {month.paidAt ? (
-                <p className="text-muted-foreground">Pagada el {month.paidAt}</p>
-              ) : null}
-            </div>
-            {canPayMonth ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <PaymentFormButton period={month.period} playerName={playerName} />
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <p className="text-muted-foreground text-sm">Sin datos para mostrar.</p>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function HistoricalMonthsCard({
-  currentPeriod,
-  months,
-  pendingCount,
-  paymentAlias,
-  playerName,
-  year,
-}: {
-  currentPeriod?: string;
-  months: PlayerYearMonth[];
-  pendingCount: number;
-  paymentAlias?: string | null;
-  playerName: string;
-  year: number;
-}) {
-  const todayPeriod = getCurrentPeriod();
-
-  return (
-    <Card>
-      <details className="group">
-        <summary className="cursor-pointer list-none">
-          <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <History className="text-primary size-4" />
-                Histórico {year}
-              </CardTitle>
-              <p className="text-muted-foreground mt-2 text-sm">
-                {months.length} cuotas del año disponibles para consultar.
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              {pendingCount > 0 ? (
-                <Badge variant="warning">{pendingCount} pendientes</Badge>
-              ) : (
-                <Badge variant="success">Al día</Badge>
-              )}
-              <ChevronDown
-                className="text-muted-foreground size-4 transition-transform group-open:rotate-180"
-                aria-hidden="true"
-              />
-            </div>
-          </CardHeader>
-        </summary>
-        <CardContent className="grid gap-2">
-          {months.map((month) => (
-            <MonthHistoryRow
-              current={month.period === currentPeriod}
-              currentPeriod={todayPeriod}
-              key={month.period}
-              month={month}
-              paymentAlias={paymentAlias}
-              playerName={playerName}
-            />
-          ))}
-        </CardContent>
-      </details>
-    </Card>
-  );
-}
-
-function MonthHistoryRow({
-  current,
-  currentPeriod,
-  month,
-  paymentAlias,
-  playerName,
-}: {
-  current: boolean;
-  currentPeriod: string;
-  month: PlayerYearMonth;
-  paymentAlias?: string | null;
-  playerName: string;
-}) {
-  const canPayMonth = isPayablePendingMonth(month, currentPeriod);
-  const Icon = month.status === "paid" ? CheckCircle2 : XCircle;
-  const iconTone = getMonthIconTone(month, currentPeriod);
-
-  return (
-    <article className="border-border bg-background grid gap-3 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-      <div className="flex min-w-0 gap-3">
-        <div
-          className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-md ${iconTone}`}
-        >
-          <Icon className="size-4" aria-hidden="true" />
-        </div>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="font-medium capitalize">{formatPeriod(month.period)}</p>
-            {current ? <Badge variant="outline">Actual</Badge> : null}
-          </div>
-          <p className="text-muted-foreground mt-1 text-sm">
-            {month.amount} · vence {month.dueDate}
-          </p>
-          <p className="text-muted-foreground mt-1 text-xs">
-            {getMonthAmountSourceLabel(month)}
-          </p>
-          {month.paidAt ? (
-            <p className="text-muted-foreground mt-1 text-xs">Pagada el {month.paidAt}</p>
-          ) : null}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-        <MonthStatusBadge currentPeriod={currentPeriod} month={month} />
-        {canPayMonth ? (
-          <>
-            <PaymentAliasCopyButton alias={paymentAlias} size="sm" />
-            <PaymentFormButton compact period={month.period} playerName={playerName} />
-          </>
-        ) : null}
-      </div>
-    </article>
-  );
-}
-
-function getMonthIconTone(month: PlayerYearMonth, currentPeriod: string) {
-  if (month.status === "paid") {
-    return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
-  }
-
-  if (month.period > currentPeriod) {
-    return "bg-muted text-muted-foreground";
-  }
-
-  if (month.quotaStatus === "undefined") {
-    return "bg-[#f4ce0f]/10 text-[#8a7200] dark:text-[#f4ce0f]";
-  }
-
-  return "bg-destructive/10 text-destructive";
-}
-
-function isPayablePendingMonth(month: PlayerYearMonth, currentPeriod: string) {
-  return (
-    month.period <= currentPeriod &&
-    month.status === "unpaid" &&
-    month.quotaStatus === "defined" &&
-    month.amountValue > 0
-  );
-}
-
-function MonthStatusBadge({
-  currentPeriod,
-  month,
-}: {
-  currentPeriod: string;
-  month: PlayerYearMonth;
-}) {
-  if (month.period > currentPeriod && month.status === "unpaid") {
-    return <Badge variant="outline">Cuota futura</Badge>;
-  }
-
-  if (month.quotaStatus === "undefined") {
-    return <Badge variant="warning">Cuota sin definir</Badge>;
-  }
-
-  const Icon = month.status === "paid" ? CheckCircle2 : XCircle;
-
-  return (
-    <Badge variant={monthStatusVariants[month.status]} className="gap-1.5">
-      <Icon className="size-3.5" />
-      {monthStatusLabels[month.status]}
-    </Badge>
-  );
-}
-
-function UndefinedQuotaNotice({ month }: { month: PlayerYearMonth }) {
-  return (
-    <div className="grid gap-2 rounded-md border border-dashed border-[#f4ce0f]/50 bg-[#f4ce0f]/10 p-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-sm font-medium">Cuota sin definir</p>
-          <p className="text-muted-foreground mt-1 text-xs">
-            El monto mostrado para {formatPeriod(month.period)} es parcial. Todavía no
-            conviene registrar el pago hasta cerrar costos y ajustes reales.
-          </p>
-        </div>
-        <Badge variant="warning">Monto parcial</Badge>
-      </div>
-      {month.quotaStatusReason ? (
-        <p className="text-muted-foreground text-xs">{month.quotaStatusReason}</p>
-      ) : null}
-    </div>
-  );
-}
-
-function CurrentQuotaAttendanceSummary({
-  currentPeriod,
-  summary,
-}: {
-  currentPeriod: string;
-  summary: PlayerMonthMatchSummary;
-}) {
-  return (
-    <div className="border-primary/20 bg-primary/5 rounded-md border p-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <ListChecks className="text-primary size-4" />
-            Asistencia aplicada a {formatPeriod(currentPeriod)}
-          </p>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Se toma {formatPeriod(summary.evaluatedPeriod)}: {summary.playedMatches}/
-            {summary.totalMatches} partidos · {formatPercent(summary.attendanceRate)}
-          </p>
-        </div>
-      </div>
-      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-        <MatchList
-          emptyText="Sin partidos presentes."
-          matches={summary.presentMatches}
-          title="Estuvo"
-        />
-        <MatchList
-          emptyText="Sin partidos ausentes."
-          matches={summary.absentMatches}
-          title="No estuvo"
-        />
-      </div>
-    </div>
-  );
-}
-
-function MatchList({
-  emptyText,
-  matches,
-  title,
-}: {
-  emptyText: string;
-  matches: Array<{ date: string; rival: string }>;
-  title: string;
-}) {
-  return (
-    <details>
-      <summary className="text-primary cursor-pointer list-none font-medium">
-        {title} ({matches.length})
-      </summary>
-      <div className="mt-1 grid gap-1">
-        {matches.length > 0 ? (
-          matches.map((match) => (
-            <p key={`${match.date}-${match.rival}`} className="text-muted-foreground">
-              {formatShortDate(match.date)} · {match.rival}
-            </p>
-          ))
-        ) : (
-          <p className="text-muted-foreground">{emptyText}</p>
-        )}
-      </div>
-    </details>
-  );
-}
-
-function findPreviousMonth(months: PlayerYearMonth[], period: string) {
-  return [...months].reverse().find((month) => month.period < period);
-}
-
-function findNextMonth(months: PlayerYearMonth[], period: string) {
-  return months.find((month) => month.period > period);
-}
-
-function getMonthAmountSourceLabel(month: PlayerYearMonth) {
-  if (month.amountSource === "calculator") {
-    return "Monto tomado del calculador de cuota.";
-  }
-
-  if (month.amountSource === "payments") {
-    return "Monto tomado del registro de cuotas.";
-  }
-
-  return "Sin monto calculado para este mes.";
-}
-
-function Metric({
-  detail,
-  label,
-  tone = "neutral",
-  value,
-}: {
-  detail: string;
-  label: string;
-  tone?: "neutral" | "success" | "danger" | "warning";
-  value: string;
-}) {
-  const toneClass =
-    tone === "success"
-      ? "text-emerald-700 dark:text-emerald-300"
-      : tone === "danger"
-        ? "text-destructive"
-        : tone === "warning"
-          ? "text-[#8a7200] dark:text-[#f4ce0f]"
-          : "text-foreground";
-
-  return (
-    <div className="border-border bg-background flex aspect-square flex-col justify-between rounded-md border p-3 sm:p-4">
-      <p className="text-muted-foreground text-xs leading-snug font-medium">{label}</p>
-      <p className={`text-lg font-semibold break-words sm:text-xl ${toneClass}`}>
-        {value}
-      </p>
-      <p className="text-muted-foreground text-xs leading-snug">{detail}</p>
-    </div>
-  );
-}
-
-function formatPercent(value: number) {
-  return new Intl.NumberFormat("es-AR", {
-    maximumFractionDigits: 0,
-    style: "percent",
-  }).format(value);
-}
-
-function formatShortDate(value: string) {
-  const date = new Date(`${value}T00:00:00`);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("es-AR", {
-    day: "2-digit",
-    month: "2-digit",
-  }).format(date);
 }

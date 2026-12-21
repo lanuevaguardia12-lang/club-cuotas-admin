@@ -2,7 +2,8 @@ import {
   type FinanceCalculationInputs,
   DEFAULT_CACHE_TTL_SECONDS,
   mapRowsToPlayers,
-  mapRowsToFeeCalculatorCosts,
+  mapRowsToFeeCalculatorCostRecords,
+  activeCalculatorCosts,
   mapRowsToFeeCalculatorActuals,
   mapRowsToFeeCalculatorPlayerStatuses,
   mapRowsToRefundPolicy,
@@ -35,7 +36,8 @@ export function prepareFeePeriods(
     expenseRows,
   } = financialRows;
   const players = mapRowsToPlayers(playersRows);
-  const costs = mapRowsToFeeCalculatorCosts(costsRows);
+  const costRecords = mapRowsToFeeCalculatorCostRecords(costsRows);
+  const costs = activeCalculatorCosts(costRecords);
   const actuals = mapRowsToFeeCalculatorActuals(actualsRows);
   const playerStatuses = mapRowsToFeeCalculatorPlayerStatuses(playerStatusRows);
   const refundPolicy = mapRowsToRefundPolicy(refundPolicyRows);
@@ -64,7 +66,7 @@ export function prepareFeePeriods(
       revalidateSeconds: DEFAULT_CACHE_TTL_SECONDS,
     });
   }
-  return { calculate, players, costs, actuals, matches };
+  return { calculate, players, costs, costRecords, actuals, matches };
 }
 
 export function buildFeePeriods(periods: string[], cachedAt: string, inputs: FeeInputs) {

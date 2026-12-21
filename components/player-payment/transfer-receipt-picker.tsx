@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { Upload } from "lucide-react";
-import { MAX_RECEIPT_BYTES, MAX_TRANSFER_RECEIPTS } from "@/lib/player-payment";
+import { MAX_RECEIPT_BYTES, MAX_TRANSFER_RECEIPTS } from "@/lib/player-payment/constants";
 
 /** Keep the selected receipts visible while the player adds or removes a file. */
 export function TransferReceiptPicker({

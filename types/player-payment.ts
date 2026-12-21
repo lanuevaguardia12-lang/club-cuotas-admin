@@ -29,7 +29,7 @@ export interface ReceiptFile {
 }
 export interface PaymentReceiptRecord extends ReceiptFile {
   secondReceipt?: ReceiptFile;
-  paymentMethod?: "transferencia" | "efectivo";
+  paymentMethod?: PaymentMethod;
   transferAmountCents?: number;
   id: string;
   userId: string;
@@ -55,4 +55,13 @@ export interface RegisterPlayerPaymentInput {
     | "transferAmountCents"
     | "paymentMethod"
   >;
+}
+
+export type PaymentMethod = "transferencia" | "efectivo";
+export interface PaymentConfirmation {
+  id: string;
+  totalCents: number;
+  receiptUrl: string;
+  hasSecondReceipt: boolean;
+  periods: string[];
 }

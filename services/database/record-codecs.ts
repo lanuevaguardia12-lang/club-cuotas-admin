@@ -838,7 +838,12 @@ export function mapRowsToFeeCalculatorCostRecords(
 }
 
 export function mapRowsToFeeCalculatorCosts(rows: unknown[][]): FeeCalculatorCost[] {
-  return mapRowsToFeeCalculatorCostRecords(rows)
+  return activeCalculatorCosts(mapRowsToFeeCalculatorCostRecords(rows));
+}
+
+/** Ordena los costos vigentes sin modificar el historial de costos inactivos. */
+export function activeCalculatorCosts(records: FeeCalculatorCost[]) {
+  return records
     .filter((cost) => cost.active)
     .sort((left, right) => {
       const periodComparison = left.startPeriod.localeCompare(right.startPeriod);

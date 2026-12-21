@@ -28,16 +28,6 @@ import { buildYearPeriods } from "@/lib/fee-calculator/build-year-periods";
 
 import { getDefaultRefundPolicy } from "@/lib/fee-calculator/get-default-refund-policy";
 
-import { PaymentReceiptsStore } from "@/services/database/payment-receipts-store";
-import { PaymentQuoteStore } from "@/services/database/payment-quote-store";
-import {
-  moneyCents,
-  currentPaymentDate,
-  playerPaymentSchema,
-  paymentReceiptSchema,
-  selectPaymentQuotas,
-  assertReceiptReplay,
-} from "@/lib/player-payment";
 import type {
   PlayerPaymentData,
   PlayerAccountStatement,
@@ -106,7 +96,7 @@ import type {
   CreateEquipmentAssignmentInput,
   EquipmentAssignment,
 } from "@/types/equipment";
-import type { PaymentRecord, UpsertPaymentRecordInput } from "@/types/premium";
+import type { UpsertPaymentRecordInput } from "@/types/premium";
 import type {
   SubmitPlayerOfMatchVoteInput,
   UpdatePlayerOfMatchMatchInput,
@@ -121,14 +111,12 @@ import {
   FeeRecord,
   FeeCalculatorRows,
   CashFlowTransactionRecord,
-  FinanceCalculationInputs,
   AccountProfileRecord,
   FeeCalculatorPlayerStatusRecord,
   DashboardRecords,
   DEFAULT_CACHE_TTL_SECONDS,
   DEFAULT_PAYMENT_CACHE_TTL_SECONDS,
   HISTORICAL_EXPENSES_TITLE,
-  paymentHeaders,
   feeCalculatorCostHeaders,
   feeCalculatorActualHeaders,
   feeCalculatorPlayerStatusHeaders,
@@ -136,8 +124,6 @@ import {
   mapRowsToPlayers,
   mapRowsToPlayerDirectoryItems,
   buildAccountProfileFromInput,
-  mapRowsToCashFlowTransactions,
-  mapRowsToFeeCalculatorCostRecords,
   mapRowsToFeeCalculatorCosts,
   mapRowsToFeeCalculatorActuals,
   mapRowsToMatches,
@@ -146,15 +132,12 @@ import {
   mapClubExpenseRowsToPlayerCredits,
   buildFeeCalculatorData,
   buildCoachRecordsData,
-  mapRowsToPaymentRecords,
-  buildPaymentWritableRow,
   buildPlayersExport,
   buildFeesExport,
   buildIncomeExport,
   buildCashFlowExport,
   buildDashboardData,
   buildFallbackCashFlowData,
-  addMonthsToPeriod,
   buildFallbackDashboardData,
   buildPlayerFromFees,
   playerMatchesLookup,
@@ -162,7 +145,6 @@ import {
   buildPlayerMonthMatchSummary,
   feePlayerCalculationMatchesLookup,
   feePlayerMatchSummaryMatchesLookup,
-  createClubPlayerId,
   buildPlayerLookupKeys,
   lookupSetsIntersect,
   normalizeFeeCalculatorCostInput,
@@ -176,7 +158,6 @@ import {
   getCurrentPeriod,
   normalizeDatabaseError,
   assertValidPeriod,
-  getTodayIsoDate,
   createId,
   invalidateDashboardCache,
   invalidateAccountCache,
@@ -185,10 +166,16 @@ import {
   invalidateCashFlowCache,
   invalidatePlayerOfMatchCache,
   invalidateFixtureCache,
-  financeCodec,
   matchStorageHeaders,
   buildMatchStorageRow,
 } from "@/services/database/record-codecs";
+import { readFinanceCalculationInputs } from "@/services/database/player-payment/read-finance-inputs";
+import { buildPaymentQuote } from "@/services/database/player-payment/build-payment-quote";
+import { buildAccountStatement } from "@/services/database/player-payment/build-account-statement";
+import { runPaymentMutation } from "@/services/database/player-payment/payment-transaction";
+import { registerPayment } from "@/services/database/player-payment/register-payment";
+import { saveFeeStatus } from "@/services/database/player-payment/save-fee-status";
+import { saveProviderPayment } from "@/services/database/player-payment/save-provider-payment";
 
 export class ClubOperations {
   /** Read a user's account profile with the directory and match data sources. */
@@ -447,7 +434,7 @@ export class ClubOperations {
       assertValidPeriod(period);
       return buildCashFlowFromSnapshot(
         period,
-        await this.readFinanceCalculationInputs(),
+        await readFinanceCalculationInputs(),
         cachedAt,
       );
     } catch (error) {
@@ -714,259 +701,17 @@ export class ClubOperations {
     if (user.role !== "player")
       throw new Error("Esta pantalla es exclusiva para jugadores.");
 
-    // Payment ownership is pinned to stable account/player identifiers. Display
-    // names are editable and must never choose whose debt is being paid.
-    const { playersRows, account, fees, financialRows, ledger } =
-      await this.readFinanceCalculationInputs(user);
-    const directory = mapRowsToPlayerDirectoryItems(playersRows);
-    const identifiers = [account?.playerId, user.playerId, user.id, user.username].filter(
-      (id): id is string => Boolean(id),
-    );
-    const directoryPlayer = identifiers
-      .map(
-        (id) =>
-          directory.find((player) => player.id === id) ||
-          directory.find((player) => player.id === createClubPlayerId(id)),
-      )
-      .find(Boolean);
-    if (!directoryPlayer)
-      throw new Error("No encontramos un jugador asociado a tu cuenta.");
-    const costs = mapRowsToFeeCalculatorCostRecords(financialRows.costsRows);
-    const current = currentPaymentDate().slice(0, 7);
-    const starts = [
-      ...costs.map((c) => c.startPeriod),
-      ...fees.filter((f) => f.playerId === directoryPlayer.id).map((f) => f.period),
-    ]
-      .filter((p) => /^\d{4}-\d{2}$/.test(p) && p <= current)
-      .sort();
-    const periods: string[] = [];
-    const playerFees = new Map<string, FeeRecord>();
-    for (const fee of fees) {
-      if (fee.playerId === directoryPlayer.id && !playerFees.has(fee.period))
-        playerFees.set(fee.period, fee);
-    }
-    if (starts[0]) {
-      let period = starts[0];
-      while (period <= current) {
-        if (playerFees.get(period)?.status !== "paid") periods.push(period);
-        period = addMonthsToPeriod(period, 1);
-      }
-    }
-    // Reuse this request's fresh inputs. Do not cache balances across requests:
-    // the same path is also used to revalidate a payment inside its transaction.
-    const calculations = await this.buildFeeCalculatorDataForPeriods(
-      periods,
-      undefined,
-      ledger,
-      { playersRows, financialRows },
-    );
-    const quotas: PlayerPaymentData["quotas"] = [],
-      undefinedPeriods: string[] = [];
-    for (const data of calculations) {
-      if (data.source.status === "error")
-        throw new Error("No se pudo calcular la deuda actual.");
-      const fee = playerFees.get(data.period);
-      if (fee?.status === "paid") continue;
-      const calculation = data.playerCalculations.find(
-        (p) => p.playerId === directoryPlayer.id,
-      );
-      if (data.summary.quotaStatus !== "defined") {
-        if (data.costs.some((c) => isCostActiveForPeriod(c, data.period)))
-          undefinedPeriods.push(data.period);
-        continue;
-      }
-      const amount = calculation?.finalQuota ?? fee?.amount ?? 0;
-      if (amount > 0)
-        quotas.push({ period: data.period, amountCents: moneyCents(amount) });
-    }
-    return {
-      playerId: directoryPlayer.id,
-      playerName: directoryPlayer.name,
-      quotas,
-      totalDebtCents: quotas.reduce((sum, q) => sum + q.amountCents, 0),
-      undefinedPeriods,
-    };
+    return buildPaymentQuote(user, await readFinanceCalculationInputs(user));
   }
-
   async getPlayerAccountStatement(playerId: string): Promise<PlayerAccountStatement> {
-    const { playersRows, fees, financialRows, ledger } =
-      await this.readFinanceCalculationInputs();
-    const lookupKeys = buildPlayerLookupKeys(playerId);
-    const directoryPlayer = mapRowsToPlayerDirectoryItems(playersRows).find((player) =>
-      lookupSetsIntersect(buildPlayerLookupKeys(player.id, player.name), lookupKeys),
-    );
-    if (!directoryPlayer) throw new Error("No se encontró el jugador.");
-
-    const costs = mapRowsToFeeCalculatorCostRecords(financialRows.costsRows);
-    const current = currentPaymentDate().slice(0, 7);
-    const playerFees = new Map<string, FeeRecord>();
-    for (const fee of fees) {
-      if (fee.playerId === directoryPlayer.id && !playerFees.has(fee.period))
-        playerFees.set(fee.period, fee);
-    }
-    const starts = [...costs.map((cost) => cost.startPeriod), ...playerFees.keys()]
-      .filter((period) => /^\d{4}-\d{2}$/.test(period) && period <= current)
-      .sort();
-    const periods: string[] = [];
-    if (starts[0]) {
-      let period = starts[0];
-      while (period <= current) {
-        periods.push(period);
-        period = addMonthsToPeriod(period, 1);
-      }
-    }
-    const calculations = await this.buildFeeCalculatorDataForPeriods(
-      periods,
-      undefined,
-      ledger,
-      { playersRows, financialRows },
-    );
-    const statementPeriods: PlayerAccountStatement["periods"] = [];
-    for (const calculationData of calculations) {
-      if (calculationData.source.status === "error")
-        throw new Error("No se pudo calcular la cuenta corriente.");
-      const fee = playerFees.get(calculationData.period);
-      const playerCalculation = calculationData.playerCalculations.find(
-        (candidate) => candidate.playerId === directoryPlayer.id,
-      );
-      const amount =
-        fee?.status === "paid"
-          ? fee.amount
-          : (playerCalculation?.finalQuota ?? fee?.amount ?? 0);
-      if (amount <= 0) continue;
-      statementPeriods.push({
-        period: calculationData.period,
-        amountCents: moneyCents(amount),
-        paid: fee?.status === "paid",
-        paidAt: fee?.paidAt ?? "",
-      });
-    }
-    const totalChargedCents = statementPeriods.reduce(
-      (sum, period) => sum + period.amountCents,
-      0,
-    );
-    const totalPaidCents = statementPeriods.reduce(
-      (sum, period) => sum + (period.paid ? period.amountCents : 0),
-      0,
-    );
-    return {
-      totalChargedCents,
-      totalPaidCents,
-      balanceCents: totalChargedCents - totalPaidCents,
-      periods: statementPeriods.sort((a, b) => b.period.localeCompare(a.period)),
-    };
+    return buildAccountStatement(playerId, await readFinanceCalculationInputs());
   }
-
-  private async readFinanceCalculationInputs(
-    user?: Pick<AuthUser, "id" | "username">,
-  ): Promise<FinanceCalculationInputs> {
-    const snapshot = await new PaymentQuoteStore().read(
-      HISTORICAL_EXPENSES_TITLE,
-      user?.id ?? "",
-      user?.username ?? "",
-    );
-    const financeRows = (
-      kind: "costs" | "actuals" | "player_statuses" | "refund_policy" | "cash_flow",
-    ): unknown[][] => {
-      const codec = financeCodec[kind];
-      return [
-        codec.headers,
-        ...snapshot[kind].map((r) => codec.row(codec.headers, r as never)),
-      ];
-    };
-    const transactions = mapRowsToCashFlowTransactions(financeRows("cash_flow"));
-    const historicCredits = mapClubExpenseRowsToPlayerCredits(snapshot.expenses);
-    const expenseRows: unknown[][] = [
-      ["pagado_por", "monto", "fecha"],
-      ...historicCredits.map((credit) => [
-        credit.playerName,
-        credit.amount,
-        `${credit.period}-01`,
-      ]),
-      ...snapshot.player_expenses.map((expense) => [
-        expense.playerName,
-        expense.amount,
-        expense.date,
-      ]),
-    ];
-    return {
-      playersRows: buildPlayerDirectoryRows(snapshot.players),
-      account: user
-        ? snapshot.accounts.find(
-            (profile) =>
-              profile.userId === user.id ||
-              profile.username.toLowerCase() === user.username.toLowerCase(),
-          )
-        : undefined,
-      fees: snapshot.fees,
-      financialRows: {
-        costsRows: financeRows("costs"),
-        actualsRows: financeRows("actuals"),
-        playerStatusRows: financeRows("player_statuses"),
-        refundPolicyRows: financeRows("refund_policy"),
-        matchRows: [matchStorageHeaders, ...snapshot.matches.map(buildMatchStorageRow)],
-        expenseRows,
-      },
-      transactions,
-      ledger: buildFundraisingLedger(transactions, snapshot.benefits),
-    };
-  }
-
   async registerPlayerPayment(
     user: AuthUser,
     input: RegisterPlayerPaymentInput,
   ): Promise<PaymentReceiptRecord> {
-    if (user.role !== "player") throw new Error("No autorizado.");
-    const parsed = playerPaymentSchema.parse(input);
-    const receipt = paymentReceiptSchema.parse(input.receipt);
-    const record = await financeTransaction(async () => {
-      const store = new PaymentReceiptsStore();
-      const existing = await store.find(parsed.id);
-      if (existing) {
-        assertReceiptReplay(existing, user.id, {
-          expectedQuotas: parsed.expectedQuotas,
-          sha256: receipt.sha256,
-          secondSha256: receipt.secondReceipt?.sha256,
-        });
-        return existing;
-      }
-      const data = await this.getPlayerPaymentData(user);
-      const { selected, total } = selectPaymentQuotas(data, parsed.expectedQuotas);
-      const record: PaymentReceiptRecord = {
-        id: parsed.id,
-        userId: user.id,
-        playerId: data.playerId,
-        playerName: data.playerName,
-        totalCents: total,
-        createdAt: new Date().toISOString(),
-        ...receipt,
-        quotas: selected,
-      };
-      await store.insert(record);
-      const fees = await new FinanceStore().list<FeeRecord>("fees");
-      for (const quota of selected) {
-        const existing = fees.find(
-          (f) => f.playerId === data.playerId && f.period === quota.period,
-        );
-        await new FinanceStore().save("fees", {
-          ...existing,
-          id: existing?.id || createId("fee"),
-          playerId: data.playerId,
-          period: quota.period,
-          amount: quota.amountCents / 100,
-          status: "paid",
-          paidAt: currentPaymentDate(),
-        });
-      }
-      return record;
-    });
-    invalidateFeeCalculatorCache();
-    invalidateDashboardCache();
-    invalidateCashFlowCache();
-    invalidatePremiumCache();
-    return record;
+    return registerPayment(user, input, () => this.getPlayerPaymentData(user));
   }
-
   getMatchAttendanceData() {
     return getMatchAttendanceData(() => this.getPlayersData());
   }
@@ -1020,14 +765,10 @@ export class ClubOperations {
     periods: string[],
     cachedAt = new Date().toISOString(),
     providedLedger?: ReturnType<typeof buildFundraisingLedger>,
-    providedInputs?: {
-      playersRows: unknown[][];
-      financialRows: FeeCalculatorRows;
-    },
   ) {
     const [financialRows, playersRows, ledger] = await Promise.all([
-      providedInputs?.financialRows ?? this.readFeeCalculatorRows(),
-      providedInputs?.playersRows ?? this.readPlayerDirectoryRows(),
+      this.readFeeCalculatorRows(),
+      this.readPlayerDirectoryRows(),
       providedLedger ? Promise.resolve(providedLedger) : this.readFundraisingLedger(),
     ]);
     return buildFeePeriods(periods, cachedAt, { financialRows, playersRows, ledger });
@@ -1332,34 +1073,9 @@ export class ClubOperations {
   }
 
   async updatePlayerFeeStatus(input: UpdatePlayerFeeStatusInput) {
-    if (!inFinanceTransaction()) {
-      await financeTransaction(() => this.updatePlayerFeeStatus(input));
-      invalidateFeeCalculatorCache();
-      invalidateDashboardCache();
-      invalidateCashFlowCache();
-      invalidatePremiumCache();
-      return;
-    }
-
-    assertValidPeriod(input.period);
-    const store = new FinanceStore();
-    const existing = (await store.list<FeeRecord>("fees")).find(
-      (f) => f.playerId === input.playerId && f.period === input.period,
+    return runPaymentMutation(() =>
+      saveFeeStatus(input, () => this.readPlayerDirectoryRows()),
     );
-    const player = mapRowsToPlayers(await this.readPlayerDirectoryRows()).find(
-      (p) => p.id === input.playerId,
-    );
-    if (!player && !existing) throw new Error("No se encontró el jugador.");
-    await store.save("fees", {
-      ...existing,
-      id: existing?.id || createId("fee"),
-      playerId: input.playerId,
-      period: input.period,
-      amount: existing?.amount ?? player?.monthlyFee ?? 0,
-      status: input.status === "paid" ? "paid" : "pending",
-      paidAt: input.status === "paid" ? getTodayIsoDate() : "",
-    });
-    return;
   }
 
   async getFixtureMatchScheduleOverrides(): Promise<FixtureMatchScheduleOverride[]> {
@@ -1449,40 +1165,9 @@ export class ClubOperations {
   }
 
   async upsertPaymentRecord(input: UpsertPaymentRecordInput): Promise<void> {
-    if (!inFinanceTransaction()) {
-      await financeTransaction(() => this.upsertPaymentRecord(input));
-      invalidateFeeCalculatorCache();
-      invalidateDashboardCache();
-      invalidateCashFlowCache();
-      invalidatePremiumCache();
-      return;
-    }
-
-    const store = new FinanceStore();
-    const now = new Date().toISOString();
-    const existing = (await store.list<PaymentRecord>("payments")).find(
-      (p) => p.provider === input.provider && p.externalId === input.externalId,
+    return runPaymentMutation(() =>
+      saveProviderPayment(input, (fee) => this.updatePlayerFeeStatus(fee)),
     );
-    const payment = mapRowsToPaymentRecords([
-      paymentHeaders,
-      buildPaymentWritableRow(paymentHeaders, input, now),
-    ])[0];
-    await store.save("payments", {
-      ...payment,
-      id: existing?.id || payment.id,
-      createdAt: existing?.createdAt || payment.createdAt,
-    });
-    if (
-      (input.status === "approved" || input.status === "paid") &&
-      input.playerId &&
-      input.period
-    )
-      await this.updatePlayerFeeStatus({
-        playerId: input.playerId,
-        period: input.period,
-        status: "paid",
-      });
-    return;
   }
 
   private async readPlayerDirectoryRows() {

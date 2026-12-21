@@ -1664,7 +1664,22 @@ roles con `payments:manage` (administrador/tesorero) obtener el archivo. Se sirv
 como adjuntos privados sin caché. El jugador ve sus últimos comprobantes en su
 pantalla de pago y administración los encuentra en Pagos. El servidor lee el importe
 de cada transferencia y marca las cuotas como pagadas cuando la suma alcanza el total
-seleccionado. El excedente no genera saldo a favor.
+seleccionado. El excedente no genera saldo a favor. El OCR compara importes y no
+comprueba la acreditación en la cuenta bancaria.
+
+#### Organización de pagos
+
+- `components/player-payment` contiene el formulario y el historial. El hook
+  `usePaymentForm` conserva los adjuntos y el identificador al reintentar.
+  `components/my-fee` presenta el detalle mensual y `components/payments` la administración.
+- `lib/player-payment` agrupa las reglas de selección, validación, formato e
+  identificación de reintentos. Los importes se comparan en centavos.
+- `app/api/player-payments/route.ts` comprueba sesión, origen y formulario.
+  `services/player-payment` coordina la lectura en `services/payment-verification`,
+  la carga privada en `services/storage` y la recuperación ante fallas.
+- `services/database/player-payment` comparte el calendario de deuda e historial.
+  El registro vuelve a verificar los importes dentro de la transacción. Las cuotas
+  pagadas conservan su monto original. La actualización de caché ocurre después de confirmar.
 
 Configurar `SUPABASE_URL` y `SUPABASE_SECRET_KEY` solo en el entorno del servidor,
 junto con la conexión PostgreSQL y los orígenes de datos de esta migración. No usar
