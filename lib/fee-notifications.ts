@@ -1,12 +1,19 @@
 import "server-only";
-
-import { isPushConfigured, sendPushNotification } from "@/lib/push";
+import { type AuditActor } from "@/types/premium";
 import { getDataService } from "@/services/data-service";
-import type { IDataService } from "@/services/IDataService";
-import type { FeePlayerCalculation } from "@/types/fee-calculator";
-import type { AuditActor } from "@/types/premium";
+import { loadNotificationHistory } from "@/lib/notifications/history";
+import { playerDevices } from "@/lib/notifications/subscriptions";
+import {
+  buildDefinedFeeReferenceId,
+  indexFeeReferences,
+} from "@/lib/notifications/fees/references";
+import { buildDefinedFeeNotificationMessage } from "@/lib/notifications/fees/message";
+import { deliverFee } from "@/lib/notifications/fees/deliver";
+import { logServerError } from "@/lib/log-server-error";
+export { buildDefinedFeeReferenceId } from "@/lib/notifications/fees/references";
 
 const NEW_FEE_NOTIFICATION_TITLE = "Nueva cuota definida";
+
 const NEW_FEE_NOTIFICATION_URL = "/mi-cuota";
 
 export interface SendDefinedFeeNotificationsResult {
@@ -31,10 +38,10 @@ export async function sendDefinedFeeNotifications({
   trigger: "calculator" | "cron" | "manual";
 }): Promise<SendDefinedFeeNotificationsResult> {
   const dataService = getDataService();
-  const [dashboard, feeCalculatorData, premium] = await Promise.all([
+  const [dashboard, feeCalculatorData, notifications] = await Promise.all([
     dataService.getDashboardData(period),
     dataService.getFeeCalculatorData(period),
-    dataService.getPremiumData(),
+    loadNotificationHistory(dataService, false),
   ]);
 
   if (feeCalculatorData.summary.quotaStatus !== "defined") {
@@ -51,11 +58,7 @@ export async function sendDefinedFeeNotifications({
       .filter((player) => player.status === "paid")
       .map((player) => player.id),
   );
-  const existingReferenceIds = new Set(
-    premium.notifications
-      .map((notification) => notification.referenceId)
-      .filter((referenceId): referenceId is string => Boolean(referenceId)),
-  );
+  const existingReferenceIds = indexFeeReferences(notifications);
   const targetCalculations = feeCalculatorData.playerCalculations.filter(
     (calculation) =>
       activePlayerIds.has(calculation.playerId) && calculation.finalQuota > 0,
@@ -64,6 +67,7 @@ export async function sendDefinedFeeNotifications({
     targetPlayers: targetCalculations.length,
   });
 
+  const devicesFor = playerDevices(dataService);
   for (const calculation of targetCalculations) {
     if (paidPlayerIds.has(calculation.playerId)) {
       result.skippedPaid += 1;
@@ -72,53 +76,26 @@ export async function sendDefinedFeeNotifications({
 
     const referenceId = buildDefinedFeeReferenceId(calculation.playerId, period);
 
-    if (
-      hasAlreadySentDefinedFeeNotification(
-        existingReferenceIds,
-        calculation.playerId,
-        period,
-      )
-    ) {
+    if (existingReferenceIds.has(referenceId)) {
       result.skippedAlreadyNotified += 1;
       continue;
     }
 
     const message = buildDefinedFeeNotificationMessage(calculation, period);
-    const subscriptions = await dataService.getPushSubscriptionsForPlayer(
-      calculation.playerId,
+    const subscriptions = await devicesFor(calculation.playerId);
+    const { sent, failed, deliveryStatus, deliveryError } = await deliverFee(
+      dataService,
+      subscriptions,
+      {
+        title: NEW_FEE_NOTIFICATION_TITLE,
+        body: message,
+        tag: referenceId,
+        url: NEW_FEE_NOTIFICATION_URL,
+      },
     );
-    let deliveryStatus: "failed" | "no_subscription" | "sent" = "no_subscription";
-    let deliveryError: string | undefined;
-    let playerPushSent = 0;
-
-    if (subscriptions.length === 0 || !isPushConfigured()) {
-      result.skippedNoPush += 1;
-      deliveryError = "Sin dispositivo push activo.";
-    } else {
-      for (const subscription of subscriptions) {
-        try {
-          await sendPushNotification(subscription, {
-            title: NEW_FEE_NOTIFICATION_TITLE,
-            body: message,
-            tag: referenceId,
-            url: NEW_FEE_NOTIFICATION_URL,
-          });
-          result.pushSent += 1;
-          playerPushSent += 1;
-        } catch (error) {
-          result.failed += 1;
-          deliveryError = getDeliveryErrorMessage(error);
-          await maybeDeactivateExpiredSubscription(
-            dataService,
-            subscription.endpoint,
-            error,
-          );
-        }
-      }
-
-      deliveryStatus = playerPushSent > 0 ? "sent" : "failed";
-    }
-
+    result.pushSent += sent;
+    result.failed += failed;
+    if (deliveryStatus === "no_subscription") result.skippedNoPush++;
     await dataService.createNotification({
       title: NEW_FEE_NOTIFICATION_TITLE,
       message,
@@ -159,7 +136,7 @@ export async function sendDefinedFeeNotifications({
           trigger,
         },
       })
-      .catch(() => undefined);
+      .catch((error) => logServerError("notification.audit_failed", error));
   }
 
   return result;
@@ -181,74 +158,4 @@ function buildEmptyResult(
     targetPlayers: 0,
     ...overrides,
   };
-}
-
-export function buildDefinedFeeReferenceId(playerId: string, period: string) {
-  return `fee-defined:${playerId}:${period}`;
-}
-
-export function hasAlreadySentDefinedFeeNotification(
-  referenceIds: Set<string>,
-  playerId: string,
-  period: string,
-) {
-  const referenceId = buildDefinedFeeReferenceId(playerId, period);
-  const legacyReferencePrefix = `${referenceId}:`;
-
-  return (
-    referenceIds.has(referenceId) ||
-    Array.from(referenceIds).some((candidate) =>
-      candidate.startsWith(legacyReferencePrefix),
-    )
-  );
-}
-
-function buildDefinedFeeNotificationMessage(
-  calculation: FeePlayerCalculation,
-  period: string,
-) {
-  return `${calculation.playerName}, ya está definida tu cuota para ${formatPeriod(
-    period,
-  )}: ${formatCurrency(calculation.finalQuota)}. Hacé click y registrá tu pago.`;
-}
-
-function getDeliveryErrorMessage(error: unknown) {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return "No se pudo enviar a ningun dispositivo.";
-}
-
-async function maybeDeactivateExpiredSubscription(
-  dataService: IDataService,
-  endpoint: string,
-  error: unknown,
-) {
-  const statusCode =
-    typeof error === "object" && error && "statusCode" in error
-      ? Number((error as { statusCode?: unknown }).statusCode)
-      : undefined;
-
-  if (statusCode === 404 || statusCode === 410) {
-    await dataService.deletePushSubscription(endpoint).catch(() => undefined);
-  }
-}
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("es-AR", {
-    currency: "ARS",
-    maximumFractionDigits: 0,
-    style: "currency",
-  }).format(value);
-}
-
-function formatPeriod(period: string) {
-  const [year, month] = period.split("-").map(Number);
-  const date = new Date(year, month - 1, 1);
-
-  return new Intl.DateTimeFormat("es-AR", {
-    month: "long",
-    year: "numeric",
-  }).format(date);
 }

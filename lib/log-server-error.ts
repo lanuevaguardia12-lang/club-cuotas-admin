@@ -2,6 +2,14 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 type ServerEvent =
+  | "notification.audit_failed"
+  | "notification.record_failed"
+  | "notification.history_failed"
+  | "notification.cleanup_failed"
+  | "notification.account_failed"
+  | "notification.tracking_failed"
+  | "notification.player_data_failed"
+  | "notification.source_failed"
   | "fee.audit_failed"
   | "fee.calculation_failed"
   | "mvp.accounts_failed"

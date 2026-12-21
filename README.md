@@ -862,6 +862,32 @@ El panel `/notifications` muestra avisos internos y la cola de recordatorios. La
 campana superior muestra el historial filtrado del usuario logueado y permite
 habilitar push notifications desde cualquier seccion.
 
+#### Organización de los avisos
+
+- Los módulos `lib/*-notifications.ts` coordinan cada envío. Las reglas de cuotas,
+  MVP, partidos, carga de jugadores y cumpleaños están en `lib/notifications/`.
+  La ruta de cuotas vencidas valida la autorización y delega en `fees/send-pending.ts`.
+- `subscriptions.ts` agrupa dispositivos activos por cuenta o jugador durante una
+  ejecución. Los avisos de votación usan la cuenta para evitar avisar a otra
+  persona que comparte la ficha. Las cuotas usan el jugador.
+- `deliver-push.ts` intenta cada dispositivo una vez por aviso. Sólo descarta
+  suscripciones con respuesta 404 o 410 y verifica a qué cuenta pertenecen.
+  `record-delivery.ts` registra los resultados deportivos y de cumpleaños.
+  `account-inbox.ts` guarda primero los avisos manuales y de MVP anual.
+- Si falla la consulta del historial, se detienen los envíos que dependen de él
+  y se registra `notification.history_failed`. Al recuperar la conexión se puede
+  repetir la ejecución. Los recordatorios automáticos de deuda respetan 72 horas
+  desde el último envío exitoso del período.
+- En `components/notifications/`, `use-notification-inbox.ts` maneja la lectura
+  del historial y `use-device-push.ts` maneja la suscripción del navegador.
+  Los filtros e indicadores del panel administrativo se calculan en `audit/`
+  dentro de `lib/notifications/`.
+
+Para probar con datos simulados, ejecutá
+`node --test tests/notification-reminders.test.mjs tests/manual-notifications.test.mjs`.
+
+#### Programación
+
 Los cron jobs se configuran en `vercel.json`:
 
 ```json
