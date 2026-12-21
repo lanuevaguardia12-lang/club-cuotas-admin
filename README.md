@@ -1183,6 +1183,13 @@ siendo la liga regular del club y las definiciones se incorporan al proximo/ulti
 partido, las estadisticas y el fixture de su fase. Las tablas de una promocion
 no repiten marcas de ascenso o descenso de la fase regular.
 
+#### Módulos del fixture
+
+- `lib/league-fixture.ts` expone la API del servidor. Dentro de `lib/league`, `snapshot-cache.ts` controla la vigencia de cada copia y `load-snapshot.ts` actualiza las competencias. El resumen y los partidos del año usan la misma copia.
+- `components/fixture` contiene las pestañas y los controles. `lib/fixture` resuelve navegación, posiciones, rachas y rankings sin consultar la liga.
+- `lib/fixture-plates` agrupa los generadores de resultado, próximo partido, convocatoria, posiciones y rankings. Los botones importan cada generador al usarlo. Comparten el lienzo PNG, la tipografía, los escudos y el envío o descarga.
+- Si una competencia falla, se conserva la última copia disponible. Si falla la consulta del detalle de un partido, se mantienen los datos de la fecha. Los eventos `league.competition_failed` y `league.details_failed` permiten investigar estos casos sin guardar el HTML recibido.
+
 ### Recaudaciones y beneficios
 
 En Cash Flow, un ingreso real puede cargarse como **Recaudación** y repartirse
