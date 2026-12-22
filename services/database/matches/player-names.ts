@@ -3,8 +3,10 @@ import {
   createClubPlayerId,
   normalizeClubPlayerName,
 } from "@/services/database/players/identity";
-import type { PlayerRecord } from "@/types/players";
+import type { PlayerRecord as ClubPlayer } from "@/types/players";
 import type { MatchRecord } from "@/types/match-attendance";
+
+type PlayerRecord = Pick<ClubPlayer, "id" | "name">;
 
 export function uniquePlayerNames(players: string[]) {
   const seen = new Set<string>();
