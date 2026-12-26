@@ -38,28 +38,37 @@ test("La navegación marca la sección activa al entrar en una subpágina", () =
   assert.ok(!isActivePath("/players-extra", "/players"));
 });
 
-test("El lateral abre el museo y el plantel público para todos los roles y conserva las rutas privadas", () => {
+test("El lateral abre el museo y el plantel dentro de la app para todos los roles y conserva las rutas privadas", () => {
   for (const role of ["player", "coach", "fan", "treasurer", "admin"]) {
     const user = { role };
     const items = getSidebarNavigationItems(user);
     const internal = getVisibleNavigationItems(user);
     assert.equal(new Set(items.map((item) => item.href)).size, items.length);
     assert.deepEqual(
-      items.filter((item) => item.href.startsWith("/")).map((item) => item.href),
+      items
+        .filter((item) => !["/plantel", "/museo"].includes(item.href))
+        .map((item) => item.href),
       internal.flatMap(({ href }) =>
         href === "/account" ? [href, "/account?section=personal"] : [href],
       ),
     );
     assert.deepEqual(
       items
-        .filter((item) => item.href.startsWith("https://"))
+        .filter((item) => ["/plantel", "/museo"].includes(item.href))
         .map(({ label, href }) => [label, href]),
       [
-        ["Museo virtual", "https://la-nueva-guardia.vercel.app/#museo"],
-        ["Plantel", "https://la-nueva-guardia.vercel.app/#plantel"],
+        ["Museo virtual", "/museo"],
+        ["Plantel", "/plantel"],
       ],
     );
     assert.equal(items.filter((item) => item.label === "Plantel").length, 1);
-    assert.ok(internal.every((item) => item.href.startsWith("/")));
+    assert.ok(items.every((item) => item.href.startsWith("/")));
+    for (const path of ["/museo", "/plantel"]) {
+      assert.deepEqual(
+        items.filter(({ href }) => isActivePath(path, href)).map(({ href }) => href),
+        [path],
+      );
+      assert.ok(!internal.some(({ href }) => href === path));
+    }
   }
 });

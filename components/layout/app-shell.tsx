@@ -18,7 +18,7 @@ export function AppShell({ children, settings, user }: AppShellProps) {
     <AppSettingsProvider initialSettings={settings}>
       <GoogleAccountProvider userId={user.id} enabled={googleAuthEnabled()}>
         <NavigationLoadingProvider delayMs={300}>
-          <div className="bg-background min-h-dvh overflow-x-clip">
+          <div className="club-shell bg-background min-h-dvh overflow-x-clip">
             <Navbar user={user} />
             <div className="club-pages mx-auto w-full max-w-7xl min-w-0">{children}</div>
             <MobileBottomNav user={user} />

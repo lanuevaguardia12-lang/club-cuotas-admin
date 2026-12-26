@@ -1,6 +1,5 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { navigationIcons } from "@/components/layout/navigation-icons";
 import { NavigationLink } from "@/components/ui/navigation-link";
@@ -25,14 +24,11 @@ export function Sidebar({ onNavigate, user }: SidebarProps) {
     <nav aria-label="Secciones" className="shrink-0 space-y-1 p-3">
       {visibleItems.map((item) => {
         const Icon = navigationIcons[item.icon];
-        const external = item.href.startsWith("https://");
 
         return (
           <NavigationLink
             key={item.href}
             href={item.href}
-            target={external ? "_blank" : undefined}
-            rel={external ? "noopener noreferrer" : undefined}
             loadingMessage={`Cargando ${item.label}...`}
             aria-current={isActivePath(currentPath, item.href) ? "page" : undefined}
             onClick={onNavigate}
@@ -40,15 +36,6 @@ export function Sidebar({ onNavigate, user }: SidebarProps) {
           >
             <Icon className="size-4" aria-hidden="true" />
             {item.label}
-            {external && (
-              <>
-                <ExternalLink
-                  className="ml-auto size-3.5 opacity-75"
-                  aria-hidden="true"
-                />
-                <span className="sr-only"> (abre en otra pestaña)</span>
-              </>
-            )}
           </NavigationLink>
         );
       })}

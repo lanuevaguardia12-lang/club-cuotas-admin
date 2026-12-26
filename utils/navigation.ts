@@ -34,7 +34,7 @@ export const navigationItems: NavigationItem[] = [
     permission: "fixture:read",
   },
   {
-    label: "Plantel",
+    label: "Plantel interno",
     href: "/squad",
     icon: "players",
     permission: "squad:read",
@@ -170,14 +170,11 @@ export function getVisibleNavigationItems(user: AuthUser) {
   return permittedItems.filter((item) => adminNavigationHrefs.has(item.href));
 }
 
-const clubSite = "https://la-nueva-guardia.vercel.app/";
 type SidebarItem = Pick<NavigationItem, "label" | "href" | "icon">;
 
 // Los dos accesos públicos son exclusivos del lateral. /squad mantiene sus permisos.
 export function getSidebarNavigationItems(user: AuthUser): SidebarItem[] {
-  const items: SidebarItem[] = getVisibleNavigationItems(user).map((item) =>
-    item.href === "/squad" ? { ...item, label: "Plantel interno" } : item,
-  );
+  const items: SidebarItem[] = getVisibleNavigationItems(user);
   const profile = items.findIndex((item) => item.href === "/account");
   if (profile !== -1) {
     items.splice(profile + 1, 0, {
@@ -190,8 +187,8 @@ export function getSidebarNavigationItems(user: AuthUser): SidebarItem[] {
   items.splice(
     fixture + 1,
     0,
-    { label: "Museo virtual", href: clubSite + "#museo", icon: "museum" },
-    { label: "Plantel", href: clubSite + "#plantel", icon: "roster" },
+    { label: "Museo virtual", href: "/museo", icon: "museum" },
+    { label: "Plantel", href: "/plantel", icon: "roster" },
   );
   return items;
 }
