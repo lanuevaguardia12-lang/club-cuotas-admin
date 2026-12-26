@@ -43,9 +43,12 @@ test("El lateral abre el museo y el plantel público para todos los roles y cons
     const user = { role };
     const items = getSidebarNavigationItems(user);
     const internal = getVisibleNavigationItems(user);
+    assert.equal(new Set(items.map((item) => item.href)).size, items.length);
     assert.deepEqual(
       items.filter((item) => item.href.startsWith("/")).map((item) => item.href),
-      internal.map((item) => item.href),
+      internal.flatMap(({ href }) =>
+        href === "/account" ? [href, "/account?section=personal"] : [href],
+      ),
     );
     assert.deepEqual(
       items

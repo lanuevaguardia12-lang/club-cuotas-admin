@@ -19,35 +19,25 @@
 }
 
 .club-topbar,
-.club-bottom,
-.club-sidebar {
+.club-bottom {
   background: var(--club-navy);
   color: white;
 }
 
 .club-topbar button {
   border: 1px solid #d8ecff2b;
-  border-radius: 50%;
+  border-radius: 9999px;
   background: #ffffff0a;
   color: white;
 }
 .club-topbar button:hover {
   background: #ffffff1c;
 }
-.club-sidebar a,
 .club-bottom a {
   color: #becfea;
 }
-.club-sidebar a[aria-current],
 .club-bottom a[aria-current] {
   color: var(--club-ice);
-}
-.club-sidebar a:hover,
-.club-sidebar a[aria-current] {
-  background: #72d6ff14;
-}
-.club-sidebar a[aria-current] {
-  box-shadow: inset 3px 0 var(--club-ice);
 }
 .club-bottom {
   border-top: 1px solid #ffffff1c;
@@ -84,8 +74,7 @@
   border-radius: 0 0 4px 4px;
   background: currentColor;
 }
-.club-bottom a:focus-visible,
-.club-sidebar a:focus-visible {
+.club-bottom a:focus-visible {
   outline: 2px solid var(--club-ice);
   outline-offset: -2px;
 }

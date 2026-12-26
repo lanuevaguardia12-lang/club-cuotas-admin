@@ -178,6 +178,14 @@ export function getSidebarNavigationItems(user: AuthUser): SidebarItem[] {
   const items: SidebarItem[] = getVisibleNavigationItems(user).map((item) =>
     item.href === "/squad" ? { ...item, label: "Plantel interno" } : item,
   );
+  const profile = items.findIndex((item) => item.href === "/account");
+  if (profile !== -1) {
+    items.splice(profile + 1, 0, {
+      label: "Información personal",
+      href: "/account?section=personal",
+      icon: "account",
+    });
+  }
   const fixture = items.findIndex((item) => item.href === "/fixture");
   items.splice(
     fixture + 1,

@@ -1,19 +1,13 @@
 "use client";
 
-import { UserRound } from "lucide-react";
-import Link from "next/link";
+import { Menu } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { LogoutButton } from "@/components/auth/logout-button";
+import { Sidebar } from "@/components/layout/sidebar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetHeading,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeading, SheetTrigger } from "@/components/ui/sheet";
 import { roleLabels } from "@/lib/auth/roles";
 import type { AuthUser } from "@/types/auth";
 
@@ -65,51 +59,42 @@ export function ProfileMenu({ user }: ProfileMenuProps) {
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="size-10 overflow-hidden rounded-full border p-0"
+          className="py-0 pr-1 pl-3"
           aria-label={`Abrir menú de ${user.name}`}
         >
-          {photoDataUrl && !photoFailed ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={photoDataUrl}
-              alt=""
-              className="size-full object-cover"
-              onError={() => setPhotoFailed(true)}
-            />
-          ) : (
-            <span className="bg-primary text-primary-foreground grid size-full place-items-center text-sm font-semibold">
-              {initials}
-            </span>
-          )}
+          <Menu aria-hidden="true" />
+          <span className="size-8 overflow-hidden rounded-full">
+            {photoDataUrl && !photoFailed ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={photoDataUrl}
+                alt=""
+                className="size-full object-cover"
+                onError={() => setPhotoFailed(true)}
+              />
+            ) : (
+              <span className="bg-primary text-primary-foreground grid size-full place-items-center text-sm font-semibold">
+                {initials}
+              </span>
+            )}
+          </span>
         </Button>
       </SheetTrigger>
       <SheetContent side="right" className="flex w-[min(88vw,360px)] flex-col gap-0 p-0">
-        <SheetHeading title="Mi cuenta">
+        <SheetHeading title="Menú principal">
           {user.name} · {roleLabels[user.role]}
         </SheetHeading>
 
-        <nav aria-label="Opciones de cuenta" className="grid gap-1 p-3">
-          <SheetClose asChild>
-            <Link
-              href="/account?section=personal"
-              className="hover:bg-accent focus-visible:bg-accent flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium outline-none"
-            >
-              <UserRound className="size-4" aria-hidden="true" />
-              Información personal
-            </Link>
-          </SheetClose>
-        </nav>
-
-        <div className="border-border mt-auto grid gap-2 border-t p-3">
-          <ThemeToggle showLabel />
-          <SheetClose asChild>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          <Sidebar user={user} onNavigate={() => setOpen(false)} />
+          <div className="border-border mt-auto grid shrink-0 gap-2 border-t p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <ThemeToggle showLabel />
             <LogoutButton
               className="w-full justify-start"
               variant="ghost"
               size="default"
             />
-          </SheetClose>
+          </div>
         </div>
       </SheetContent>
     </Sheet>
