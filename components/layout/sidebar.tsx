@@ -1,12 +1,13 @@
 "use client";
 
+import { ExternalLink } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { navigationIcons } from "@/components/layout/navigation-icons";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { useAppSettings } from "@/components/providers/app-settings-provider";
 import { NavigationLink } from "@/components/ui/navigation-link";
-import { getVisibleNavigationItems, isActivePath } from "@/utils/navigation";
+import { getSidebarNavigationItems, isActivePath } from "@/utils/navigation";
 import { cn } from "@/lib/utils";
 import type { AuthUser } from "@/types/auth";
 
@@ -19,7 +20,7 @@ interface SidebarProps {
 export function Sidebar({ className, onNavigate, user }: SidebarProps) {
   const pathname = usePathname();
   const { settings } = useAppSettings();
-  const visibleItems = getVisibleNavigationItems(user);
+  const visibleItems = getSidebarNavigationItems(user);
 
   return (
     <aside className={cn("club-sidebar flex h-full min-h-0 flex-col", className)}>
@@ -42,11 +43,14 @@ export function Sidebar({ className, onNavigate, user }: SidebarProps) {
       >
         {visibleItems.map((item) => {
           const Icon = navigationIcons[item.icon];
+          const external = item.href.startsWith("https://");
 
           return (
             <NavigationLink
               key={item.href}
               href={item.href}
+              target={external ? "_blank" : undefined}
+              rel={external ? "noopener noreferrer" : undefined}
               loadingMessage={`Cargando ${item.label}...`}
               aria-current={isActivePath(pathname, item.href) ? "page" : undefined}
               onClick={onNavigate}
@@ -54,6 +58,15 @@ export function Sidebar({ className, onNavigate, user }: SidebarProps) {
             >
               <Icon className="size-4" aria-hidden="true" />
               {item.label}
+              {external && (
+                <>
+                  <ExternalLink
+                    className="ml-auto size-3.5 opacity-75"
+                    aria-hidden="true"
+                  />
+                  <span className="sr-only"> (abre en otra pestaña)</span>
+                </>
+              )}
             </NavigationLink>
           );
         })}

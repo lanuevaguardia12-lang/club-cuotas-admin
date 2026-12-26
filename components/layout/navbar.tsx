@@ -1,7 +1,6 @@
 "use client";
 
 import { Menu } from "lucide-react";
-import { getVisibleNavigationItems } from "@/utils/navigation";
 import { useState } from "react";
 
 import { BrandMark } from "@/components/brand/brand-mark";
@@ -25,29 +24,27 @@ export function Navbar({ user }: NavbarProps) {
   return (
     <header className="club-topbar sticky top-0 z-30">
       <div className="flex h-16 items-center gap-2 px-3 min-[375px]:gap-3 min-[375px]:px-4 sm:px-6 lg:px-8">
-        {getVisibleNavigationItems(user).length > 5 ? (
-          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-            <SheetTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="lg:hidden"
-                aria-label="Abrir menú"
-              >
-                <Menu className="size-5" aria-hidden="true" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-72 p-0">
-              <SheetTitle className="sr-only">Menú principal</SheetTitle>
-              <Sidebar
-                user={user}
-                className="h-full"
-                onNavigate={() => setMenuOpen(false)}
-              />
-            </SheetContent>
-          </Sheet>
-        ) : null}
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label="Abrir menú"
+            >
+              <Menu className="size-5" aria-hidden="true" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-72 p-0">
+            <SheetTitle className="sr-only">Menú principal</SheetTitle>
+            <Sidebar
+              user={user}
+              className="h-full"
+              onNavigate={() => setMenuOpen(false)}
+            />
+          </SheetContent>
+        </Sheet>
 
         <div className="flex min-w-0 items-center gap-2 lg:hidden">
           <BrandMark

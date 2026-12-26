@@ -16,7 +16,6 @@ export function MobileBottomNav({ user }: { user: AuthUser }) {
   const items = orderMobileNavigationItems(getVisibleNavigationItems(user));
   const rail = useRef<HTMLDivElement>(null);
 
-  // Los roles con más de cinco destinos también pueden entrar por el menú lateral.
   useEffect(() => {
     const list = rail.current;
     const current = list?.querySelector<HTMLElement>('[aria-current="page"]');

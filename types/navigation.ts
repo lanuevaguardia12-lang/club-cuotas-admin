@@ -6,6 +6,8 @@ export type NavigationIcon =
   | "myFee"
   | "playerOfMatch"
   | "fixture"
+  | "museum"
+  | "roster"
   | "feeTracking"
   | "equipmentTracking"
   | "players"

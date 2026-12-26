@@ -2,8 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRuntime } from "./runtime.mjs";
 
-const { getVisibleNavigationItems, orderMobileNavigationItems, isActivePath } =
-  createRuntime().load("utils/navigation.ts");
+const {
+  getSidebarNavigationItems,
+  getVisibleNavigationItems,
+  orderMobileNavigationItems,
+  isActivePath,
+} = createRuntime().load("utils/navigation.ts");
 test("El menú móvil conserva los accesos y permisos de cada rol sin repetir destinos", () => {
   for (const role of ["player", "coach", "fan", "treasurer", "admin"]) {
     const allowed = getVisibleNavigationItems({ role });
@@ -32,4 +36,27 @@ test("La navegación marca la sección activa al entrar en una subpágina", () =
   assert.ok(isActivePath("/match-attendance", "/fixture"));
   assert.ok(!isActivePath("/players", "/"));
   assert.ok(!isActivePath("/players-extra", "/players"));
+});
+
+test("El lateral abre el museo y el plantel público para todos los roles y conserva las rutas privadas", () => {
+  for (const role of ["player", "coach", "fan", "treasurer", "admin"]) {
+    const user = { role };
+    const items = getSidebarNavigationItems(user);
+    const internal = getVisibleNavigationItems(user);
+    assert.deepEqual(
+      items.filter((item) => item.href.startsWith("/")).map((item) => item.href),
+      internal.map((item) => item.href),
+    );
+    assert.deepEqual(
+      items
+        .filter((item) => item.href.startsWith("https://"))
+        .map(({ label, href }) => [label, href]),
+      [
+        ["Museo virtual", "https://la-nueva-guardia.vercel.app/#museo"],
+        ["Plantel", "https://la-nueva-guardia.vercel.app/#plantel"],
+      ],
+    );
+    assert.equal(items.filter((item) => item.label === "Plantel").length, 1);
+    assert.ok(internal.every((item) => item.href.startsWith("/")));
+  }
 });

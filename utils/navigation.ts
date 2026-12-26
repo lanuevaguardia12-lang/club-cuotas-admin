@@ -170,6 +170,24 @@ export function getVisibleNavigationItems(user: AuthUser) {
   return permittedItems.filter((item) => adminNavigationHrefs.has(item.href));
 }
 
+const clubSite = "https://la-nueva-guardia.vercel.app/";
+type SidebarItem = Pick<NavigationItem, "label" | "href" | "icon">;
+
+// Los dos accesos públicos son exclusivos del lateral. /squad mantiene sus permisos.
+export function getSidebarNavigationItems(user: AuthUser): SidebarItem[] {
+  const items: SidebarItem[] = getVisibleNavigationItems(user).map((item) =>
+    item.href === "/squad" ? { ...item, label: "Plantel interno" } : item,
+  );
+  const fixture = items.findIndex((item) => item.href === "/fixture");
+  items.splice(
+    fixture + 1,
+    0,
+    { label: "Museo virtual", href: clubSite + "#museo", icon: "museum" },
+    { label: "Plantel", href: clubSite + "#plantel", icon: "roster" },
+  );
+  return items;
+}
+
 const mobileOrder = [
   "/account",
   "/mi-cuota",
