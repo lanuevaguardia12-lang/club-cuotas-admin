@@ -168,8 +168,6 @@ export function PlayerDirectoryContent({
           canWrite={canWrite}
           editingId={editingId}
           message={message}
-          setMessage={setMessage}
-          setLoadingMessage={setLoadingMessage}
           onSubmit={onSubmit}
           handleCancelEdit={handleCancelEdit}
         />

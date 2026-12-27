@@ -1,23 +1,17 @@
 import { Button } from "@/components/ui/button";
 import type { UseFormReturn } from "react-hook-form";
 import type { PlayerFormValues } from "@/lib/players/player-schema";
-import { Camera, UserRound } from "lucide-react";
-import { useRef } from "react";
+import { UserRound } from "lucide-react";
 import { useWatch } from "react-hook-form";
-import { resizeProfilePhoto } from "@/lib/resize-profile-photo";
+import { PhotoEditor } from "@/components/players/photo-editor";
 
 export function PlayerPhotoField({
   form,
   canWrite,
-  setMessage,
-  setLoadingMessage,
 }: {
   form: UseFormReturn<PlayerFormValues>;
   canWrite: boolean;
-  setMessage: (message: string) => void;
-  setLoadingMessage: (message: string) => void;
 }) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const {
     setValue,
     register,
@@ -25,26 +19,6 @@ export function PlayerPhotoField({
     formState: { errors },
   } = form;
   const watchedProfilePhotoDataUrl = useWatch({ control, name: "profilePhotoDataUrl" });
-  async function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    setMessage("");
-    setLoadingMessage("Procesando foto...");
-
-    try {
-      const dataUrl = await resizeProfilePhoto(file);
-      setValue("profilePhotoDataUrl", dataUrl, { shouldDirty: true });
-    } catch {
-      setMessage("No se pudo cargar la foto.");
-    } finally {
-      setLoadingMessage("");
-      event.target.value = "";
-    }
-  }
 
   return (
     <>
@@ -59,30 +33,24 @@ export function PlayerPhotoField({
               <img
                 src={watchedProfilePhotoDataUrl}
                 alt="Foto de perfil"
-                className="size-full object-cover"
+                className="size-full object-contain"
               />
             ) : (
               <UserRound className="text-muted-foreground size-8" />
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
+            <PhotoEditor
+              name={form.getValues("name")}
+              value={watchedProfilePhotoDataUrl}
               disabled={!canWrite}
-              onChange={handlePhotoChange}
+              onApply={(photo) =>
+                setValue("profilePhotoDataUrl", photo, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
             />
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!canWrite}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <Camera />
-              Cargar foto
-            </Button>
             {watchedProfilePhotoDataUrl ? (
               <Button
                 type="button"

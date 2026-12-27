@@ -12,6 +12,7 @@
 }
 
 .stage {
+  overflow: hidden;
   grid-column: 1 / -1;
   display: grid;
   position: relative;
@@ -52,8 +53,8 @@
 }
 .portrait {
   bottom: 0;
-  height: 94%;
-  width: 90%;
+  height: 100%;
+  width: 100%;
   mask-image: linear-gradient(black 56%, transparent 99%);
 }
 .framed,

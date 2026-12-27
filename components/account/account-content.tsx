@@ -1,11 +1,10 @@
 "use client";
 
-import { resizeProfilePhoto } from "@/lib/resize-profile-photo";
+import { PhotoEditor } from "@/components/players/photo-editor";
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Cake,
-  Camera,
   ChevronDown,
   CircleDot,
   Hash,
@@ -22,7 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -82,7 +81,6 @@ interface AccountContentProps {
 }
 
 export function AccountContent({ profile, view = "summary" }: AccountContentProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [profileMessage, setProfileMessage] = useState("");
   const [passwordMessage, setPasswordMessage] = useState("");
   const [loadingMessage, setLoadingMessage] = useState("");
@@ -164,27 +162,6 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
     }
   }
 
-  async function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    setProfileMessage("");
-    setLoadingMessage("Procesando foto...");
-
-    try {
-      const dataUrl = await resizeProfilePhoto(file);
-      setValue("profilePhotoDataUrl", dataUrl, { shouldDirty: true });
-    } catch {
-      setProfileMessage("No se pudo cargar la foto.");
-    } finally {
-      setLoadingMessage("");
-      event.target.value = "";
-    }
-  }
-
   return (
     <section className="mx-auto grid w-full max-w-5xl gap-4">
       <LoadingModal open={isLoading} description={loadingMessage || "Guardando..."} />
@@ -229,7 +206,7 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
                   <img
                     src={photoDataUrl}
                     alt="Foto de perfil"
-                    className="absolute inset-0 size-full object-cover object-top"
+                    className="absolute inset-0 size-full object-contain"
                     onError={() => setPhotoFailed(true)}
                   />
                 ) : (
@@ -237,14 +214,18 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
                 )}
               </div>
               {view === "personal" ? (
-                <button
-                  type="button"
-                  className="bg-background text-foreground absolute -right-2 -bottom-2 grid size-10 place-items-center rounded-full border shadow-sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label="Cargar foto"
-                >
-                  <Camera className="size-4" aria-hidden="true" />
-                </button>
+                <PhotoEditor
+                  name={profile.name}
+                  compact
+                  value={photoDataUrl}
+                  disabled={profileSubmitting}
+                  onApply={(photo) =>
+                    setValue("profilePhotoDataUrl", photo, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                />
               ) : null}
             </div>
 
@@ -286,16 +267,6 @@ export function AccountContent({ profile, view = "summary" }: AccountContentProp
             </div>
           </div>
         </section>
-      ) : null}
-
-      {view === "personal" ? (
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          onChange={handlePhotoChange}
-        />
       ) : null}
 
       {view === "summary" && player ? (

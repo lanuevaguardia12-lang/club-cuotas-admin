@@ -1,4 +1,5 @@
 import type { PlayerSportsProfile } from "@/types/players";
+import { savedFraming } from "@/lib/players/photo-framing";
 import { PositionPitch } from "./position-pitch";
 import { BootPrints } from "./boot-prints";
 import { AttendanceStreak } from "./attendance-streak";
@@ -16,6 +17,7 @@ export async function PlayerSportsCard({ name, sports, personal }: Props) {
   const surname = name.trim().split(/\s+/).at(-1) ?? "";
   // Old uploads were cropped to opaque square JPEGs.
   const framed = player.photo?.startsWith("data:image/jpeg");
+  const framing = savedFraming(name, player.photo);
   return (
     <section
       className={personal ? styles.personal : styles.card}
@@ -32,6 +34,21 @@ export async function PlayerSportsCard({ name, sports, personal }: Props) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           alt=""
+          style={
+            framing.zoom !== 1
+              ? {
+                  height: framing.zoom * 100 + "%",
+                  top: (0.5 + framing.y - framing.zoom / 2) * 100 + "%",
+                  width: "auto",
+                  maxWidth: "none",
+                  left: "50%",
+                  transform:
+                    "translateX(" +
+                    (-50 + (100 * framing.x) / (0.87 * framing.zoom)) +
+                    "%)",
+                }
+              : undefined
+          }
           className={
             !player.photo ? styles.crest : framed ? styles.framed : styles.portrait
           }

@@ -12,8 +12,6 @@ export function PlayerForm({
   canWrite,
   editingId,
   message,
-  setMessage,
-  setLoadingMessage,
   onSubmit,
   handleCancelEdit,
 }: {
@@ -21,8 +19,6 @@ export function PlayerForm({
   canWrite: boolean;
   editingId: string;
   message: string;
-  setMessage: (message: string) => void;
-  setLoadingMessage: (message: string) => void;
   onSubmit: (values: PlayerFormValues) => Promise<void>;
   handleCancelEdit: () => void;
 }) {
@@ -42,12 +38,7 @@ export function PlayerForm({
       <CardContent>
         <form className="grid gap-4" onSubmit={handleSubmit(onSubmit)}>
           <input type="hidden" {...register("id")} />
-          <PlayerPhotoField
-            form={form}
-            canWrite={canWrite}
-            setMessage={setMessage}
-            setLoadingMessage={setLoadingMessage}
-          />
+          <PlayerPhotoField key={editingId} form={form} canWrite={canWrite} />
           <Field label="Nombre y apellido" error={errors.name?.message}>
             <input
               {...register("name")}
