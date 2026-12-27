@@ -101,3 +101,87 @@ test("El fixture preserva el marcador oficial, separa los equipos y limita goles
   assert.deepEqual(result.matches[1].score, [0, 2]);
   assert.doesNotMatch(JSON.stringify(result), /secret|internal|convokedPlayerNames/);
 });
+
+test("El plantel público omite los dos nombres sin cambiar los registros originales", () => {
+  const records = [
+    "Tomás Bentancourt",
+    "Joaquin Herrera",
+    "Joaquín Braga",
+    "Agustín López",
+  ].map((name) => ({ ...roster[0], name }));
+  assert.deepEqual(
+    publicDirectory(records, []).players.map((p) => p.name),
+    ["Joaquín Braga", "Agustín López"],
+  );
+  assert.equal(records.length, 4);
+});
+
+test("El DT suma solo sus asistencias y usa la efectividad de la app, incluidos penales", () => {
+  const { coachStats } = createRuntime().load(
+    "services/database/records/coach/sports.ts",
+  );
+  const date = "2026-08-19";
+  const base = {
+    id: "1",
+    isClubMatch: true,
+    localTeam: "Regatas",
+    visitorTeam: club,
+    dateIso: date,
+    competitionKind: "cup",
+    localScore: 1,
+    visitorScore: 1,
+    status: "played",
+    localPenaltyScore: 2,
+    visitorPenaltyScore: 4,
+  };
+  const fixtures = [
+    base,
+    {
+      ...base,
+      id: "2",
+      competitionKind: "league",
+      localTeam: club,
+      visitorTeam: "Sur",
+      localScore: 0,
+    },
+    {
+      ...base,
+      id: "3",
+      competitionKind: "league",
+      localTeam: "Norte",
+      localPenaltyScore: undefined,
+      visitorPenaltyScore: undefined,
+    },
+    {
+      ...base,
+      id: "4",
+      status: "without-result",
+      localScore: undefined,
+      visitorScore: undefined,
+    },
+    { ...base, id: "5", localTeam: "Otro" },
+  ];
+  const records = [
+    { date: "2026-08-18", rival: "Regatas", kind: "cup" },
+    { date, fixtureId: "2", rival: "Sur" },
+    { date, rival: "Norte", kind: "league" },
+    { date, rival: "Amistoso", kind: "friendly" },
+    { date, fixtureId: "4", rival: "Regatas" },
+    { date: "2025-08-19", rival: "Otro" },
+    { date: "2026-12-31", rival: "Otro" },
+  ];
+  assert.deepEqual(coachStats(records, fixtures, 2026, "2026-12-20"), {
+    year: 2026,
+    directed: 5,
+    played: 3,
+    wins: 1,
+    draws: 1,
+    losses: 1,
+    effectiveness: 44,
+  });
+  assert.equal(coachStats([], fixtures, 2026, date).effectiveness, null);
+  assert.equal(
+    coachStats([{ date, rival: "Otro", kind: "league" }], fixtures, 2026, date).played,
+    0,
+  );
+});

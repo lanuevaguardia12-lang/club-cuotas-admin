@@ -1,4 +1,9 @@
 import "server-only";
+import { normalizeText } from "@/lib/normalize-text";
+import {
+  coachStats,
+  type CoachAttendance,
+} from "@/services/database/records/coach/sports";
 import { APP_TEAM_NAME, getLeagueFixtureData } from "@/lib/league-fixture";
 import { getArgentinaDateIso } from "@/lib/player-of-match/argentina-date";
 import { normalizeTeamProfileKey } from "@/lib/team-profiles";
@@ -44,37 +49,45 @@ export async function readPublicDirectory() {
   return publicDirectory(roster, teams);
 }
 
+const hiddenFromSquad = new Set(["tomas bentancourt", "joaquin herrera"]);
+
 export function publicDirectory(roster: SquadMember[], teams: Badge[]) {
   return {
     teams: teams
       .filter((team) => raster(team.image))
       .map(({ name, short, image }) => ({ name, short, image })),
-    players: roster.map((player) => ({
-      name: player.name,
-      category: player.category,
-      number: player.number,
-      role: player.role,
-      foot: player.foot,
-      portrait: raster(player.photo),
-      matches: player.matches,
-    })),
+    players: roster
+      .filter((player) => !hiddenFromSquad.has(normalizeText(player.name)))
+      .map((player) => ({
+        name: player.name,
+        category: player.category,
+        number: player.number,
+        role: player.role,
+        foot: player.foot,
+        portrait: raster(player.photo),
+        matches: player.matches,
+      })),
   };
 }
 
 export async function readPublicFixture() {
   const sql = directoryDatabase();
-  const [league, roster, overrides] = await Promise.all([
+  const [league, roster, overrides, attendances] = await Promise.all([
     getLeagueFixtureData(),
     sql<Pick<SquadMember, "id" | "name">[]>`select id,name from club_directory.players
       where status='active' and coalesce(data->>'leftAt','')=''`,
     sql<
       { data: FixtureMatchScheduleOverride }[]
     >`select data from club_app.records where kind='fixture-overrides'`,
+    sql<
+      CoachAttendance[]
+    >`select date::text as date, data->>'rival' as rival, data->>'sourceType' as kind, data->>'fixtureId' as "fixtureId" from club_matches.matches where data->>'coachAttended'='true'`,
   ]);
   return buildPublicSports(
     league,
     roster,
     overrides.map((row) => row.data),
+    attendances,
   );
 }
 
@@ -119,6 +132,7 @@ export function buildPublicSports(
   league: LeagueFixtureData,
   roster: Pick<SquadMember, "id" | "name">[],
   overrides: FixtureMatchScheduleOverride[],
+  attendances: CoachAttendance[] = [],
 ) {
   const lookup = createMatchPlayerNameResolver(roster);
   const resolve = (name: string) => {
@@ -129,12 +143,20 @@ export function buildPublicSports(
     const short = lookup(given.split(" ")[0] + " " + surname);
     return roster.some((p) => p.name === short) ? short : full;
   };
-  const matches = applyFixtureMatchScheduleOverrides(league.allClubMatches, overrides)
-    .filter((match) => match.dateIso && match.isClubMatch && !match.involvesBye)
-    .map((match) => publicMatch(match, resolve));
+  const fixtures = applyFixtureMatchScheduleOverrides(
+    league.allClubMatches,
+    overrides,
+  ).filter((match) => match.dateIso && match.isClubMatch && !match.involvesBye);
+  const matches = fixtures.map((match) => publicMatch(match, resolve));
   // Only explicitly listed sports fields may cross the public boundary.
   return {
     club: APP_TEAM_NAME,
+    coach: coachStats(
+      attendances,
+      fixtures,
+      league.selectedYear,
+      getArgentinaDateIso(new Date()),
+    ),
     tournament: league.selectedTournamentName,
     division: league.selectedCategoryName,
     year: league.selectedYear,
