@@ -180,6 +180,17 @@ test("El DT suma solo sus asistencias y usa la efectividad de la app, incluidos 
     effectiveness: 44,
   });
   assert.equal(coachStats([], fixtures, 2026, date).effectiveness, null);
+  const promotion = {
+    ...base,
+    categoryName: "Primera Promoción A - B",
+    localPenaltyScore: undefined,
+    visitorPenaltyScore: undefined,
+  };
+  assert.equal(
+    coachStats([{ date, rival: "Regatas", kind: "league" }], [promotion], 2026, date)
+      .draws,
+    1,
+  );
   assert.equal(
     coachStats([{ date, rival: "Otro", kind: "league" }], fixtures, 2026, date).played,
     0,

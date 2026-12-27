@@ -31,8 +31,15 @@ export function coachStats(
   for (const row of season) {
     if (row.fixtureId || row.kind === "friendly") continue;
     const candidates = available.filter((match) => {
-      if (chosen.has(match) || (row.kind && row.kind !== match.competitionKind))
-        return false;
+      if (chosen.has(match)) return false;
+      // La liga clasifica la promoción como copa. La asistencia de la ida
+      // se registró como liga, con el mismo rival y la misma fecha.
+      const promotion =
+        row.kind === "league" &&
+        match.competitionKind === "cup" &&
+        match.dateIso === row.date &&
+        /\bpromocion\b/.test(normalizeText(match.categoryName ?? ""));
+      if (row.kind && row.kind !== match.competitionKind && !promotion) return false;
       const rival =
         match.localTeam === APP_TEAM_NAME ? match.visitorTeam : match.localTeam;
       return normalizeText(rival) === normalizeText(row.rival);
