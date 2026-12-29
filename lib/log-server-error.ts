@@ -46,6 +46,7 @@ type ServerEvent =
   | "cash-flow.delete_failed"
   | "fixture.match_lookup_failed"
   | "fixture.coach_notification_failed"
+  | "public.sports_failed"
   | "league.competition_failed"
   | "league.details_failed"
   | "league.year_matches_failed"

@@ -12,16 +12,13 @@ import { APP_TEAM_NAME } from "@/lib/fixture/team";
 export function mergePlayerOfMatchMatches(
   sheetMatches: MatchRecord[],
   fixtureMatches: LeagueFixtureMatch[],
+  findMatch = findSheetMatchForFixture,
 ) {
   const matchedSheetIds = new Set<string>();
   const officialMatches = fixtureMatches
     .filter((match) => match.dateIso && match.isClubMatch && !match.involvesBye)
     .map((fixtureMatch) => {
-      const sheetMatch = findSheetMatchForFixture(
-        sheetMatches,
-        fixtureMatch,
-        matchedSheetIds,
-      );
+      const sheetMatch = findMatch(sheetMatches, fixtureMatch, matchedSheetIds);
 
       if (sheetMatch) {
         matchedSheetIds.add(sheetMatch.id);
@@ -154,6 +151,6 @@ function getFixtureResultLabel(match: LeagueFixtureMatch) {
   return "Pendiente";
 }
 
-function createFixturePlayerOfMatchId(match: LeagueFixtureMatch) {
+export function createFixturePlayerOfMatchId(match: LeagueFixtureMatch) {
   return `fixture-${match.id}`;
 }

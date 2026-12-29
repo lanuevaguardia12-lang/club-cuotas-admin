@@ -1,3 +1,4 @@
+import { publicSchedule } from "@/services/database/public-schedule";
 import "server-only";
 import { normalizeText } from "@/lib/normalize-text";
 import {
@@ -70,12 +71,19 @@ export function publicDirectory(roster: SquadMember[], teams: Badge[]) {
   };
 }
 
+export function readPublicRoster() {
+  const sql = directoryDatabase();
+  return sql<
+    Pick<SquadMember, "id" | "name">[]
+  >`select id,name from club_directory.players
+      where status='active' and coalesce(data->>'leftAt','')=''`;
+}
+
 export async function readPublicFixture() {
   const sql = directoryDatabase();
   const [league, roster, overrides, attendances] = await Promise.all([
     getLeagueFixtureData(),
-    sql<Pick<SquadMember, "id" | "name">[]>`select id,name from club_directory.players
-      where status='active' and coalesce(data->>'leftAt','')=''`,
+    readPublicRoster(),
     sql<
       { data: FixtureMatchScheduleOverride }[]
     >`select data from club_app.records where kind='fixture-overrides'`,
@@ -101,7 +109,10 @@ function score(home?: number, away?: number) {
   return typeof home === "number" && typeof away === "number" ? [home, away] : null;
 }
 
-function publicMatch(match: LeagueFixtureMatch, resolve: (name: string) => string) {
+export function publicMatch(
+  match: LeagueFixtureMatch,
+  resolve: (name: string) => string,
+) {
   const result = score(match.localScore, match.visitorScore);
   const scorers = [match.localTeam, match.visitorTeam].map((team, index) => {
     const goals = match.goalEvents.filter(
@@ -128,12 +139,7 @@ function publicMatch(match: LeagueFixtureMatch, resolve: (name: string) => strin
   };
 }
 
-export function buildPublicSports(
-  league: LeagueFixtureData,
-  roster: Pick<SquadMember, "id" | "name">[],
-  overrides: FixtureMatchScheduleOverride[],
-  attendances: CoachAttendance[] = [],
-) {
+export function publicPlayerResolver(roster: Pick<SquadMember, "id" | "name">[]) {
   const lookup = createMatchPlayerNameResolver(roster);
   const resolve = (name: string) => {
     const [surname, given] = name.split(",").map((part) => part.trim());
@@ -143,9 +149,34 @@ export function buildPublicSports(
     const short = lookup(given.split(" ")[0] + " " + surname);
     return roster.some((p) => p.name === short) ? short : full;
   };
+  return resolve;
+}
+
+/** Shared public fields for the home table and every tournament division. */
+export function publicStandings(rows: LeagueFixtureData["standings"]) {
+  return rows.map((row) => ({
+    position: row.position,
+    team: row.teamName,
+    played: row.played,
+    won: row.won,
+    drawn: row.drawn,
+    lost: row.lost,
+    gf: row.goalsFor,
+    ga: row.goalsAgainst,
+    points: row.points,
+  }));
+}
+
+export function buildPublicSports(
+  league: LeagueFixtureData,
+  roster: Pick<SquadMember, "id" | "name">[],
+  overrides: FixtureMatchScheduleOverride[],
+  attendances: CoachAttendance[] = [],
+) {
+  const resolve = publicPlayerResolver(roster);
   const fixtures = applyFixtureMatchScheduleOverrides(
     league.allClubMatches,
-    overrides,
+    publicSchedule(overrides),
   ).filter((match) => match.dateIso && match.isClubMatch && !match.involvesBye);
   const matches = fixtures.map((match) => publicMatch(match, resolve));
   // Only explicitly listed sports fields may cross the public boundary.
@@ -161,17 +192,7 @@ export function buildPublicSports(
     division: league.selectedCategoryName,
     year: league.selectedYear,
     asOf: getArgentinaDateIso(new Date(league.source.fetchedAt)),
-    standings: league.standings.map((row) => ({
-      position: row.position,
-      team: row.teamName,
-      played: row.played,
-      won: row.won,
-      drawn: row.drawn,
-      lost: row.lost,
-      gf: row.goalsFor,
-      ga: row.goalsAgainst,
-      points: row.points,
-    })),
+    standings: publicStandings(league.standings),
     matches,
   };
 }

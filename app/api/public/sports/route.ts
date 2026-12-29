@@ -1,3 +1,5 @@
+import { readPublicHistory } from "@/services/database/public-history/read";
+import { logServerError } from "@/lib/log-server-error";
 import {
   readPublicFixture,
   readPublicDirectory,
@@ -11,12 +13,14 @@ export async function GET(request: Request) {
     "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
   };
   try {
-    const fixture = new URL(request.url).searchParams.get("part") === "fixture";
+    const part = new URL(request.url).searchParams.get("part");
+    if (part === "history") return Response.json(await readPublicHistory(), { headers });
     return Response.json(
-      fixture ? await readPublicFixture() : await readPublicDirectory(),
+      part === "fixture" ? await readPublicFixture() : await readPublicDirectory(),
       { headers },
     );
-  } catch {
+  } catch (error) {
+    logServerError("public.sports_failed", error);
     return Response.json(
       { error: "Datos deportivos no disponibles." },
       {
