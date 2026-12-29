@@ -1,3 +1,4 @@
+import { sportsPortrait } from "@/lib/players/sports-portrait";
 import { SectionHeader } from "@/components/layout/section-header";
 import { redirect } from "next/navigation";
 
@@ -39,7 +40,7 @@ export default async function AccountPage({
             jerseyNumber: player.jerseyNumber,
             position: player.position,
             preferredFoot: player.preferredFoot,
-            photo: data.profile.profilePhotoDataUrl,
+            photo: sportsPortrait(player.id, data.profile.profilePhotoDataUrl),
             played: player.attendance.totalMatches
               ? player.attendance.attendedMatches
               : undefined,

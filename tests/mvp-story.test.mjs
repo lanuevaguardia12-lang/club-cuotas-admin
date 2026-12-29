@@ -72,3 +72,110 @@ test("MVP closing time is compact and uses Argentina time across midnight", () =
   assert.equal(formatDateTime("2026-10-20T01:00:00Z"), "hoy a las 22:00");
   assert.equal(formatDateTime("2026-10-21T03:05:00Z"), "21/10 · 00:05");
 });
+
+test("the MVP story reserves the header for the rival even with a tight crop", () => {
+  const runtime = createRuntime();
+  const { drawPortrait } = runtime.load("lib/player-of-match/story/draw-avatar.ts");
+  const { FIXTURE_BASELINE } = runtime.load("lib/player-of-match/story/dimensions.ts");
+  const starts = [];
+  const ctx = {
+    drawImage: (_image, _x, y) => starts.push(y),
+    save() {},
+    restore() {},
+    beginPath() {},
+    clip() {},
+    fill() {},
+    stroke() {},
+    arc: (_x, y, radius) => starts.push(y - radius),
+    fillText() {},
+  };
+  for (const featured of [true, false]) {
+    for (const [width, height] of [
+      [445, 512],
+      [800, 1210],
+      [512, 512],
+    ]) {
+      drawPortrait(
+        ctx,
+        "Jugador de prueba",
+        { src: "data:image/webp;base64,", width, height },
+        540,
+        featured,
+      );
+    }
+    drawPortrait(ctx, "Jugador de prueba", undefined, 540, featured);
+  }
+  assert.equal(starts.length, 8);
+  assert.ok(Math.min(...starts) >= FIXTURE_BASELINE + 50);
+});
+
+test("a new upload or removed photo supersedes the legacy club portrait", () => {
+  const runtime = createRuntime();
+  const { sportsPortrait, bundledPortrait } = runtime.load(
+    "lib/players/sports-portrait.ts",
+  );
+  for (const value of ["", "data:image/webp;base64,AAA", "data:image/jpeg;base64,AQID"]) {
+    assert.equal(sportsPortrait("roman-cetrangolo", value), value);
+  }
+  assert.equal(
+    bundledPortrait("/brand/plantel/roman-cetrangolo.png"),
+    "/brand/plantel/roman-cetrangolo.png",
+  );
+  assert.equal(bundledPortrait("/brand/plantel/../../private"), undefined);
+  assert.equal(bundledPortrait("https://example.com/photo"), undefined);
+});
+test("the podium and player profile share the same club portrait for a legacy avatar", async () => {
+  const runtime = createRuntime({
+    mocks: {
+      "node:crypto": {
+        createHash: () => ({
+          update: () => ({
+            digest: () =>
+              "da2994d6a026aeae326d989efe6bdbac1c4a0d8e5907035fde70967c8a7513fd",
+          }),
+        }),
+      },
+    },
+  });
+  const { buildPlayerPhotoMap } = runtime.load(
+    "services/database/player-of-match/player-photos.ts",
+  );
+  const player = {
+    id: "roman-cetrangolo",
+    name: "Roman Cetrangolo",
+    profilePhotoDataUrl: "data:image/jpeg;base64,AA==",
+  };
+  const map = buildPlayerPhotoMap([player.name], [], [player]);
+  const photo = map.get("roman cetrangolo");
+  assert.equal(photo, "/brand/plantel/roman-cetrangolo.png");
+  const { buildPlayerSportsProfile } = runtime.load(
+    "services/database/build-player-sports-profile.ts",
+  );
+  const profile = buildPlayerSportsProfile(player.id, {
+    roster: [player],
+    sheetMatches: [],
+    adjustedFixtureMatches: [],
+    accountProfiles: [],
+    data: { matches: [] },
+  });
+  assert.equal(profile.photo, photo);
+  const { formatMatches } = runtime.load(
+    "services/database/player-of-match/format-matches.ts",
+  );
+  const [card] = formatMatches(
+    [{ ...match, players: [player.name, "Ana"], loadedAt: match.date }],
+    [
+      {
+        matchId: match.id,
+        firstVotePlayerName: player.name,
+        secondVotePlayerName: "Ana",
+      },
+    ],
+    [],
+    map,
+  );
+  assert.equal(
+    card.results.find((row) => row.playerName === player.name).photoDataUrl,
+    photo,
+  );
+});

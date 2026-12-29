@@ -1,3 +1,4 @@
+import { FIXTURE_BASELINE } from "@/lib/player-of-match/story/dimensions";
 import type { PlayerOfMatchMatch } from "@/types/player-of-match";
 import type { TeamProfile } from "@/types/teams";
 import { APP_TEAM_NAME } from "@/lib/fixture/team";
@@ -48,7 +49,7 @@ export async function drawMvpStory(
   ctx.fillText(first, left, 393);
   ctx.fillStyle = "white";
   ctx.fillText(last, left + ctx.measureText(first).width, 393);
-  drawCenteredText(ctx, storyFixture(match), 540, 493, {
+  drawCenteredText(ctx, storyFixture(match), 540, FIXTURE_BASELINE, {
     font: "bold 34px Arial, sans-serif",
     color: "#cee7ff",
     maxWidth: 980,

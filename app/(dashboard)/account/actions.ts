@@ -95,6 +95,10 @@ export async function saveAccountProfile(input: unknown) {
     .catch(() => undefined);
 
   revalidatePath("/account");
+  if (user.role === "player") {
+    revalidatePath("/player-of-match");
+    revalidatePath("/players/[playerId]", "page");
+  }
 
   return { message: "Cuenta actualizada.", ok: true };
 }

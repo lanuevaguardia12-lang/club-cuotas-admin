@@ -1,3 +1,4 @@
+import { PORTRAIT_TOP } from "@/lib/player-of-match/story/dimensions";
 import { podiumName } from "@/lib/player-of-match/podium";
 import { drawImageCover } from "@/lib/player-of-match/story/draw-image-cover";
 import { display, drawCenteredText } from "@/lib/player-of-match/story/typography";
@@ -15,11 +16,17 @@ export function drawPortrait(
       ((featured ? 875 : 672) * image.height) / image.width,
     );
     const width = (height * image.width) / image.height;
-    ctx.drawImage(image, x - width / 2, featured ? 425 : 668, width, height);
+    ctx.drawImage(
+      image,
+      x - width / 2,
+      featured ? PORTRAIT_TOP : PORTRAIT_TOP + 175,
+      width,
+      height,
+    );
     return;
   }
   const size = featured ? 365 : 277;
-  const y = featured ? 560 : 799;
+  const y = featured ? PORTRAIT_TOP + 55 : PORTRAIT_TOP + 244;
   ctx.save();
   ctx.beginPath();
   ctx.arc(x, y + size / 2, size / 2, 0, Math.PI * 2);

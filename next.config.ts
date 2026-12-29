@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
       "./app/fonts/anton.woff2",
       "./public/brand/escudo-la-nueva-guardia.png",
       "./public/brand/sponsors-placas.png",
+      "./public/brand/plantel/*.png",
       "./node_modules/@napi-rs/canvas-*/**/*",
     ],
     "/api/player-payments": [

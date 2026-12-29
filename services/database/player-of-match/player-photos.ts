@@ -1,3 +1,4 @@
+import { sportsPortrait } from "@/lib/players/sports-portrait";
 import type { PlayerRecord } from "@/types/players";
 import type { AccountProfileRecord } from "@/services/database/records/accounts/profile";
 import {
@@ -19,6 +20,7 @@ export function buildPlayerPhotoMap(
       return;
     }
 
+    const photo = sportsPortrait(player.id, player.profilePhotoDataUrl);
     const candidates = buildProfilePhotoCandidates([
       player.name,
       player.id,
@@ -27,7 +29,7 @@ export function buildPlayerPhotoMap(
 
     candidates.forEach((candidate) => {
       if (playerKeys.has(candidate) && !photos.has(candidate)) {
-        photos.set(candidate, player.profilePhotoDataUrl);
+        photos.set(candidate, photo);
       }
     });
   });
@@ -37,6 +39,7 @@ export function buildPlayerPhotoMap(
       return;
     }
 
+    const photo = sportsPortrait(profile.userId, profile.profilePhotoDataUrl);
     const candidates = buildProfilePhotoCandidates([
       profile.name,
       profile.userId,
@@ -48,7 +51,7 @@ export function buildPlayerPhotoMap(
 
     candidates.forEach((candidate) => {
       if (playerKeys.has(candidate) && !photos.has(candidate)) {
-        photos.set(candidate, profile.profilePhotoDataUrl);
+        photos.set(candidate, photo);
       }
     });
   });
