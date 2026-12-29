@@ -1,17 +1,16 @@
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { type PlayerOfMatchMatch } from "@/types/player-of-match";
-import { type TeamProfile } from "@/types/teams";
-import { MatchVoteCard } from "@/components/player-of-match/match-vote-card";
+import type { PlayerOfMatchMatch } from "@/types/player-of-match";
+import type { TeamProfile } from "@/types/teams";
+import { shortMatchDate } from "@/lib/player-of-match/match-summary";
+import { hasPodium } from "@/lib/player-of-match/podium";
+import { MatchVoteCard } from "./match-vote-card";
+import { ResultsPodium } from "./results-podium";
+import { MatchHistoryRow } from "./match-history-row";
+import styles from "./mvp.module.css";
 
 export function MvpTab({
-  canManage,
-  canVote,
-  currentPlayerName,
   currentMatches,
   historyMatches,
-  teamProfiles,
-  voteMode,
+  ...props
 }: {
   canManage: boolean;
   canVote: boolean;
@@ -21,71 +20,54 @@ export function MvpTab({
   teamProfiles: TeamProfile[];
   voteMode: "coach" | "fan" | "player";
 }) {
+  const latest = historyMatches.find(
+    (match) => match.votingStatus === "closed" && hasPodium(match),
+  );
+  const history = historyMatches.filter((match) => match !== latest);
   return (
-    <section className="grid gap-6">
-      <div className="grid gap-4">
-        <div>
-          <p className="text-muted-foreground text-sm font-medium">MVP pendiente</p>
-          <h2 className="mt-1 text-xl font-semibold tracking-normal">
-            Partidos para votar
-          </h2>
-        </div>
-        {currentMatches.length > 0 ? (
-          <div className="grid gap-4 xl:grid-cols-2">
-            {currentMatches.map((match) => (
-              <MatchVoteCard
-                canManage={canManage}
-                canVote={canVote}
-                currentPlayerName={currentPlayerName}
+    <section className={styles.layout}>
+      <div className={styles.current}>
+        {currentMatches.length ? (
+          currentMatches.map((match) => (
+            <MatchVoteCard key={match.id} match={match} {...props} />
+          ))
+        ) : (
+          <p className="text-muted-foreground text-sm">No hay votaciones abiertas.</p>
+        )}
+      </div>
+      {latest && (
+        <section className={styles.latest}>
+          <div className={styles.heading}>
+            <h2>Último podio</h2>
+            <span>
+              {shortMatchDate(latest.date)} · vs. {latest.rival}
+            </span>
+          </div>
+          <ResultsPodium
+            key={latest.id}
+            match={latest}
+            teamProfiles={props.teamProfiles}
+            canManage={props.canManage}
+          />
+        </section>
+      )}
+      {history.length > 0 && (
+        <section className={styles.history}>
+          <div className={styles.heading}>
+            <h2>Historial</h2>
+          </div>
+          <div className={styles.rows}>
+            {history.map((match) => (
+              <MatchHistoryRow
                 key={match.id}
                 match={match}
-                teamProfiles={teamProfiles}
-                voteMode={voteMode}
+                canManage={props.canManage}
+                teamProfiles={props.teamProfiles}
               />
             ))}
           </div>
-        ) : (
-          <Card className="border-dashed">
-            <CardContent className="text-muted-foreground p-5 text-sm">
-              No hay votaciones disponibles ahora. Cuando se carguen jugadores de un
-              partido ya disputado, va a aparecer acá.
-            </CardContent>
-          </Card>
-        )}
-      </div>
-
-      <details className="group border-border bg-card rounded-md border">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
-          <div>
-            <p className="text-sm font-medium">Historial y resultados</p>
-            <p className="text-muted-foreground mt-1 text-xs">
-              Tus votaciones anteriores y podios de partidos cerrados.
-            </p>
-          </div>
-          <Badge variant="secondary">{historyMatches.length}</Badge>
-        </summary>
-        <div className="border-border grid gap-4 border-t p-4">
-          {historyMatches.length > 0 ? (
-            <div className="grid gap-4 xl:grid-cols-2">
-              {historyMatches.map((match) => (
-                <MatchVoteCard
-                  canManage={canManage}
-                  canVote={canVote}
-                  currentPlayerName={currentPlayerName}
-                  key={match.id}
-                  match={match}
-                  teamProfiles={teamProfiles}
-                  voteMode={voteMode}
-                />
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-sm">
-              Todavía no hay historial para mostrar.
-            </p>
-          )}
-        </div>
-      </details>
+        </section>
+      )}
     </section>
   );
 }

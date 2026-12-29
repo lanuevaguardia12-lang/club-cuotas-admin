@@ -1,91 +1,54 @@
 "use client";
-
-import { Share2 } from "lucide-react";
+import { ChartNoAxesColumn, Share2 } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { LoadingModal } from "@/components/ui/loading-modal";
-import { type PlayerOfMatchMatch } from "@/types/player-of-match";
-import { type TeamProfile } from "@/types/teams";
-
-interface MvpStoryShareButtonProps {
-  disabled?: boolean;
-  match: PlayerOfMatchMatch;
-  teamProfiles?: TeamProfile[];
-}
+import type { PlayerOfMatchMatch } from "@/types/player-of-match";
+import type { TeamProfile } from "@/types/teams";
 
 export function MvpStoryShareButton({
-  disabled = false,
   match,
-  teamProfiles = [],
-}: MvpStoryShareButtonProps) {
-  const [isPending, setIsPending] = useState(false);
+  teamProfiles,
+  canManage,
+}: {
+  match: PlayerOfMatchMatch;
+  teamProfiles: TeamProfile[];
+  canManage: boolean;
+}) {
+  const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
-
-  async function handleShare() {
-    setIsPending(true);
+  async function share(ranking: boolean) {
+    if (pending || (ranking && !canManage)) return;
+    setPending(true);
     setMessage("");
-
     try {
-      const { createMvpStoryBlob } =
-        await import("@/lib/player-of-match/story/create-image");
-      const blob = await createMvpStoryBlob(match, teamProfiles);
-      const fileName = `mvp-${slugify(match.rival || "partido")}.png`;
-      const file = new File([blob], fileName, { type: "image/png" });
-
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          text: `MVP del partido vs ${match.rival}`,
-          title: "MVP del partido",
-        });
-        setMessage("Story lista para compartir.");
-      } else {
-        downloadBlob(blob, fileName);
-        setMessage("Imagen descargada.");
-      }
+      const { shareStory } = await import("@/lib/player-of-match/story/share-story");
+      setMessage(await shareStory(match, teamProfiles, ranking));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No se pudo generar la story.");
+      setMessage(
+        error instanceof Error ? error.message : "No se pudo generar la historia.",
+      );
     } finally {
-      setIsPending(false);
+      setPending(false);
     }
   }
-
   return (
-    <div className="grid gap-2">
-      <LoadingModal open={isPending} description="Preparando story..." />
-      <Button
-        type="button"
-        variant="secondary"
-        disabled={disabled || isPending}
-        onClick={() => void handleShare()}
-      >
-        <Share2 />
-        Compartir en Instagram Stories
-      </Button>
-      {message ? (
-        <p className="text-primary-foreground/80 text-center text-xs font-medium">
+    <>
+      <button type="button" disabled={pending} onClick={() => void share(false)}>
+        <Share2 size={16} />
+        Compartir
+      </button>
+      {canManage && (
+        <button type="button" disabled={pending} onClick={() => void share(true)}>
+          <ChartNoAxesColumn size={16} />
+          Exportar ranking a historia
+        </button>
+      )}
+      {message && (
+        <p role="status" className="text-center text-xs">
           {message}
         </p>
-      ) : null}
-    </div>
+      )}
+      <LoadingModal open={pending} description="Preparando historia…" />
+    </>
   );
-}
-
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-function slugify(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }

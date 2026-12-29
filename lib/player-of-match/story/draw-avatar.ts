@@ -1,78 +1,39 @@
-import { type MvpStoryPalette } from "@/lib/player-of-match/story/palette";
+import { podiumName } from "@/lib/player-of-match/podium";
 import { drawImageCover } from "@/lib/player-of-match/story/draw-image-cover";
-import { drawCenteredText } from "@/lib/player-of-match/story/typography";
+import { display, drawCenteredText } from "@/lib/player-of-match/story/typography";
 
-export function drawCircularAvatar(
-  context: CanvasRenderingContext2D,
-  {
-    borderColor,
-    image,
-    initials,
-    palette,
-    size,
-    x,
-    y,
-  }: {
-    borderColor: string;
-    image?: HTMLImageElement;
-    initials: string;
-    palette: MvpStoryPalette;
-    size: number;
-    x: number;
-    y: number;
-  },
+export function drawPortrait(
+  ctx: CanvasRenderingContext2D,
+  name: string,
+  image: HTMLImageElement | undefined,
+  x: number,
+  featured: boolean,
 ) {
-  const radius = size / 2;
-
-  context.save();
-  context.shadowColor = palette.avatarShadow;
-  context.shadowBlur = 28;
-  context.fillStyle = palette.avatarFillStart;
-  context.beginPath();
-  context.arc(x, y, radius, 0, Math.PI * 2);
-  context.fill();
-  context.restore();
-
-  context.save();
-  context.beginPath();
-  context.arc(x, y, radius - 8, 0, Math.PI * 2);
-  context.clip();
-
-  if (image) {
-    drawImageCover(context, image, x - radius + 8, y - radius + 8, size - 16, size - 16);
-  } else {
-    const gradient = context.createLinearGradient(
-      x - radius,
-      y - radius,
-      x + radius,
-      y + radius,
+  if (image && !image.src.startsWith("data:image/jpeg")) {
+    const height = Math.min(
+      featured ? 1010 : 785,
+      ((featured ? 875 : 672) * image.height) / image.width,
     );
-    gradient.addColorStop(0, palette.avatarFillStart);
-    gradient.addColorStop(1, palette.avatarFillEnd);
-    context.fillStyle = gradient;
-    context.fillRect(x - radius, y - radius, size, size);
-    drawCenteredText(context, initials || "-", x, y + 18, {
-      color: palette.avatarInitialColor,
-      font: `900 ${Math.round(size * 0.28)}px Arial Black, sans-serif`,
-    });
+    const width = (height * image.width) / image.height;
+    ctx.drawImage(image, x - width / 2, featured ? 425 : 668, width, height);
+    return;
   }
-  context.restore();
-
-  context.save();
-  context.strokeStyle = borderColor;
-  context.lineWidth = 10;
-  context.beginPath();
-  context.arc(x, y, radius - 5, 0, Math.PI * 2);
-  context.stroke();
-  context.restore();
-}
-
-export function getInitials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
+  const size = featured ? 365 : 277;
+  const y = featured ? 560 : 799;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y + size / 2, size / 2, 0, Math.PI * 2);
+  ctx.fillStyle = "#15477b";
+  ctx.fill();
+  ctx.strokeStyle = featured ? "#ffd362" : "#72d6ff";
+  ctx.lineWidth = 9;
+  ctx.stroke();
+  ctx.clip();
+  if (image) drawImageCover(ctx, image, x - size / 2, y, size, size);
+  else
+    drawCenteredText(ctx, podiumName(name).initials, x, y + size * 0.65, {
+      font: display(size * 0.4),
+      color: "white",
+    });
+  ctx.restore();
 }

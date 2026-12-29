@@ -20,6 +20,7 @@ type ServerEvent =
   | "fee.audit_failed"
   | "fee.calculation_failed"
   | "mvp.accounts_failed"
+  | "mvp.ranking_story_failed"
   | "mvp.data_failed"
   | "mvp.fixture_failed"
   | "mvp.notification_failed"

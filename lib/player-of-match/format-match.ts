@@ -46,19 +46,24 @@ export function toDateTimeLocalValue(value: string) {
 }
 
 export function formatDateTime(value: string) {
-  const date = value.includes("T") ? new Date(value) : new Date(`${value}T00:00:00`);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("es-AR", {
-    day: "2-digit",
+  const date = parseMatchDate(value);
+  if (!date) return value;
+  const timeZone = "America/Argentina/Buenos_Aires";
+  const time = new Intl.DateTimeFormat("es-AR", {
     hour: "2-digit",
     minute: "2-digit",
-    month: "long",
-    timeZone: "America/Argentina/Buenos_Aires",
+    hourCycle: "h23",
+    timeZone,
   }).format(date);
+  const day = new Intl.DateTimeFormat("es-AR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone,
+  });
+  return day.format(date) === day.format(new Date())
+    ? "hoy a las " + time
+    : day.format(date).slice(0, 5) + " · " + time;
 }
 
 export function formatPercent(value: number) {

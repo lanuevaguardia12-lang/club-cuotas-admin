@@ -63,8 +63,8 @@ export function PlayerOfMatchContent({
   ];
 
   return (
-    <section className="grid min-w-0 gap-5 overflow-hidden">
-      <nav className="border-border bg-card flex max-w-full min-w-0 gap-1 overflow-x-auto rounded-md border p-1">
+    <section className="grid min-w-0 gap-3">
+      <nav className="bg-muted flex max-w-full min-w-0 gap-1 overflow-x-auto rounded-xl p-1">
         {tabs.map((tab) => (
           <button
             key={tab.value}
@@ -72,7 +72,7 @@ export function PlayerOfMatchContent({
             aria-pressed={activeTab === tab.value}
             onClick={() => setActiveTab(tab.value)}
             className={cn(
-              "club-pressable rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
+              "club-pressable flex-1 rounded-lg px-1 py-2 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm",
               activeTab === tab.value
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground",

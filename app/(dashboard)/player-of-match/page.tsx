@@ -53,12 +53,11 @@ export default async function PlayerOfMatchPage({
   );
 
   return (
-    <main className="grid min-w-0 gap-6">
+    <main className="grid min-w-0 gap-3">
       <SectionHeader
-        eyebrow="Votación del plantel"
+        eyebrow="La Nueva Guardia"
         title="MVP y rachas"
         status={data.source.status}
-        description="Votá al jugador del partido y consultá los resultados y las rachas del equipo."
       />
 
       <PlayerOfMatchContent

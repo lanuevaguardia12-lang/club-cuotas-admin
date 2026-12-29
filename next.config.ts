@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
     "@napi-rs/canvas",
   ],
   outputFileTracingIncludes: {
+    "/api/player-of-match/ranking-story": [
+      "./app/fonts/anton.woff2",
+      "./public/brand/escudo-la-nueva-guardia.png",
+      "./public/brand/sponsors-placas.png",
+      "./node_modules/@napi-rs/canvas-*/**/*",
+    ],
     "/api/player-payments": [
       "./node_modules/tesseract.js/src/**/*",
       // The Node worker chooses the SIMD or baseline binary at runtime.

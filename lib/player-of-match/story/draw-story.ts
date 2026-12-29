@@ -1,101 +1,60 @@
-import { drawSponsorFooter } from "@/lib/plate-sponsors";
-import { type PlayerOfMatchMatch } from "@/types/player-of-match";
-import { type TeamProfile } from "@/types/teams";
-import { getMvpStoryPalette } from "@/lib/player-of-match/story/palette";
-import { STORY_WIDTH, APP_TEAM_NAME } from "@/lib/player-of-match/story/dimensions";
-import { drawBackground } from "@/lib/player-of-match/story/draw-background";
-import { drawPodiumPlace } from "@/lib/player-of-match/story/draw-podium";
+import type { PlayerOfMatchMatch } from "@/types/player-of-match";
+import type { TeamProfile } from "@/types/teams";
+import { APP_TEAM_NAME } from "@/lib/fixture/team";
+import { getOrderedPodium } from "@/lib/player-of-match/podium";
+import { storyFixture } from "@/lib/player-of-match/story/story-labels";
 import {
   loadTeamCrestImage,
   drawTeamCrest,
 } from "@/lib/player-of-match/story/team-crest";
-import { drawCenteredText } from "@/lib/player-of-match/story/typography";
-import {
-  getOrderedPodium,
-  formatStoryDate,
-  formatCompetition,
-} from "@/lib/player-of-match/story/story-labels";
 import {
   loadImage,
   isSafeCanvasImageSource,
 } from "@/lib/player-of-match/story/load-image";
+import { drawBackground } from "@/lib/player-of-match/story/draw-background";
+import { drawPodium } from "@/lib/player-of-match/story/draw-podium";
+import { drawCenteredText, display } from "@/lib/player-of-match/story/typography";
 
 export async function drawMvpStory(
-  context: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D,
   match: PlayerOfMatchMatch,
-  teamProfiles: TeamProfile[],
+  teams: TeamProfile[],
 ) {
-  const palette = getMvpStoryPalette(match.sourceType);
-  const logo = await loadTeamCrestImage(teamProfiles, APP_TEAM_NAME);
-  const orderedPodium = getOrderedPodium(match.results);
-  const podiumImages = await Promise.all(
-    orderedPodium.map((entry) =>
-      entry?.photoDataUrl && isSafeCanvasImageSource(entry.photoDataUrl)
-        ? loadImage(entry.photoDataUrl).catch(() => undefined)
-        : Promise.resolve(undefined),
+  const slots = getOrderedPodium(match.results);
+  const [logo, stadium, sponsors, photos] = await Promise.all([
+    loadTeamCrestImage(teams, APP_TEAM_NAME),
+    loadImage("/brand/estadio.webp").catch(() => undefined),
+    loadImage("/brand/sponsors-placas.png"),
+    Promise.all(
+      slots.map((r) =>
+        r?.photoDataUrl && isSafeCanvasImageSource(r.photoDataUrl)
+          ? loadImage(r.photoDataUrl).catch(() => undefined)
+          : undefined,
+      ),
     ),
-  );
-
-  drawBackground(context, palette);
-
-  drawTeamCrest(context, logo, STORY_WIDTH / 2 - 82, 88, 164, { framed: false });
-
-  drawCenteredText(context, "MVP DEL PARTIDO", STORY_WIDTH / 2, 346, {
-    color: palette.titleColor,
-    font: "900 94px Impact, Arial Black, sans-serif",
-    shadowBlur: 24,
-    shadowColor: palette.titleShadow,
+    document.fonts.load(display(120)),
+  ]);
+  drawBackground(ctx, stadium);
+  drawTeamCrest(ctx, logo, 268, 107, 130, { framed: false });
+  drawCenteredText(ctx, APP_TEAM_NAME.toUpperCase(), 615, 187, {
+    font: "900 36px Arial, sans-serif",
+    color: "white",
   });
-  drawCenteredText(
-    context,
-    `${formatStoryDate(match.date)} / ${formatCompetition(match)}`,
-    STORY_WIDTH / 2,
-    448,
-    {
-      color: palette.metaColor,
-      font: "800 40px Arial, sans-serif",
-      letterSpacing: 0,
-    },
-  );
-  drawCenteredText(context, `VS ${match.rival.toUpperCase()}`, STORY_WIDTH / 2, 528, {
-    color: palette.rivalColor,
-    font: "900 52px Arial Black, Impact, sans-serif",
-    maxWidth: 900,
-    shadowBlur: 18,
-    shadowColor: palette.titleShadow,
+  ctx.font = display(125);
+  const first = "PODIO ",
+    last = "DEL PARTIDO";
+  const left = (1080 - ctx.measureText(first + last).width) / 2;
+  ctx.fillStyle = "#ffd362";
+  ctx.fillText(first, left, 393);
+  ctx.fillStyle = "white";
+  ctx.fillText(last, left + ctx.measureText(first).width, 393);
+  drawCenteredText(ctx, storyFixture(match), 540, 493, {
+    font: "bold 34px Arial, sans-serif",
+    color: "#cee7ff",
+    maxWidth: 980,
   });
-
-  drawPodiumPlace(context, {
-    avatarImage: podiumImages[1],
-    baseHeight: 420,
-    baseWidth: 270,
-    centerX: 225,
-    name: orderedPodium[1]?.playerName,
-    palette,
-    place: 2,
-    result: orderedPodium[1],
-  });
-  drawPodiumPlace(context, {
-    avatarImage: podiumImages[0],
-    baseHeight: 565,
-    baseWidth: 315,
-    centerX: 540,
-    featured: true,
-    name: orderedPodium[0]?.playerName,
-    palette,
-    place: 1,
-    result: orderedPodium[0],
-  });
-  drawPodiumPlace(context, {
-    avatarImage: podiumImages[2],
-    baseHeight: 350,
-    baseWidth: 250,
-    centerX: 855,
-    name: orderedPodium[2]?.playerName,
-    palette,
-    place: 3,
-    result: orderedPodium[2],
-  });
-
-  await drawSponsorFooter(context, palette.footerColor);
+  drawPodium(ctx, slots, photos);
+  ctx.fillStyle = "#ffffff33";
+  ctx.fillRect(89, 1620, 902, 2);
+  ctx.drawImage(sponsors, 90, 1685, 900, 80);
 }

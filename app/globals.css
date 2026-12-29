@@ -250,18 +250,6 @@ textarea {
   }
 }
 
-@keyframes club-podium-rise {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scaleY(0.9);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 @keyframes club-vote-sweep {
   from {
     transform: translateX(-120%);
@@ -354,12 +342,6 @@ textarea {
 
 .club-animate-select-pop {
   animation: club-select-pop 180ms ease-out backwards;
-}
-
-.club-animate-podium-rise {
-  animation: club-podium-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: var(--club-rise-delay, 0ms);
-  transform-origin: bottom;
 }
 
 .club-streak-flame {
@@ -484,7 +466,6 @@ textarea {
   .club-animate-row-in,
   .club-animate-pop-in,
   .club-animate-select-pop,
-  .club-animate-podium-rise,
   .club-streak-flame,
   .club-overlay-enter,
   .club-dialog-enter,

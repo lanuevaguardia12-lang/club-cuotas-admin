@@ -1,10 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Sparkles, Trophy } from "lucide-react";
+import { CheckCircle2, Trophy } from "lucide-react";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { LoadingModal } from "@/components/ui/loading-modal";
-import { cn } from "@/lib/utils";
 import {
   playerOfMatchVoteSchema,
   type PlayerOfMatchVoteFormValues,
@@ -17,9 +16,11 @@ export function PlayerVoteForm({
   match,
   players,
   voteMode,
+  onSaved,
 }: {
   match: PlayerOfMatchMatch;
   players: string[];
+  onSaved: () => void;
   voteMode: "coach" | "fan" | "player";
 }) {
   const [isPending, setPending] = useState(false);
@@ -57,6 +58,7 @@ export function PlayerVoteForm({
       if (!response.ok && result.ok) throw new Error("Respuesta inválida");
       setMessage(result.message);
       setSuccess(result.ok);
+      if (result.ok) onSaved();
     } catch {
       setMessage(
         "No se pudo confirmar el voto. Volvé a abrir la votación para verificar si quedó registrado antes de reintentar.",
@@ -71,7 +73,7 @@ export function PlayerVoteForm({
     return (
       <div
         role="status"
-        className="border-primary/30 bg-primary/5 grid gap-3 rounded-md border p-4"
+        className="club-vote-success border-primary/30 bg-primary/5 relative grid gap-3 rounded-md border p-4"
       >
         <p className="text-primary flex items-center gap-2 font-semibold">
           <CheckCircle2 className="size-5 shrink-0" aria-hidden="true" />
@@ -89,10 +91,7 @@ export function PlayerVoteForm({
   }
 
   return (
-    <form
-      className={cn("relative grid gap-4", success ? "club-vote-success" : undefined)}
-      onSubmit={handleSubmit(onSubmit)}
-    >
+    <form className="relative grid gap-4" onSubmit={handleSubmit(onSubmit)}>
       <LoadingModal open={isPending} description="Guardando voto..." />
       <fieldset disabled={isPending} className="contents">
         <input type="hidden" {...register("matchId")} />
@@ -122,23 +121,13 @@ export function PlayerVoteForm({
           registration={register("secondVotePlayerName")}
           selected={Boolean(secondVote)}
         />
-        <Button
-          type="submit"
-          disabled={isPending}
-          className={success ? "club-animate-select-pop" : undefined}
-        >
+        <Button type="submit" disabled={isPending}>
           <Trophy />
           Votar MVP
         </Button>
       </fieldset>
       {message ? (
-        <p
-          role="alert"
-          className={`club-animate-fade-up flex items-center gap-2 text-sm font-medium ${
-            success ? "text-primary" : "text-destructive"
-          }`}
-        >
-          {success ? <Sparkles className="size-4" aria-hidden="true" /> : null}
+        <p role="alert" className="text-destructive text-sm font-medium">
           {message}
         </p>
       ) : null}
