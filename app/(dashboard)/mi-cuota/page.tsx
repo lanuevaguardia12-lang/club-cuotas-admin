@@ -1,37 +1,27 @@
-import { SectionHeader } from "@/components/layout/section-header";
+import { Card } from "@/components/ui/card";
+import { MyFeePullToRefresh } from "@/components/players/my-fee-refresh";
+import { CurrentFee } from "@/components/my-fee/current-fee";
+
 import { redirect } from "next/navigation";
-import { BadgeDollarSign } from "lucide-react";
 import { EmptySection } from "@/components/layout/empty-section";
-import {
-  FormsRefreshButton,
-  MyFeePullToRefresh,
-} from "@/components/players/my-fee-refresh";
-import { PaymentFormButton } from "@/components/players/payment-form-button";
 import { PlayerFeeAccount } from "@/components/players/player-fee-account";
 import { PlayerFundraisingAccount } from "@/components/players/player-fundraising-account";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/lib/auth/session";
 import {
   findPlayerProfileForUser,
-  formatPeriod,
   getCurrentPeriod,
   getPlayerLookupCandidates,
   parseYear,
 } from "@/lib/player-profile";
 import { getDataService } from "@/services/data-service";
 import { logServerError } from "@/lib/log-server-error";
-import { PaymentAliasPanel } from "@/components/my-fee/payment-alias-panel";
 import { MonthPreviewCard } from "@/components/my-fee/month-preview";
 import { HistoricalMonthsCard } from "@/components/my-fee/historical-months";
-import { monthStatusLabels } from "@/components/my-fee/month-status";
-import { UndefinedQuotaNotice } from "@/components/my-fee/undefined-quota-notice";
-import { CurrentQuotaAttendanceSummary } from "@/components/my-fee/attendance-summary";
 import {
   isPayablePendingMonth,
   findPreviousMonth,
   findNextMonth,
 } from "@/lib/player-payment/months";
-import { Metric } from "@/components/my-fee/metric";
 
 export const dynamic = "force-dynamic";
 
@@ -106,104 +96,22 @@ export default async function MyFeePage({ searchParams }: MyFeePageProps) {
   );
 
   return (
-    <main className="grid gap-6">
+    <main className="grid min-w-0 gap-4">
       <MyFeePullToRefresh />
-      <SectionHeader
-        eyebrow="Jugador"
-        title="Mi cuota"
-        description="Consultá tus pagos, el historial anual y los avisos del club."
+      <h1 className="sr-only">Mi cuota</h1>
+      <CurrentFee
+        month={currentMonth}
+        currentPeriod={currentPeriod}
+        name={profile.name}
+        category={profile.category}
+        pending={pendingMonths.length}
+        alias={paymentAlias}
       />
-
-      <section className="grid gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <BadgeDollarSign className="text-primary size-5" />
-              {profile.name}
-            </CardTitle>
-            <p className="text-muted-foreground text-sm">{profile.category}</p>
-          </CardHeader>
-          <CardContent className="grid gap-4">
-            <div className="mx-auto grid w-full max-w-xl grid-cols-2 gap-3">
-              <Metric
-                label="Cuota actual"
-                value={currentMonth?.amount ?? "-"}
-                detail={
-                  currentMonth
-                    ? currentMonth.quotaStatus === "undefined"
-                      ? `Monto parcial · ${formatPeriod(currentMonth.period)}`
-                      : formatPeriod(currentMonth.period)
-                    : "Sin datos"
-                }
-              />
-              <Metric
-                label="Estado"
-                value={
-                  currentMonth
-                    ? currentMonth.quotaStatus === "undefined"
-                      ? "Cuota sin definir"
-                      : monthStatusLabels[currentMonth.status]
-                    : "Sin datos"
-                }
-                detail={
-                  currentMonth?.quotaStatus === "undefined"
-                    ? currentMonth.quotaStatusReason || "Faltan datos del calculador."
-                    : currentMonth?.paidAt || currentMonth?.dueDate || "-"
-                }
-                tone={
-                  currentMonth?.quotaStatus === "undefined"
-                    ? "warning"
-                    : currentMonth?.status === "paid"
-                      ? "success"
-                      : "danger"
-                }
-              />
-              <Metric
-                label="Pendientes"
-                value={pendingMonths.length > 0 ? String(pendingMonths.length) : "Al día"}
-                detail={
-                  pendingMonths.length > 0
-                    ? "Cuotas definidas sin pagar"
-                    : "Sin cuotas pendientes"
-                }
-                tone={pendingMonths.length > 0 ? "danger" : "success"}
-              />
-            </div>
-            {currentMonth?.matchSummary ? (
-              <CurrentQuotaAttendanceSummary
-                currentPeriod={currentMonth.period}
-                summary={currentMonth.matchSummary}
-              />
-            ) : null}
-            <PaymentAliasPanel alias={paymentAlias} />
-            {currentMonth?.quotaStatus === "undefined" ? (
-              <UndefinedQuotaNotice month={currentMonth} />
-            ) : currentMonth?.status === "unpaid" ? (
-              <div className="flex flex-col gap-2 rounded-md border border-dashed p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm font-medium">¿Ya hiciste el pago?</p>
-                  <p className="text-muted-foreground text-xs">
-                    Elegí qué cuotas pagar y cargá tu comprobante para{" "}
-                    {formatPeriod(currentMonth.period)}.
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                  <PaymentFormButton
-                    period={currentMonth.period}
-                    playerName={profile.name}
-                  />
-                  <FormsRefreshButton />
-                </div>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
+      <section className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <PlayerFeeAccount statement={accountStatement} receipts={[]} />
+        <PlayerFundraisingAccount account={profile.fundraisingAccount} />
       </section>
-
-      <PlayerFeeAccount statement={accountStatement} receipts={[]} />
-      <PlayerFundraisingAccount account={profile.fundraisingAccount} />
-
-      <section className="grid gap-4 lg:grid-cols-2">
+      <Card className="grid min-w-0 lg:grid-cols-2 [&>article+article]:border-t lg:[&>article+article]:border-t-0 lg:[&>article+article]:border-l">
         <MonthPreviewCard
           currentPeriod={currentPeriod}
           emptyText="No hay una cuota posterior cargada."
@@ -220,16 +128,15 @@ export default async function MyFeePage({ searchParams }: MyFeePageProps) {
           playerName={profile.name}
           title="Cuota anterior"
         />
-      </section>
-
-      <HistoricalMonthsCard
-        currentPeriod={currentMonth?.period}
-        months={sortedMonths}
-        pendingCount={pendingHistoricalMonths.length}
-        paymentAlias={paymentAlias}
-        playerName={profile.name}
-        year={profile.year}
-      />
+        <HistoricalMonthsCard
+          currentPeriod={currentMonth?.period}
+          months={sortedMonths}
+          pendingCount={pendingHistoricalMonths.length}
+          paymentAlias={paymentAlias}
+          playerName={profile.name}
+          year={profile.year}
+        />
+      </Card>
     </main>
   );
 }

@@ -11,7 +11,7 @@ export function MatchList({
 }) {
   return (
     <details>
-      <summary className="text-primary cursor-pointer list-none font-medium">
+      <summary className="text-primary cursor-pointer py-1 font-semibold">
         {title} ({matches.length})
       </summary>
       <div className="mt-1 grid gap-1">

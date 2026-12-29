@@ -1,0 +1,116 @@
+.round {
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--club-ice);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30% minmax(0, 1fr);
+  text-align: center;
+  align-items: start;
+  margin-block: 22px 16px;
+}
+.side,
+.score {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  overflow-wrap: anywhere;
+}
+.side .crest {
+  width: clamp(58px, 16cqw, 88px);
+  height: auto;
+  aspect-ratio: 1;
+  font: 400 clamp(21px, 6cqw, 32px)/1 var(--club-display);
+  color: var(--club-navy);
+  background: white;
+  border: 2px solid #fffd;
+  box-shadow:
+    0 0 0 4px #bce3ff29,
+    0 5px 15px #00163766;
+  margin-bottom: 8px;
+}
+.side strong {
+  font: 400 clamp(17px, 4.8cqw, 24px)/1.2 var(--club-display);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.side > span:last-child,
+.score span {
+  font-size: 11px;
+  color: #c5dcf6;
+  line-height: 1.35;
+}
+.score {
+  align-self: center;
+  margin-bottom: 12px;
+}
+.score strong {
+  font: 400 clamp(24px, 8cqw, 44px)/1.12 var(--club-display);
+  color: var(--club-gold);
+}
+.score span:first-child {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--club-ice);
+}
+.date {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  border-top: 1px solid #d8ecff38;
+  padding-top: 14px;
+}
+.date span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.date svg {
+  width: 16px;
+  height: 16px;
+  color: var(--club-ice);
+}
+.form {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.form > div + div {
+  border-left: 1px solid var(--border);
+  padding-left: 12px;
+}
+.form h3 {
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.form li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  margin-top: 6px;
+}
+.form b {
+  flex: none;
+  font-size: 11px;
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+@container (max-width:340px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form > div + div {
+    border-left: none;
+    padding-left: 0;
+  }
+}

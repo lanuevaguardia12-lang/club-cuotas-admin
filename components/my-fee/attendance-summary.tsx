@@ -1,7 +1,7 @@
-import { ListChecks } from "lucide-react";
+import { ChevronDown, ListChecks } from "lucide-react";
 import { formatPeriod } from "@/lib/player-profile";
-import { type PlayerMonthMatchSummary } from "@/types/dashboard";
-import { MatchList } from "@/components/my-fee/match-list";
+import type { PlayerMonthMatchSummary } from "@/types/dashboard";
+import { MatchList } from "./match-list";
 import { formatPercent } from "@/lib/player-payment/month-format";
 
 export function CurrentQuotaAttendanceSummary({
@@ -12,20 +12,21 @@ export function CurrentQuotaAttendanceSummary({
   summary: PlayerMonthMatchSummary;
 }) {
   return (
-    <div className="border-primary/20 bg-primary/5 rounded-md border p-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <ListChecks className="text-primary size-4" />
-            Asistencia aplicada a {formatPeriod(currentPeriod)}
-          </p>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Se toma {formatPeriod(summary.evaluatedPeriod)}: {summary.playedMatches}/
-            {summary.totalMatches} partidos · {formatPercent(summary.attendanceRate)}
-          </p>
-        </div>
-      </div>
-      <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+    <details className="group border-t pt-2">
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-1.5 text-sm font-semibold">
+        <ListChecks aria-hidden className="text-primary size-4" />
+        Asistencia
+        <span className="ml-auto text-xs font-medium">
+          {summary.playedMatches}/{summary.totalMatches} ·{" "}
+          {formatPercent(summary.attendanceRate)}
+        </span>
+        <ChevronDown aria-hidden className="size-4 group-open:rotate-180" />
+      </summary>
+      <p className="text-muted-foreground mt-2 text-xs">
+        Para la cuota de {formatPeriod(currentPeriod)} se toma la asistencia de{" "}
+        {formatPeriod(summary.evaluatedPeriod)}.
+      </p>
+      <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
         <MatchList
           emptyText="Sin partidos presentes."
           matches={summary.presentMatches}
@@ -37,6 +38,6 @@ export function CurrentQuotaAttendanceSummary({
           title="No estuvo"
         />
       </div>
-    </div>
+    </details>
   );
 }

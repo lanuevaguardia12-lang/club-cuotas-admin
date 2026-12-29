@@ -21,17 +21,10 @@ export function PaymentFormHelpVideo() {
       <Dialog.Trigger asChild>
         <button
           type="button"
-          className="border-primary/20 bg-primary/5 hover:bg-primary/10 focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors outline-none focus-visible:ring-2"
+          className="text-primary focus-visible:ring-ring flex w-full items-center justify-center gap-2 py-1 text-sm font-medium hover:underline focus-visible:ring-2"
         >
-          <CirclePlay className="text-primary size-6 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <span className="block font-medium">
-              ¿No sabés cómo completar el formulario de pago?
-            </span>
-            <span className="text-muted-foreground mt-0.5 block text-xs">
-              Mirá el video paso a paso.
-            </span>
-          </span>
+          <CirclePlay className="size-5 shrink-0" aria-hidden="true" />
+          Cómo registrar un pago
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>

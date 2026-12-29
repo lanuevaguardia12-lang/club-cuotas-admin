@@ -5,7 +5,6 @@ import {
   getTeamMatchOutcome,
 } from "@/lib/fixture/team-form";
 import { getTeamDisplayName } from "@/lib/team-profiles";
-import { cn } from "@/lib/utils";
 import { getOutcomeClassName } from "@/components/fixture/outcome-style";
 
 export function TeamRecentForm({
@@ -25,33 +24,24 @@ export function TeamRecentForm({
   );
 
   return (
-    <div className="grid gap-2">
-      <p className="text-muted-foreground text-xs font-semibold uppercase">
-        Últimos de {getTeamDisplayName(teamProfiles, teamName)}
-      </p>
-      {recentMatches.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3">
-          {recentMatches.map((recentMatch) => {
-            const outcome = getTeamMatchOutcome(recentMatch, teamName);
-
+    <div>
+      <h3>Últimos de {getTeamDisplayName(teamProfiles, teamName)}</h3>
+      {recentMatches.length ? (
+        <ul>
+          {recentMatches.map((recent) => {
+            const outcome = getTeamMatchOutcome(recent, teamName);
             return (
-              <span
-                key={recentMatch.id}
-                className={cn(
-                  "rounded-md px-2 py-1 text-xs font-semibold",
-                  getOutcomeClassName(outcome.kind),
-                )}
-              >
-                {outcome.label} vs{" "}
-                {outcome.rival
-                  ? getTeamDisplayName(teamProfiles, outcome.rival)
-                  : outcome.rival}
-              </span>
+              <li key={recent.id}>
+                <b className={getOutcomeClassName(outcome.kind)}>{outcome.label}</b>
+                <span className="text-muted-foreground min-w-0">
+                  {outcome.rival && getTeamDisplayName(teamProfiles, outcome.rival)}
+                </span>
+              </li>
             );
           })}
-        </div>
+        </ul>
       ) : (
-        <p className="text-muted-foreground text-sm">No hay partidos anteriores.</p>
+        <p className="text-muted-foreground mt-2 text-xs">Sin partidos anteriores.</p>
       )}
     </div>
   );

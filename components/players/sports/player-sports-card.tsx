@@ -1,3 +1,4 @@
+import { StatStrip } from "@/components/sports/stat-strip";
 import type { PlayerSportsProfile } from "@/types/players";
 import { savedFraming } from "@/lib/players/photo-framing";
 import { PositionPitch } from "./position-pitch";
@@ -57,11 +58,14 @@ export async function PlayerSportsCard({ name, sports, personal }: Props) {
         <MvpAward wins={player.mvps} />
         <h1 id="player-name">{name}</h1>
       </div>
-      <dl className={styles.stats}>
-        <Stat label="Dorsal" value={player.jerseyNumber || undefined} />
-        <Stat label="Partidos" value={player.played} />
-        <Stat label="Goles" value={player.goals} />
-      </dl>
+      <StatStrip
+        className={styles.stats}
+        items={[
+          { label: "Dorsal", value: player.jerseyNumber || undefined },
+          { label: "Partidos", value: player.played },
+          { label: "Goles", value: player.goals },
+        ]}
+      />
       <AttendanceStreak current={player.currentStreak} best={player.bestStreak} />
       <dl className={styles.traits}>
         <div>
@@ -80,14 +84,5 @@ export async function PlayerSportsCard({ name, sports, personal }: Props) {
         </div>
       </dl>
     </section>
-  );
-}
-
-function Stat({ label, value }: { label: string; value?: string | number }) {
-  return (
-    <div>
-      <dt>{label}</dt>
-      <dd>{value ?? "—"}</dd>
-    </div>
   );
 }

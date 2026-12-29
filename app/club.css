@@ -10,6 +10,16 @@
   --club-gold: #ffd362;
   --club-ice: #72d6ff;
   --club-stadium: url("/brand/estadio.webp");
+  --club-stage:
+    linear-gradient(
+      180deg,
+      #041b3c 0%,
+      #03205345 28%,
+      #0252a226 60%,
+      var(--club-navy) 100%
+    ),
+    radial-gradient(ellipse at 46% 54%, #076dcc85, transparent 64%),
+    var(--club-stadium) center 43% / cover;
 }
 
 .club-pages {

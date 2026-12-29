@@ -42,9 +42,11 @@ export function TeamName({
 }
 
 export function TeamAvatar({
+  className,
   teamName,
   teamProfiles,
 }: {
+  className?: string;
   teamName: string;
   teamProfiles: TeamProfile[];
 }) {
@@ -53,7 +55,12 @@ export function TeamAvatar({
 
   if (crestDataUrl) {
     return (
-      <span className="bg-card inline-grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border">
+      <span
+        className={cn(
+          "bg-card inline-grid size-8 shrink-0 place-items-center overflow-hidden rounded-full border",
+          className,
+        )}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           alt={`Escudo de ${teamName}`}
@@ -69,11 +76,16 @@ export function TeamAvatar({
   }
 
   if (teamName === APP_TEAM_NAME) {
-    return <BrandMark className="size-8 rounded-full bg-white" />;
+    return <BrandMark className={cn("size-8 rounded-full bg-white", className)} />;
   }
 
   return (
-    <span className="bg-muted text-muted-foreground inline-grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold">
+    <span
+      className={cn(
+        "bg-muted text-muted-foreground inline-grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold",
+        className,
+      )}
+    >
       {getTeamInitials(teamName)}
     </span>
   );

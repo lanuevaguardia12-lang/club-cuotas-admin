@@ -213,7 +213,7 @@ export function MatchResultShareButton({
           pendingFormat ? `Preparando ${getFormatDisplayName(pendingFormat)}...` : ""
         }
       />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2">
         <Button
           type="button"
           size="sm"
@@ -232,7 +232,7 @@ export function MatchResultShareButton({
           onClick={() => void handleShare("post")}
         >
           <ImageDown />
-          Publicacion
+          Publicación
         </Button>
         {showAdminFormats ? (
           <>
@@ -254,7 +254,7 @@ export function MatchResultShareButton({
               onClick={() => requestPhotoAndShare("post-photo")}
             >
               <ImageDown />
-              Publicacion 2
+              Publicación 2
             </Button>
           </>
         ) : null}

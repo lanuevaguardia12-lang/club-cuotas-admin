@@ -1,0 +1,59 @@
+.panel {
+  --pad: clamp(16px, 4.7cqw, 24px);
+  container-type: inline-size;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--club-navy);
+  color: white;
+  border-radius: 20px;
+  box-shadow:
+    0 4px 16px #0b26520c,
+    0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.head {
+  min-width: 0;
+  padding: var(--pad);
+  background: radial-gradient(ellipse at 88% 0%, #0a44809e, transparent 68%);
+}
+.head:has(+ .body) {
+  padding-bottom: calc(var(--pad) + 18px);
+}
+.stadium {
+  background: linear-gradient(#03193524, #041b3c77), var(--club-stage);
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.heading h2 {
+  font: 400 clamp(21px, 6cqw, 28px)/1.15 var(--club-display);
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+  overflow-wrap: anywhere;
+}
+.subtitle {
+  margin-top: 5px;
+  color: #c5dcf6;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: -18px;
+  padding: var(--pad);
+  border-radius: 18px 18px 0 0;
+  color: var(--card-foreground);
+  background: var(--card);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

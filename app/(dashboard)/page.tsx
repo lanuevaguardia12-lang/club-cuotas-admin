@@ -1,19 +1,10 @@
 import { SectionHeader } from "@/components/layout/section-header";
-import {
-  AlertTriangle,
-  BarChart3,
-  CircleDollarSign,
-  Percent,
-  TrendingUp,
-  UserMinus,
-  UserPlus,
-  UsersRound,
-} from "lucide-react";
+import { MonthMetrics } from "@/components/dashboard/month-metrics";
 import { redirect } from "next/navigation";
 
 import { DashboardPeriodSelector } from "@/components/dashboard/dashboard-period-selector";
 import { HomeSummary } from "@/components/dashboard/home-summary";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
 import { hasPermission } from "@/lib/auth/roles";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCurrentCoachName } from "@/lib/coach-users";
@@ -32,23 +23,6 @@ import type {
 } from "@/types/fixture";
 
 export const dynamic = "force-dynamic";
-
-const metricIcons = {
-  "total-players": UsersRound,
-  "delinquency-rate": Percent,
-  "monthly-income": CircleDollarSign,
-  "annual-income": TrendingUp,
-  "new-players": UserPlus,
-  "dropped-players": UserMinus,
-  debtors: AlertTriangle,
-};
-
-const metricTones = {
-  neutral: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
-  success: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  warning: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-  danger: "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
-};
 
 interface DashboardPageProps {
   searchParams: Promise<{
@@ -85,23 +59,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         dataService.getAppSettings(),
       ]);
     const isFan = user.role === "fan";
-    const isCoach = user.role === "coach";
+
     const teamStatsMatches = await getTeamStatsMatches(fixture);
     const registrationStatusByMatchKey = playerOfMatchData
       ? buildMatchRegistrationStatusByMatchKey(playerOfMatchData.matches)
       : {};
 
     return (
-      <main className="grid min-w-0 gap-6">
-        <SectionHeader
-          eyebrow="La Nueva Guardia"
-          title={`Hola, ${user.name}`}
-          description={
-            isFan || isCoach
-              ? "Próximo partido, último resultado y posiciones del torneo."
-              : "Tu cuota, el próximo partido y las posiciones del torneo."
-          }
-        />
+      <main className="grid min-w-0 gap-4">
+        <SectionHeader eyebrow="La Nueva Guardia" title={`Hola, ${user.name}`} />
 
         <HomeSummary
           canRegisterPlayers={canRegisterPlayers}
@@ -127,7 +93,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const teamStatsMatches = await getTeamStatsMatches(fixture);
 
   return (
-    <main className="grid gap-6">
+    <main className="grid min-w-0 gap-4">
       <SectionHeader
         eyebrow="La Nueva Guardia"
         title="Home"
@@ -146,29 +112,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         teamStatsMatches={teamStatsMatches}
       />
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {dashboard.metrics.map((item) => {
-          const Icon = metricIcons[item.id as keyof typeof metricIcons] ?? BarChart3;
-
-          return (
-            <Card key={item.id}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                <CardTitle className="text-muted-foreground text-sm font-medium">
-                  {item.title}
-                </CardTitle>
-                <div className={`rounded-md p-2 ${metricTones[item.tone]}`}>
-                  <Icon className="size-4" aria-hidden="true" />
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-semibold">{item.value}</div>
-                <p className="text-muted-foreground mt-1 text-sm">{item.detail}</p>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </section>
-
+      <MonthMetrics dashboard={dashboard} />
       {dashboard.source.status === "error" ? (
         <section className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-4 text-sm">
           {dashboard.source.message}

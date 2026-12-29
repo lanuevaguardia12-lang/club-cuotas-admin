@@ -20,16 +20,7 @@
   justify-items: center;
   align-items: end;
   min-height: clamp(224px, min(66vw, 32svh), 340px);
-  background:
-    linear-gradient(
-      180deg,
-      #041b3c 0%,
-      #03205345 28%,
-      #0252a226 60%,
-      var(--club-navy) 100%
-    ),
-    radial-gradient(ellipse at 46% 54%, #076dcc85, transparent 64%),
-    var(--club-stadium) center 43% / cover;
+  background: var(--club-stage);
   isolation: isolate;
 }
 .surname {
@@ -114,7 +105,6 @@
   font: 400 clamp(19px, 5.7cqw, 28px)/1.08 var(--club-display);
   margin: 9% 0 1%;
 }
-.stats,
 .traits {
   display: grid;
   align-items: center;
@@ -122,31 +112,13 @@
   margin: 0;
 }
 .stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 16px var(--gutter) 20px;
 }
-.stats > div {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 5px;
-}
-.stats > div + div {
-  border-left: var(--line);
-}
-.stats dt,
 .traits dt,
 .streakHeading h2 {
   font: 750 11px/1.2 var(--font-geist-sans, sans-serif);
   text-transform: uppercase;
   letter-spacing: 0.09em;
-}
-.stats dt {
-  color: #bed8f5;
-}
-.stats dd {
-  margin: 0;
-  color: var(--club-gold);
-  font: 400 clamp(29px, 8vw, 41px)/1.05 var(--club-display);
 }
 .streak,
 .traits {
@@ -302,7 +274,6 @@
     padding-inline: calc(var(--gutter) + 10px);
   }
   .streakHeading h2,
-  .stats dt,
   .traits dt {
     font-size: 10px;
   }
@@ -378,9 +349,7 @@
   }
   .stats {
     padding-block: 10px;
-  }
-  .stats dd {
-    font-size: 26px;
+    --stat-size: 26px;
   }
   .streak {
     border-radius: 0;

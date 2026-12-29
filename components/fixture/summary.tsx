@@ -1,9 +1,7 @@
-import { type FixtureContentProps } from "@/components/fixture/fixture-props";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Trophy, CheckCircle2 } from "lucide-react";
-import { NextMatchCard } from "@/components/fixture/next-match-card";
-import { PlayedMatchCard } from "@/components/fixture/played-match-card";
-import { EmptyInline } from "@/components/fixture/empty-inline";
+import type { FixtureContentProps } from "@/components/fixture/fixture-props";
+import { MatchCard } from "./match-card";
+import { SportsPanel } from "@/components/sports/panel";
+import { StatStrip } from "@/components/sports/stat-strip";
 
 export function SummaryTab({
   canShareAlternateResultFormats = false,
@@ -15,98 +13,44 @@ export function SummaryTab({
   const lastMatch =
     data.lastMatches[0] ??
     [...data.clubMatches].reverse().find((match) => match.status === "played");
-  const recentFormMatches =
-    data.allCompetitionMatches.length > 0 ? data.allCompetitionMatches : data.matches;
-
+  const common = {
+    rows: data.standings,
+    teamProfiles,
+    matches: data.allCompetitionMatches.length
+      ? data.allCompetitionMatches
+      : data.matches,
+  };
+  const standing = data.clubStanding;
   return (
-    <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <Card className="overflow-hidden">
-        <CardHeader className="bg-primary text-primary-foreground">
-          <CardTitle className="flex items-center gap-2">
-            <Trophy className="size-5" />
-            Resumen del torneo
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 p-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-            <MetricBox
-              label="Posición"
-              value={data.clubStanding ? `#${data.clubStanding.position}` : "-"}
-            />
-            <MetricBox
-              label="Ganados"
-              value={data.clubStanding ? String(data.clubStanding.won) : "-"}
-            />
-            <MetricBox
-              label="Empatados"
-              value={data.clubStanding ? String(data.clubStanding.drawn) : "-"}
-            />
-            <MetricBox
-              label="Perdidos"
-              value={data.clubStanding ? String(data.clubStanding.lost) : "-"}
-            />
-            <MetricBox
-              label="Goles a favor"
-              value={data.clubStanding ? String(data.clubStanding.goalsFor) : "-"}
-            />
-            <MetricBox
-              label="Goles en contra"
-              value={data.clubStanding ? String(data.clubStanding.goalsAgainst) : "-"}
-            />
-          </div>
-
-          <div className="border-border grid gap-3 border-t pt-4">
-            <p className="text-muted-foreground text-xs font-semibold uppercase">
-              Próximo partido
-            </p>
-            {nextMatch ? (
-              <NextMatchCard
-                match={nextMatch}
-                matches={recentFormMatches}
-                rows={data.standings}
-                teamProfiles={teamProfiles}
-              />
-            ) : (
-              <p className="text-muted-foreground text-sm">
-                No hay próximo partido publicado para el equipo.
-              </p>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CheckCircle2 className="text-primary size-5" />
-            Último partido
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {lastMatch ? (
-            <PlayedMatchCard
-              canShareAlternateResultFormats={canShareAlternateResultFormats}
-              match={lastMatch}
-              rows={data.standings}
-              teamProfiles={teamProfiles}
-            />
-          ) : (
-            <EmptyInline
-              title="Sin partidos jugados"
-              detail="Todavía no hay resultados publicados para el equipo."
-            />
-          )}
-        </CardContent>
-      </Card>
+    <section className="grid min-w-0 gap-4">
+      <SportsPanel
+        title="Resumen del torneo"
+        feature={
+          <StatStrip
+            className="pt-5"
+            items={[
+              {
+                label: "Posición",
+                value: standing ? "#" + standing.position : undefined,
+              },
+              { label: "Ganados", value: standing?.won },
+              { label: "Empatados", value: standing?.drawn },
+              { label: "Perdidos", value: standing?.lost },
+              { label: "Goles a favor", value: standing?.goalsFor },
+              { label: "Goles en contra", value: standing?.goalsAgainst },
+            ]}
+          />
+        }
+      />
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
+        <MatchCard {...common} kind="next" match={nextMatch} />
+        <MatchCard
+          {...common}
+          kind="last"
+          match={lastMatch}
+          canShareAlternateResultFormats={canShareAlternateResultFormats}
+        />
+      </div>
     </section>
-  );
-}
-
-function MetricBox({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="bg-muted/50 rounded-md p-3">
-      <p className="text-muted-foreground text-xs font-semibold uppercase">{label}</p>
-      <p className="mt-1 text-2xl font-bold tracking-normal">{value}</p>
-    </div>
   );
 }
