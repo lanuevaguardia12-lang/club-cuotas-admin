@@ -1,3 +1,4 @@
+import type { PlayerQuotaExpense } from "@/types/player-expenses";
 import type { PlayerDirectoryItem } from "@/types/players";
 import "server-only";
 import type postgres from "postgres";
@@ -26,7 +27,7 @@ interface PaymentQuoteSnapshot {
   refund_policy: RecordData[];
   cash_flow: RecordData[];
   benefits: FundraisingBenefitApplication[];
-  player_expenses: RecordData[];
+  player_expenses: Pick<PlayerQuotaExpense, "playerName" | "date" | "amount">[];
   matches: AttendanceMatch[];
   expenses: unknown[][];
 }

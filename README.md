@@ -101,6 +101,26 @@ utils/
     vercel.yml
 ```
 
+### Operaciones del club
+
+`services/database/club-operations.ts` mantiene la interfaz que usa `DatabaseService`.
+Agregá las reglas y validaciones de cada operación en el módulo de su área.
+
+- `accounts/` gestiona usuarios, perfiles y autenticación. Si falla la consulta de
+  duplicados, se registra el error y se cancela el alta.
+- `dashboard/read-periods.ts` prepara el plantel y los datos de cuotas una vez por
+  consulta. El tablero y los perfiles reutilizan ese cálculo para todos los meses
+  solicitados. `fee-calculator/read-inputs.ts` define las dependencias de lectura.
+- `finance-mutation.ts` agrupa las escrituras de cuotas, caja, beneficios y pagos.
+  Las operaciones anidadas usan la misma transacción. Solo la operación exterior
+  invalida las vistas después de confirmar los cambios. Los gastos de jugadores
+  conservan su transacción propia en `PlayerExpenseStore`.
+- `matches/` contiene los registros del DT y los cambios del fixture.
+  `equipment/` administra las asignaciones de indumentaria.
+
+Las pruebas de `tests/club-operations.test.mjs` usan datos en memoria y verifican
+las lecturas, los permisos de alta y la reversión de escrituras.
+
 ### Conversión de registros
 
 Los servicios de la app importan directamente desde `services/database/records/`.

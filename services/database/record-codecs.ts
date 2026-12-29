@@ -64,13 +64,11 @@ export {
   revalidateClubTag,
   DEFAULT_CACHE_TTL_SECONDS,
   DEFAULT_PAYMENT_CACHE_TTL_SECONDS,
-  invalidateDashboardCache,
   invalidateAccountCache,
   invalidatePremiumCache,
   invalidatePlayersCache,
   invalidateTeamsCache,
   invalidateFeeCalculatorCache,
-  invalidateCashFlowCache,
   invalidatePlayerOfMatchCache,
   invalidateFixtureCache,
 } from "@/services/database/records/shared/cache";

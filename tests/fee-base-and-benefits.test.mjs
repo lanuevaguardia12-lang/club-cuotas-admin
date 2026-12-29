@@ -17,30 +17,30 @@ const actualHeaders = ["id", "costo_id", "periodo", "cantidad_real", "monto_real
 const { ClubOperations } = createRuntime().load("services/database/club-operations.ts");
 
 function createService({ costs = [], actuals = [], statuses = [] } = {}) {
-  const service = new ClubOperations();
   // Exercise the production calculator with in-memory inputs, independent of storage.
-  service.readPlayerDirectoryRows = async () => [
-    ["id", "nombre", "estado"],
-    ["ana", "Ana Perez", "activo"],
-    ["bea", "Bea Gomez", "activo"],
-  ];
-  service.readFeeCalculatorRows = async () => ({
-    costsRows: [costHeaders, ...costs],
-    actualsRows: [actualHeaders, ...actuals],
-    playerStatusRows: [["jugador_id", "jugador", "periodo", "estado"], ...statuses],
-    refundPolicyRows: [
-      ["desde", "hasta", "devolucion"],
-      [0, 100, 50],
+  return new ClubOperations({
+    players: async () => [
+      ["id", "nombre", "estado"],
+      ["ana", "Ana Perez", "activo"],
+      ["bea", "Bea Gomez", "activo"],
     ],
-    matchRows: [],
-    expenseRows: [],
+    rows: async () => ({
+      costsRows: [costHeaders, ...costs],
+      actualsRows: [actualHeaders, ...actuals],
+      playerStatusRows: [["jugador_id", "jugador", "periodo", "estado"], ...statuses],
+      refundPolicyRows: [
+        ["desde", "hasta", "devolucion"],
+        [0, 100, 50],
+      ],
+      matchRows: [],
+      expenseRows: [],
+    }),
+    ledger: async () => ({
+      applications: [],
+      events: [],
+      sources: [],
+    }),
   });
-  service.readFundraisingLedger = async () => ({
-    applications: [],
-    events: [],
-    sources: [],
-  });
-  return service;
 }
 function cost(id, type, period, amount, assigned = "") {
   return [id, id, type, period, amount, 1, 1, assigned, true];

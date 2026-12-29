@@ -17,11 +17,6 @@ export const DEFAULT_CACHE_TTL_SECONDS = 300;
 
 export const DEFAULT_PAYMENT_CACHE_TTL_SECONDS = 60;
 
-export function invalidateDashboardCache() {
-  revalidateClubTag("club:dashboard");
-  revalidateClubTag("club:player-profile");
-}
-
 export function invalidateAccountCache() {
   revalidateClubTag("club:accounts");
 }
@@ -50,10 +45,6 @@ export function invalidateFeeCalculatorCache() {
   revalidateClubTag("club:cash-flow");
 }
 
-export function invalidateCashFlowCache() {
-  revalidateClubTag("club:cash-flow");
-}
-
 export function invalidatePlayerOfMatchCache() {
   revalidateClubTag("club:player-of-match");
   revalidateClubTag("club:account-statistics");
@@ -61,4 +52,10 @@ export function invalidatePlayerOfMatchCache() {
 
 export function invalidateFixtureCache() {
   revalidateClubTag("club:fixture");
+}
+
+/** El calculador ya invalida el perfil y la caja. Agregamos el tablero una sola vez. */
+export function invalidateFinanceViews() {
+  invalidateFeeCalculatorCache();
+  revalidateClubTag("club:dashboard");
 }

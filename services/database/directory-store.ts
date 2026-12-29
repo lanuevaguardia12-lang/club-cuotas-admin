@@ -1,3 +1,4 @@
+import type { AccountProfileRecord } from "@/services/database/records/accounts/profile";
 import type { TeamProfile } from "@/types/teams";
 import type { PlayerDirectoryItem } from "@/types/players";
 import "server-only";
@@ -12,7 +13,7 @@ type DirectoryRecord = { id?: string; userId?: string; [key: string]: unknown };
 type DirectoryEntries = {
   players: PlayerDirectoryItem;
   teams: TeamProfile;
-  accounts: DirectoryRecord;
+  accounts: AccountProfileRecord;
 };
 type Kind = keyof DirectoryEntries;
 let database: ReturnType<typeof postgres> | undefined;
@@ -47,7 +48,7 @@ export class DirectoryStore {
       const rows =
         await sql`select data, public_member_number from club_directory.accounts order by id`;
       return rows.map((row) => ({
-        ...(row.data as DirectoryRecord),
+        ...(row.data as AccountProfileRecord),
         memberNumber: Number(row.public_member_number),
       }));
     }
@@ -71,7 +72,7 @@ export class DirectoryStore {
     });
   }
 
-  async saveAccount(profile: object, createOnly = false) {
+  async saveAccount(profile: AccountProfileRecord, createOnly = false) {
     if (createOnly) {
       const sql = directoryDatabase();
       await sql`insert into club_directory.accounts(data) values (${sql.json(profile as never)})`;

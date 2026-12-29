@@ -7,6 +7,7 @@ export function recordRuntime(rows = {}, extraMocks = {}) {
     rows,
     createRuntime().load("services/database/record-codecs.ts"),
   );
+  const listsRead = [];
   const calls = { reads: 0, writes: 0, active: 0, maxActive: 0 };
   const tx = new AsyncLocalStorage();
   let queue = Promise.resolve(),
@@ -14,6 +15,7 @@ export function recordRuntime(rows = {}, extraMocks = {}) {
     writeError;
   class Store {
     async list(kind = "matches") {
+      listsRead.push(kind);
       calls.reads++;
       calls.maxActive = Math.max(calls.maxActive, ++calls.active);
       await Promise.resolve();
@@ -94,6 +96,7 @@ export function recordRuntime(rows = {}, extraMocks = {}) {
     runtime,
     records,
     calls,
+    listsRead,
     createFacade() {
       const flags = [
         "DIRECTORY_DATA_SOURCE",

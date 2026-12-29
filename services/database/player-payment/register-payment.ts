@@ -15,7 +15,7 @@ import { FinanceStore } from "@/services/database/finance-store";
 import { type AuthUser } from "@/types/auth";
 import type { FeeRecord } from "@/services/database/records/fees/types";
 import { createId } from "@/services/database/records/shared/id";
-import { runPaymentMutation } from "@/services/database/player-payment/payment-transaction";
+import { runFinanceMutation } from "@/services/database/finance-mutation";
 
 /** Vuelve a consultar la deuda dentro de la misma transacción que guarda recibo y cuotas. */
 export async function registerPayment(
@@ -26,7 +26,7 @@ export async function registerPayment(
   if (user.role !== "player") throw new Error("No autorizado.");
   const parsed = playerPaymentSchema.parse(input);
   const receipt = paymentReceiptSchema.parse(input.receipt);
-  return runPaymentMutation(async () => {
+  return runFinanceMutation(async () => {
     const store = new PaymentReceiptsStore();
     const existing = await store.find(parsed.id);
     if (existing) {

@@ -1,12 +1,10 @@
+import { buildExpenseRows } from "@/services/database/fee-calculator/build-expense-rows";
 import { buildPlayerDirectoryRows } from "@/services/database/players/player-rows";
 import { PaymentQuoteStore } from "@/services/database/payment-quote-store";
 import { buildFundraisingLedger } from "@/lib/fundraising";
 import { type AuthUser } from "@/types/auth";
 import type { FinanceCalculationInputs } from "@/services/database/records/fees/types";
-import {
-  HISTORICAL_EXPENSES_TITLE,
-  mapClubExpenseRowsToPlayerCredits,
-} from "@/services/database/records/fees/expense-credits";
+import { HISTORICAL_EXPENSES_TITLE } from "@/services/database/records/fees/expense-credits";
 import { mapRowsToCashFlowTransactions } from "@/services/database/records/cash-flow/parse-rows";
 import { financeCodec } from "@/services/database/records/finance-codec";
 import {
@@ -33,20 +31,7 @@ export async function readFinanceCalculationInputs(
     ];
   };
   const transactions = mapRowsToCashFlowTransactions(financeRows("cash_flow"));
-  const historicCredits = mapClubExpenseRowsToPlayerCredits(snapshot.expenses);
-  const expenseRows: unknown[][] = [
-    ["pagado_por", "monto", "fecha"],
-    ...historicCredits.map((credit) => [
-      credit.playerName,
-      credit.amount,
-      `${credit.period}-01`,
-    ]),
-    ...snapshot.player_expenses.map((expense) => [
-      expense.playerName,
-      expense.amount,
-      expense.date,
-    ]),
-  ];
+  const expenseRows = buildExpenseRows(snapshot.expenses, snapshot.player_expenses);
   return {
     playersRows: buildPlayerDirectoryRows(snapshot.players),
     account: user
