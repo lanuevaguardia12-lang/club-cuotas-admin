@@ -1,17 +1,11 @@
 import "server-only";
-import { join } from "node:path";
-import { bundledPortrait } from "@/lib/players/sports-portrait";
 import { loadImage, type SKRSContext2D } from "@napi-rs/canvas";
 import { podiumName } from "@/lib/player-of-match/podium";
 import type { PlayerOfMatchResult } from "@/types/player-of-match";
 
 /** Never let the native decoder resolve a URL or path supplied by a player. */
 async function portrait(source?: string) {
-  if (!source) return;
-  const asset = bundledPortrait(source);
-  if (asset)
-    return loadImage(join(process.cwd(), "public", asset)).catch(() => undefined);
-  if (!/^data:image\/(png|webp|jpeg);base64,/i.test(source)) return;
+  if (!source || !/^data:image\/(png|webp|jpeg);base64,/i.test(source)) return;
   return loadImage(Buffer.from(source.slice(source.indexOf(",") + 1), "base64")).catch(
     () => undefined,
   );

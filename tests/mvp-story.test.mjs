@@ -109,45 +109,33 @@ test("the MVP story reserves the header for the rival even with a tight crop", (
   assert.ok(Math.min(...starts) >= FIXTURE_BASELINE + 50);
 });
 
-test("a new upload or removed photo supersedes the legacy club portrait", () => {
-  const runtime = createRuntime();
-  const { sportsPortrait, bundledPortrait } = runtime.load(
-    "lib/players/sports-portrait.ts",
-  );
-  for (const value of ["", "data:image/webp;base64,AAA", "data:image/jpeg;base64,AQID"]) {
-    assert.equal(sportsPortrait("roman-cetrangolo", value), value);
-  }
-  assert.equal(
-    bundledPortrait("/brand/plantel/roman-cetrangolo.png"),
-    "/brand/plantel/roman-cetrangolo.png",
-  );
-  assert.equal(bundledPortrait("/brand/plantel/../../private"), undefined);
-  assert.equal(bundledPortrait("https://example.com/photo"), undefined);
-});
-test("the podium and player profile share the same club portrait for a legacy avatar", async () => {
+test("MVP, the sports card and the public roster use the current directory photo", () => {
   const runtime = createRuntime({
-    mocks: {
-      "node:crypto": {
-        createHash: () => ({
-          update: () => ({
-            digest: () =>
-              "da2994d6a026aeae326d989efe6bdbac1c4a0d8e5907035fde70967c8a7513fd",
-          }),
-        }),
-      },
-    },
+    mocks: { "@/lib/league-fixture": {}, "@/services/database/directory-store": {} },
   });
+  const { publicDirectory } = runtime.load("services/database/public-sports.ts");
   const { buildPlayerPhotoMap } = runtime.load(
     "services/database/player-of-match/player-photos.ts",
   );
   const player = {
     id: "roman-cetrangolo",
     name: "Roman Cetrangolo",
+    profilePhotoDataUrl: "data:image/webp;base64,AAAA",
+  };
+  const account = {
+    userId: player.id,
+    name: player.name,
+    username: player.id,
     profilePhotoDataUrl: "data:image/jpeg;base64,AA==",
   };
-  const map = buildPlayerPhotoMap([player.name], [], [player]);
+  const map = buildPlayerPhotoMap([player.name], [account], [player]);
   const photo = map.get("roman cetrangolo");
-  assert.equal(photo, "/brand/plantel/roman-cetrangolo.png");
+  assert.equal(photo, player.profilePhotoDataUrl);
+  assert.equal(
+    publicDirectory([{ ...player, photo: player.profilePhotoDataUrl }], []).players[0]
+      .portrait,
+    photo,
+  );
   const { buildPlayerSportsProfile } = runtime.load(
     "services/database/build-player-sports-profile.ts",
   );
@@ -155,7 +143,7 @@ test("the podium and player profile share the same club portrait for a legacy av
     roster: [player],
     sheetMatches: [],
     adjustedFixtureMatches: [],
-    accountProfiles: [],
+    accountProfiles: [account],
     data: { matches: [] },
   });
   assert.equal(profile.photo, photo);
